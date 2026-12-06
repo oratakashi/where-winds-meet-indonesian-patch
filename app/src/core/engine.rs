@@ -206,8 +206,8 @@ impl Engine {
             .spawn(move || updater.run(&*on_change))
             .expect("spawn update thread");
         if let Some(e) = &config_error {
-            let mut s = shared.lock().unwrap();
-            push_log(&mut s, &store, e.clone(), None);
+            push_log(&mut shared.lock().unwrap(), e.clone(), None);
+            persist_history(&shared, &store);
         }
         Engine { tx, update_tx, updates, store, config, shared, config_error }
     }
@@ -252,7 +252,7 @@ impl Engine {
 
     pub fn clear_log(&self) {
         self.shared.lock().unwrap().log.clear();
-        let _ = self.store.save_history(&[]);
+        persist_history(&self.shared, &self.store);
     }
 
     /// Change the config, persist it and make the engine pick it up.
@@ -454,11 +454,11 @@ impl Worker {
             lines.extend(problem_lines(&s.dirs, s.lang, &dirs, lang).into_iter().map(|t| (t, None)));
             s.lang = lang;
             let now = unix_now();
-            if !lines.is_empty() {
+            let log_changed = !lines.is_empty();
+            if log_changed {
                 s.log.extend(lines.into_iter().map(|(text, msg)| LogLine::new(now, text, msg)));
                 let extra = s.log.len().saturating_sub(LOG_MAX);
                 s.log.drain(..extra);
-                let _ = self.store.save_history(&s.log);
             }
             s.dirs = dirs;
             s.show_switches(&latest);
@@ -467,7 +467,11 @@ impl Worker {
             s.last_check = Some(now);
             drop(s);
             drop(latest);
+            // Window first, disk after: the write may be slow and nobody waits for it.
             on_change(&events);
+            if log_changed {
+                persist_history(&self.shared, &self.store);
+            }
         }
     }
 }
@@ -504,9 +508,10 @@ impl Updater {
             if !r.ok {
                 s.app_update_note = Some(AppNote::InstallFailed { version: r.version, code: r.code });
             }
-            push_log(&mut s, &self.store, msg.text(), Some(msg));
+            push_log(&mut s, msg.text(), Some(msg));
             drop(s);
             on_change(&[]);
+            persist_history(&self.shared, &self.store);
         }
         let mut wait = UPDATE_FIRST;
         // The last automatic failure: logged once, not every six hours while offline.
@@ -596,21 +601,36 @@ impl Updater {
             s.app_update = ready;
             s.app_update_checking = false;
             s.app_update_note = Some(note);
+            let logged = line.is_some();
             if let Some((text, msg)) = line {
-                push_log(&mut s, &self.store, text, msg);
+                push_log(&mut s, text, msg);
             }
             drop(s);
             on_change(&[]);
+            if logged {
+                persist_history(&self.shared, &self.store);
+            }
         }
     }
 }
 
 /// Append one history line, keep the last `LOG_MAX`, persist.
-fn push_log(s: &mut Snapshot, store: &Store, text: String, msg: Option<LogMsg>) {
+/// The caller writes it with [`persist_history`] after releasing the snapshot lock.
+fn push_log(s: &mut Snapshot, text: String, msg: Option<LogMsg>) {
     s.log.push(LogLine::new(unix_now(), text, msg));
     let extra = s.log.len().saturating_sub(LOG_MAX);
     s.log.drain(..extra);
-    let _ = store.save_history(&s.log);
+}
+
+/// Serialises history writes so a slow older one never lands after a newer one.
+static HISTORY_IO: Mutex<()> = Mutex::new(());
+
+/// Write the current history. Never call while holding the snapshot lock: the write can take
+/// seconds while the disk is busy copying game files, and the UI thread needs that lock.
+fn persist_history(shared: &Mutex<Snapshot>, store: &Store) {
+    let _io = HISTORY_IO.lock().unwrap_or_else(|e| e.into_inner());
+    let log = shared.lock().unwrap().log.clone();
+    let _ = store.save_history(&log);
 }
 
 fn rewatch(watcher: Option<&mut RecommendedWatcher>, watched: &mut Vec<PathBuf>, cfg: &Config) {

@@ -187,7 +187,7 @@ impl Store {
     }
 
     pub fn save_history(&self, log: &[LogLine]) -> io::Result<()> {
-        self.save("history.json", &log)
+        self.save_with("history.json", &log, false)
     }
 
     /// Drop cached files nothing in `state` refers to any more.
@@ -232,12 +232,20 @@ impl Store {
     /// Write through a temp file that is flushed to disk before the rename, so a power cut
     /// leaves the old file or the new one, never an empty one.
     fn save<T: Serialize>(&self, name: &str, v: &T) -> io::Result<()> {
+        self.save_with(name, v, true)
+    }
+
+    /// `durable`: flush to disk before the rename. History skips it: losing the last lines in
+    /// a power cut is fine, and an fsync can stall for seconds on a disk busy with game files.
+    fn save_with<T: Serialize>(&self, name: &str, v: &T, durable: bool) -> io::Result<()> {
         let dest = self.base.join(name);
         let tmp = self.base.join(format!("{name}.tmp"));
         let data = serde_json::to_vec_pretty(v).map_err(io::Error::other)?;
         let mut f = fs::File::create(&tmp)?;
         f.write_all(&data)?;
-        f.sync_all()?;
+        if durable {
+            f.sync_all()?;
+        }
         drop(f);
         fs::rename(&tmp, &dest)
     }

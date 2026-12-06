@@ -17,12 +17,16 @@ use gpui::{
 };
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 actions!(patch_guard, [FocusNext, FocusPrev, Dismiss]);
 
 /// How long the first guard pass waits when autostart launched the app at login.
 const FIRST_PASS_AT_LOGIN: Duration = Duration::from_secs(30);
+
+/// An event-less `Cmd::Engine` is waiting in the queue (see `run`).
+static REFRESH_QUEUED: AtomicBool = AtomicBool::new(false);
 
 /// Work for the main thread, sent from the tray, the second-instance listener and the engine.
 pub enum Cmd {
@@ -76,6 +80,11 @@ pub fn run() {
     // the stored hashes, but may still download a release).
     let first_pass_after = if minimized { FIRST_PASS_AT_LOGIN } else { Duration::ZERO };
     let engine = Arc::new(Engine::start(store, first_pass_after, move |events| {
+        // Progress ticks carry no events: one waiting refresh already shows the newest state
+        // (it reads the snapshot when it runs), so do not queue another behind it.
+        if events.is_empty() && REFRESH_QUEUED.swap(true, Ordering::AcqRel) {
+            return;
+        }
         let _ = engine_tx.try_send(Cmd::Engine(events.to_vec()));
     }));
 
@@ -168,6 +177,10 @@ fn handle(cmd: Cmd, state: &Entity<AppState>, cx: &mut App) {
         Cmd::Show => show_window(state, cx),
         Cmd::CheckNow => state.update(cx, |s, cx| s.check_now(cx)),
         Cmd::Engine(events) => {
+            // Cleared before the snapshot is read, so a tick arriving meanwhile queues again.
+            if events.is_empty() {
+                REFRESH_QUEUED.store(false, Ordering::Release);
+            }
             notify(&events, cx);
             // Nothing to redraw while only the tray icon is there (most of the time); the
             // window reloads the engine state when it opens.
