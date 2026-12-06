@@ -553,9 +553,10 @@ impl Updater {
                 s.app_update_note = Some(AppNote::InstallFailed { version: r.version, code: r.code });
             }
             push_log(&mut s, msg.text(), Some(msg));
+            // Queued under the lock, so `busy()` never misses this write (as in the guard pass).
+            self.persist.history();
             drop(s);
             on_change(&[]);
-            self.persist.history();
         }
         let mut wait = UPDATE_FIRST;
         // The last automatic failure: logged once, not every six hours while offline.
@@ -645,15 +646,12 @@ impl Updater {
             s.app_update = ready;
             s.app_update_checking = false;
             s.app_update_note = Some(note);
-            let logged = line.is_some();
             if let Some((text, msg)) = line {
                 push_log(&mut s, text, msg);
+                self.persist.history();
             }
             drop(s);
             on_change(&[]);
-            if logged {
-                self.persist.history();
-            }
         }
     }
 }
