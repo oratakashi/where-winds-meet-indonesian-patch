@@ -6,7 +6,7 @@
 //! (`Manifest::archive`) holding every patched file flat, by name. The zip is trusted through
 //! its sha256 in the signed manifest.
 use crate::model::{Archive, MANIFEST_SCHEMA, Manifest, Profile};
-use crate::store::is_sha256_hex;
+use crate::store::{HashingWriter, is_sha256_hex};
 use crate::update;
 use std::fs;
 use std::io;
@@ -16,14 +16,14 @@ use std::time::Duration;
 pub trait Remote {
     fn manifest(&self, profile: Profile) -> Result<Manifest, String>;
     /// Download the release zip `archive` to `dest`, calling `on_progress` with the bytes
-    /// written so far. The caller verifies the hash.
+    /// written so far. Returns the sha256 of the bytes written; the caller verifies it.
     fn download(
         &self,
         profile: Profile,
         archive: &Archive,
         dest: &Path,
         on_progress: &mut dyn FnMut(u64),
-    ) -> Result<(), String>;
+    ) -> Result<String, String>;
 }
 
 /// The release Patch Guard updates itself from.
@@ -90,12 +90,25 @@ impl HttpRemote {
         dest: &Path,
         on_progress: &mut dyn FnMut(u64),
     ) -> Result<(), String> {
+        self.download_hashed(tag, name, size, dest, on_progress).map(|_| ())
+    }
+
+    /// [`download_to`](Self::download_to), also returning the sha256 of the bytes written
+    /// (hashed on the way, so the file is not read again).
+    pub fn download_hashed(
+        &self,
+        tag: &str,
+        name: &str,
+        size: u64,
+        dest: &Path,
+        on_progress: &mut dyn FnMut(u64),
+    ) -> Result<String, String> {
         let resp = self.agent.get(&self.url(tag, name)).call().map_err(|e| e.to_string())?;
-        let mut out = fs::File::create(dest).map_err(|e| e.to_string())?;
+        let mut out = HashingWriter::new(fs::File::create(dest).map_err(|e| e.to_string())?);
         // Never trust the server for the length: stop a little past what we expect.
         copy_with_progress(resp.into_reader(), &mut out, size + 1, on_progress)
             .map_err(|e| e.to_string())?;
-        Ok(())
+        Ok(out.finish())
     }
 }
 
@@ -129,8 +142,8 @@ impl Remote for HttpRemote {
         archive: &Archive,
         dest: &Path,
         on_progress: &mut dyn FnMut(u64),
-    ) -> Result<(), String> {
-        self.download_to(profile.release_tag(), &archive.name, archive.size, dest, on_progress)
+    ) -> Result<String, String> {
+        self.download_hashed(profile.release_tag(), &archive.name, archive.size, dest, on_progress)
     }
 }
 
@@ -238,15 +251,15 @@ fn plain_asset_name(s: &str) -> bool {
 }
 
 /// Copy entry `name` of the zip at `zip` to `dest`, reading at most `limit + 1` bytes
-/// (the caller compares the hash against the manifest).
-pub fn extract(zip: &Path, name: &str, limit: u64, dest: &Path) -> Result<(), String> {
+/// (the caller compares the returned sha256 against the manifest).
+pub fn extract(zip: &Path, name: &str, limit: u64, dest: &Path) -> Result<String, String> {
     let f = fs::File::open(zip).map_err(|e| e.to_string())?;
     let mut z = zip::ZipArchive::new(io::BufReader::new(f))
         .map_err(|e| tf!("remote.release_zip_is_damaged", e = e))?;
     let entry = z.by_name(name).map_err(|_| tf!("remote.is_not_in_the", name = name))?;
-    let mut out = fs::File::create(dest).map_err(|e| e.to_string())?;
+    let mut out = HashingWriter::new(fs::File::create(dest).map_err(|e| e.to_string())?);
     io::copy(&mut io::Read::take(entry, limit + 1), &mut out).map_err(|e| e.to_string())?;
-    Ok(())
+    Ok(out.finish())
 }
 
 #[cfg(test)]
@@ -271,8 +284,11 @@ mod tests {
         let z = tmp.path().join("p.zip");
         fs::write(&z, zip_of(&[("a", b"alpha"), ("b", b"bravo")])).unwrap();
         let out = tmp.path().join("out");
-        extract(&z, "b", 5, &out).unwrap();
+        // The hash comes back from the same pass that wrote the file.
+        let sha = extract(&z, "b", 5, &out).unwrap();
         assert_eq!(fs::read(&out).unwrap(), b"bravo");
+        assert_eq!(sha, crate::store::sha256_bytes(b"bravo"));
+        assert_eq!(sha, crate::store::sha256_file(&out).unwrap());
         assert!(extract(&z, "missing", 5, &out).unwrap_err().contains("tidak ada"));
     }
 

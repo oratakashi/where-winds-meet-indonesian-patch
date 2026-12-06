@@ -275,7 +275,7 @@ context — only use one if the user explicitly asks for it by name.
   (`docs/Patch-Guard-GPUI-Plan.md` has the migration). It needs no codec: it compares sha256
   hashes against the release `manifest.json` and copies files. Rules live in
   `app/src/core/guard.rs` (unit-tested: `cargo test -p wwm-patch-guard --lib` in `app/`);
-  `core/engine.rs` is the watcher/poll loop; `core/` has no UI code. `shell/` is the OS side
+  `core/engine.rs` is the watcher/poll loop (disk writes of `config.json`/`history.json` go through its `persist` thread — never do I/O while holding the snapshot/config lock, the UI thread waits on them); `core/` has no UI code. `shell/` is the OS side
   (tray via `tray-icon`, single instance via a named mutex + event, autostart via `auto-launch`
   under the v0.3 Run-key name, accent colour/Mica/data folder in `system.rs`), `fluent/` a small
   WinUI 3 look-alike (theme tokens, Button, Toggle, badge, InfoBar; Segoe UI Variable + Segoe

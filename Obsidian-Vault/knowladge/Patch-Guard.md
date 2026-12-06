@@ -215,7 +215,7 @@ The guard runs from login until "Keluar", so it must stay out of the game's way:
   is really on disk (recording the patched hash would pair it with metadata read after the
   rename, which another writer could have replaced; installs are rare, so one read is fine).
 - **Autostart waits 30 s** (`FIRST_PASS_AT_LOGIN` in `app.rs`, only with `--minimized`).
-- Both background threads run at `THREAD_MODE_BACKGROUND_BEGIN` (low CPU and disk I/O priority).
+- Both background threads start at `THREAD_MODE_BACKGROUND_BEGIN` (low CPU and disk I/O priority); a guard pass the user asked for ("Periksa sekarang", force install) switches the guard thread to normal priority for that pass (v0.7.1).
 - **Quiet polls**: the 30 s poll no longer flashes "checking" or wakes the window first; the main
   thread only touches the tray menu when the update item changes and only reloads the window
   state when a window is open. Our own `.wwmpg-tmp` files do not trigger passes.
@@ -317,6 +317,26 @@ cargo packager --release --formats nsis
   vulnerability fails the job; fix it with `cargo update -p <crate> --precise <fixed>` when the
   parent's version requirement allows it (v0.6.4: `url` 2.5.9 under `gpui-pre`).
 
+## Responsiveness while patching (v0.7.1)
+
+"Not Responding" during a patch was never the patch itself (it runs on the `guard` thread): the
+UI thread blocked on a mutex the guard thread held across a slow disk write. Rules since v0.7.1:
+
+- **Never do I/O while holding the snapshot / config lock.** `config.json` and `history.json`
+  are written by a `persist` thread (`engine.rs` `Persister`): requests are coalesced and each
+  write takes the state as it is when it runs (latest wins). `Engine::update_config` only
+  changes memory and returns; a failed write becomes a history line. `Engine::busy()` also
+  covers queued writes, so quitting waits for them. `history.json` is not fsynced, `config.json` is.
+- **Progress ticks are rationed.** An event-less `Cmd::Engine` is queued only once at a time
+  (`REFRESH_QUEUED` in `app.rs`), download percentages wake the window at most every 100 ms
+  (`PROGRESS_TICK`), and `Snapshot::log` is an `Arc<Vec<_>>` so a snapshot copy does not clone it.
+- **Hashes are computed while writing**: `Remote::download` and `remote::extract` return the
+  sha256 of the bytes they wrote (`store::HashingWriter`) instead of re-reading the file; the
+  comparison with the signed manifest is unchanged. The install still re-reads the cached
+  patched build once before touching the game folder (deliberate: never install a damaged cache).
+- Debug builds print `[wwm-perf] waited … for the snapshot lock` when the UI thread waits
+  over 50 ms for the lock.
+
 ## Version history
 
 | Version | Change |
@@ -330,3 +350,4 @@ cargo packager --release --formats nsis
 | 0.6.2 | Background cost: no copying over a locked game file (backoff instead), hashes kept across restarts, 30 s delay at autostart, background thread priority, quiet polls, offline backoff |
 | 0.6.4 | Dependency security: transitive `url` 2.5.8 → 2.5.9 (RUSTSEC-2026-0592, unbounded recursion in `Url::origin()` on nested `blob:` URLs); `cargo audit` in CI |
 | 0.7.0 | Download / install progress: Home **Aktivitas** card with a status line per patch and app update (`Mengunduh 25%`, `Memverifikasi`, `Memasang`, `Selesai`) |
+| 0.7.1 | Responsiveness while patching: disk writes off the locks (persist thread), rationed progress refreshes, hashes computed while downloading/extracting, normal I/O priority for user-requested passes |

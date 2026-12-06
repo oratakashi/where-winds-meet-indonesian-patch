@@ -11,6 +11,7 @@ use crate::update::{self, Pending, Updates};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -24,6 +25,8 @@ const RETRY: Duration = Duration::from_secs(5);
 const DEBOUNCE: Duration = Duration::from_secs(2);
 /// …but not forever, if the patcher keeps writing other files there.
 const DEBOUNCE_MAX: Duration = Duration::from_secs(30);
+/// Shortest time between two window refreshes caused by download percentages.
+const PROGRESS_TICK: Duration = Duration::from_millis(100);
 /// History lines kept (and saved to `history.json`).
 const LOG_MAX: usize = 500;
 /// First app-update check after start (let the guard's first pass go first)…
@@ -59,7 +62,8 @@ pub struct Snapshot {
     /// `checking`, is what quitting waits for.
     pub running: bool,
     pub last_check: Option<u64>,
-    pub log: Vec<LogLine>,
+    /// Shared, so a snapshot copy per progress tick does not clone up to `LOG_MAX` lines.
+    pub log: Arc<Vec<LogLine>>,
     /// Self-update switch (`Config::auto_update_app`).
     pub auto_update_app: bool,
     /// Install it on quit / next start without asking (`Config::auto_install_app`).
@@ -139,9 +143,9 @@ pub struct Engine {
     tx: Sender<Msg>,
     update_tx: Sender<()>,
     updates: Arc<Updates>,
-    store: Store,
     config: Arc<Mutex<Config>>,
     shared: Arc<Mutex<Snapshot>>,
+    persist: Persister,
     /// `config.json` could not be read at start (see [`Engine::config_error`]).
     config_error: Option<String>,
 }
@@ -171,12 +175,13 @@ impl Engine {
             paused: cfg.paused,
             auto_update: cfg.auto_update,
             checking: !cfg.dirs.is_empty() && first_pass_after.is_zero(),
-            log: store.load_history(),
+            log: Arc::new(store.load_history()),
             auto_update_app: cfg.auto_update_app,
             auto_install_app: cfg.auto_install_app,
             ..Snapshot::default()
         }));
         let config = Arc::new(Mutex::new(cfg));
+        let persist = Persister::start(store.clone(), config.clone(), shared.clone());
         let (tx, rx) = mpsc::channel();
         let worker = Worker {
             rx,
@@ -184,6 +189,7 @@ impl Engine {
             store: store.clone(),
             config: config.clone(),
             shared: shared.clone(),
+            persist: persist.clone(),
             first_pass_after,
         };
         let guard_change = on_change.clone();
@@ -197,9 +203,9 @@ impl Engine {
         let updater = Updater {
             rx: update_rx,
             updates: updates.clone(),
-            store: store.clone(),
             config: config.clone(),
             shared: shared.clone(),
+            persist: persist.clone(),
         };
         thread::Builder::new()
             .name("app-update".into())
@@ -207,9 +213,9 @@ impl Engine {
             .expect("spawn update thread");
         if let Some(e) = &config_error {
             push_log(&mut shared.lock().unwrap(), e.clone(), None);
-            persist_history(&shared, &store);
+            persist.history();
         }
-        Engine { tx, update_tx, updates, store, config, shared, config_error }
+        Engine { tx, update_tx, updates, config, shared, persist, config_error }
     }
 
     /// Set when `config.json` existed but could not be read at start: the defaults are in
@@ -230,16 +236,33 @@ impl Engine {
 
     /// The guard is in the middle of a pass (it may be writing game files).
     pub fn busy(&self) -> bool {
-        self.shared.lock().unwrap().running
+        // A queued config / history write counts too: quitting must not cut it short.
+        self.lock_shared().running || self.persist.pending()
     }
 
     /// Just the waiting update's version (what the tray needs, without copying the history).
     pub fn app_update(&self) -> Option<String> {
-        self.shared.lock().unwrap().app_update.clone()
+        self.lock_shared().app_update.clone()
     }
 
     pub fn snapshot(&self) -> Snapshot {
-        self.shared.lock().unwrap().clone()
+        self.lock_shared().clone()
+    }
+
+    /// The snapshot lock, for the UI thread. Debug builds print when waiting for it took long:
+    /// that is the "Not Responding" symptom (something holds the lock across slow I/O).
+    fn lock_shared(&self) -> std::sync::MutexGuard<'_, Snapshot> {
+        #[cfg(debug_assertions)]
+        {
+            let t = Instant::now();
+            let g = self.shared.lock().unwrap();
+            if t.elapsed() > Duration::from_millis(50) {
+                eprintln!("[wwm-perf] waited {:?} for the snapshot lock", t.elapsed());
+            }
+            g
+        }
+        #[cfg(not(debug_assertions))]
+        self.shared.lock().unwrap()
     }
 
     pub fn config(&self) -> Config {
@@ -251,8 +274,8 @@ impl Engine {
     }
 
     pub fn clear_log(&self) {
-        self.shared.lock().unwrap().log.clear();
-        persist_history(&self.shared, &self.store);
+        Arc::make_mut(&mut self.shared.lock().unwrap().log).clear();
+        self.persist.history();
     }
 
     /// Change the config, persist it and make the engine pick it up.
@@ -261,12 +284,14 @@ impl Engine {
     pub fn update_config(&self, f: impl FnOnce(&mut Config)) -> Result<(), String> {
         let mut cfg = self.config.lock().unwrap();
         f(&mut cfg);
-        self.store.save_config(&cfg).map_err(|e| e.to_string())?;
         // Published while the config is still locked. Lock order everywhere: config, then
         // snapshot — so the guard thread, which publishes the same way, cannot slip an older
         // config in between.
         self.shared.lock().unwrap().show_switches(&cfg);
         drop(cfg);
+        // The disk write (with an fsync) happens on the persist thread: this runs on the UI
+        // thread, and the disk may be busy copying game files. A failed write is logged there.
+        self.persist.config();
         self.send(Msg::Reload);
         Ok(())
     }
@@ -318,6 +343,7 @@ struct Worker {
     store: Store,
     config: Arc<Mutex<Config>>,
     shared: Arc<Mutex<Snapshot>>,
+    persist: Persister,
     first_pass_after: Duration,
 }
 
@@ -331,8 +357,18 @@ impl Worker {
         {
             let shared = self.shared.clone();
             let change = on_change.clone();
+            let mut last_tick: Option<Instant> = None;
             guard.on_progress(move |profile, stage| {
                 shared.lock().unwrap().set_task(TaskKind::Patch { profile }, stage.clone());
+                // Download percentages arrive faster than the window needs them; the snapshot
+                // above is always current, so only the wake-up of the window is rationed.
+                // Every other stage change is shown at once.
+                if matches!(stage, Stage::Downloading { percent } if *percent != 0 && *percent < 100) {
+                    if last_tick.is_some_and(|t| t.elapsed() < PROGRESS_TICK) {
+                        return;
+                    }
+                    last_tick = Some(Instant::now());
+                }
                 change(&[]);
             });
         }
@@ -416,18 +452,13 @@ impl Worker {
                     lines.push((tf!("engine.folder_still_guarded", path = path.display()), None));
                     continue;
                 }
-                // Saved before it is used, as in `Engine::update_config`.
+                // Changed in memory under the lock, written by the persist thread.
                 let mut live = self.config.lock().unwrap();
-                let mut next = live.clone();
-                next.dirs.retain(|d| d.path != path);
-                match self.store.save_config(&next) {
-                    Ok(()) => {
-                        *live = next.clone();
-                        cfg = next;
-                        removed = true;
-                    }
-                    Err(e) => lines.push((tf!("engine.could_not_save_config", e = e), None)),
-                }
+                live.dirs.retain(|d| d.path != path);
+                cfg = live.clone();
+                drop(live);
+                self.persist.config();
+                removed = true;
             }
             if removed {
                 rewatch(watcher.as_mut(), &mut watched, &cfg);
@@ -464,9 +495,10 @@ impl Worker {
             let now = unix_now();
             let log_changed = !lines.is_empty();
             if log_changed {
-                s.log.extend(lines.into_iter().map(|(text, msg)| LogLine::new(now, text, msg)));
-                let extra = s.log.len().saturating_sub(LOG_MAX);
-                s.log.drain(..extra);
+                let log = Arc::make_mut(&mut s.log);
+                log.extend(lines.into_iter().map(|(text, msg)| LogLine::new(now, text, msg)));
+                let extra = log.len().saturating_sub(LOG_MAX);
+                log.drain(..extra);
             }
             s.dirs = dirs;
             s.show_switches(&latest);
@@ -478,7 +510,7 @@ impl Worker {
             // Window first, disk after: the write may be slow and nobody waits for it.
             on_change(&events);
             if log_changed {
-                persist_history(&self.shared, &self.store);
+                self.persist.history();
             }
         }
     }
@@ -487,9 +519,9 @@ impl Worker {
 struct Updater {
     rx: Receiver<()>,
     updates: Arc<Updates>,
-    store: Store,
     config: Arc<Mutex<Config>>,
     shared: Arc<Mutex<Snapshot>>,
+    persist: Persister,
 }
 
 impl Updater {
@@ -519,7 +551,7 @@ impl Updater {
             push_log(&mut s, msg.text(), Some(msg));
             drop(s);
             on_change(&[]);
-            persist_history(&self.shared, &self.store);
+            self.persist.history();
         }
         let mut wait = UPDATE_FIRST;
         // The last automatic failure: logged once, not every six hours while offline.
@@ -616,7 +648,7 @@ impl Updater {
             drop(s);
             on_change(&[]);
             if logged {
-                persist_history(&self.shared, &self.store);
+                self.persist.history();
             }
         }
     }
@@ -625,20 +657,81 @@ impl Updater {
 /// Append one history line, keep the last `LOG_MAX`, persist.
 /// The caller writes it with [`persist_history`] after releasing the snapshot lock.
 fn push_log(s: &mut Snapshot, text: String, msg: Option<LogMsg>) {
-    s.log.push(LogLine::new(unix_now(), text, msg));
-    let extra = s.log.len().saturating_sub(LOG_MAX);
-    s.log.drain(..extra);
+    let log = Arc::make_mut(&mut s.log);
+    log.push(LogLine::new(unix_now(), text, msg));
+    let extra = log.len().saturating_sub(LOG_MAX);
+    log.drain(..extra);
 }
 
-/// Serialises history writes so a slow older one never lands after a newer one.
-static HISTORY_IO: Mutex<()> = Mutex::new(());
+enum Job {
+    Config,
+    History,
+}
 
-/// Write the current history. Never call while holding the snapshot lock: the write can take
-/// seconds while the disk is busy copying game files, and the UI thread needs that lock.
-fn persist_history(shared: &Mutex<Snapshot>, store: &Store) {
-    let _io = HISTORY_IO.lock().unwrap_or_else(|e| e.into_inner());
-    let log = shared.lock().unwrap().log.clone();
-    let _ = store.save_history(&log);
+/// Writes `config.json` and `history.json` on its own thread, so neither the UI thread nor
+/// the guard thread waits for a disk that is busy copying game files. Each write takes the
+/// state as it is when it runs (latest wins), and a burst of requests becomes one write.
+#[derive(Clone)]
+struct Persister {
+    tx: Sender<Job>,
+    pending: Arc<AtomicUsize>,
+}
+
+impl Persister {
+    fn start(store: Store, config: Arc<Mutex<Config>>, shared: Arc<Mutex<Snapshot>>) -> Persister {
+        let (tx, rx) = mpsc::channel::<Job>();
+        let pending = Arc::new(AtomicUsize::new(0));
+        let counter = pending.clone();
+        thread::Builder::new()
+            .name("persist".into())
+            .spawn(move || {
+                while let Ok(first) = rx.recv() {
+                    let (mut cfg, mut hist, mut n) = (false, false, 0);
+                    for job in std::iter::once(first).chain(rx.try_iter()) {
+                        n += 1;
+                        match job {
+                            Job::Config => cfg = true,
+                            Job::History => hist = true,
+                        }
+                    }
+                    if cfg {
+                        let c = config.lock().unwrap().clone();
+                        if let Err(e) = store.save_config(&c) {
+                            let mut s = shared.lock().unwrap();
+                            push_log(&mut s, tf!("engine.could_not_save_config", e = e), None);
+                            hist = true;
+                        }
+                    }
+                    if hist {
+                        let log = shared.lock().unwrap().log.clone();
+                        let _ = store.save_history(&log);
+                    }
+                    counter.fetch_sub(n, Ordering::AcqRel);
+                }
+            })
+            .expect("spawn persist thread");
+        Persister { tx, pending }
+    }
+
+    fn send(&self, job: Job) {
+        self.pending.fetch_add(1, Ordering::AcqRel);
+        if self.tx.send(job).is_err() {
+            self.pending.fetch_sub(1, Ordering::AcqRel);
+        }
+    }
+
+    fn config(&self) {
+        self.send(Job::Config);
+    }
+
+    fn history(&self) {
+        self.send(Job::History);
+    }
+
+    /// A write is queued or running.
+    fn pending(&self) -> bool {
+        self.pending.load(Ordering::Acquire) > 0
+    }
 }
 
 fn rewatch(watcher: Option<&mut RecommendedWatcher>, watched: &mut Vec<PathBuf>, cfg: &Config) {
@@ -756,6 +849,43 @@ mod tests {
         b.absorb(Msg::Fs);
         assert!(!b.is_routine());
         assert!(!Batch { reload: true, ..Batch::default() }.is_routine());
+    }
+
+    fn wait_idle(engine: &Engine) {
+        let t = Instant::now();
+        while engine.busy() {
+            assert!(t.elapsed() < Duration::from_secs(10), "persist thread never went idle");
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    #[test]
+    fn update_config_returns_at_once_and_is_written_by_the_persist_thread() {
+        let tmp = tempfile::tempdir().unwrap();
+        let store = Store::new(tmp.path()).unwrap();
+        let engine = Engine::start(store.clone(), Duration::from_secs(3600), |_| {});
+        assert!(!store.load_config().paused);
+        engine.update_config(|c| c.paused = true).unwrap();
+        // The window sees the switch immediately, whatever the disk is doing.
+        assert!(engine.snapshot().paused);
+        wait_idle(&engine);
+        assert!(store.load_config().paused, "written after the call returned");
+    }
+
+    #[test]
+    fn a_burst_of_writes_ends_with_the_latest_state() {
+        let tmp = tempfile::tempdir().unwrap();
+        let store = Store::new(tmp.path()).unwrap();
+        let engine = Engine::start(store.clone(), Duration::from_secs(3600), |_| {});
+        for i in 0..50 {
+            engine.update_config(|c| c.paused = i % 2 == 0).unwrap();
+        }
+        engine.update_config(|c| c.paused = false).unwrap();
+        wait_idle(&engine);
+        assert!(!store.load_config().paused);
+        engine.clear_log();
+        wait_idle(&engine);
+        assert!(store.load_history().is_empty());
     }
 
     #[test]
