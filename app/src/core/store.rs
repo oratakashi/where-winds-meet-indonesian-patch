@@ -187,7 +187,7 @@ impl Store {
     }
 
     pub fn save_history(&self, log: &[LogLine]) -> io::Result<()> {
-        self.save("history.json", &log)
+        self.save_with("history.json", &log, false)
     }
 
     /// Drop cached files nothing in `state` refers to any more.
@@ -232,12 +232,20 @@ impl Store {
     /// Write through a temp file that is flushed to disk before the rename, so a power cut
     /// leaves the old file or the new one, never an empty one.
     fn save<T: Serialize>(&self, name: &str, v: &T) -> io::Result<()> {
+        self.save_with(name, v, true)
+    }
+
+    /// `durable`: flush to disk before the rename. History skips it: losing the last lines in
+    /// a power cut is fine, and an fsync can stall for seconds on a disk busy with game files.
+    fn save_with<T: Serialize>(&self, name: &str, v: &T, durable: bool) -> io::Result<()> {
         let dest = self.base.join(name);
         let tmp = self.base.join(format!("{name}.tmp"));
         let data = serde_json::to_vec_pretty(v).map_err(io::Error::other)?;
         let mut f = fs::File::create(&tmp)?;
         f.write_all(&data)?;
-        f.sync_all()?;
+        if durable {
+            f.sync_all()?;
+        }
         drop(f);
         fs::rename(&tmp, &dest)
     }
@@ -246,7 +254,7 @@ impl Store {
 pub fn sha256_file(path: &Path) -> io::Result<String> {
     let mut f = fs::File::open(path)?;
     let mut h = Sha256::new();
-    let mut buf = vec![0u8; 1 << 20];
+    let mut buf = vec![0u8; 4 << 20];
     loop {
         let n = f.read(&mut buf)?;
         if n == 0 {
@@ -260,6 +268,36 @@ pub fn sha256_file(path: &Path) -> io::Result<String> {
 /// sha256 of bytes already in memory, as lowercase hex.
 pub fn sha256_bytes(data: &[u8]) -> String {
     hex(&Sha256::digest(data))
+}
+
+/// A writer that hashes what goes through it, so a download or an extraction needs no second
+/// read of the finished file to know its sha256.
+pub struct HashingWriter<W: Write> {
+    inner: W,
+    hash: Sha256,
+}
+
+impl<W: Write> HashingWriter<W> {
+    pub fn new(inner: W) -> Self {
+        HashingWriter { inner, hash: Sha256::new() }
+    }
+
+    /// sha256 (lowercase hex) of everything written successfully so far.
+    pub fn finish(self) -> String {
+        hex(&self.hash.finalize())
+    }
+}
+
+impl<W: Write> Write for HashingWriter<W> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let n = self.inner.write(buf)?;
+        self.hash.update(&buf[..n]);
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.inner.flush()
+    }
 }
 
 fn hex(digest: &[u8]) -> String {

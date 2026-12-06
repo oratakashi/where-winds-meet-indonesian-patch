@@ -413,7 +413,6 @@ impl<R: Remote> Guard<R> {
                     self.report(profile, Stage::Verifying);
                     extract(&zip, &r.name, r.patched_size, &part)
                 })
-                .and_then(|()| sha256_file(&part).map_err(|e| e.to_string()))
                 .and_then(|sha| {
                     if sha == r.patched_sha256 {
                         fs::rename(&part, &cache).map_err(|e| e.to_string())
@@ -463,7 +462,6 @@ impl<R: Remote> Guard<R> {
                     }
                 }
             })
-            .and_then(|()| sha256_file(&part).map_err(|e| e.to_string()))
             .and_then(|sha| {
                 if sha == archive.sha256 {
                     fs::rename(&part, &zip).map_err(|e| e.to_string())
@@ -743,13 +741,14 @@ mod tests {
             _: &Archive,
             dest: &Path,
             on_progress: &mut dyn FnMut(u64),
-        ) -> Result<(), String> {
+        ) -> Result<String, String> {
             self.downloads.set(self.downloads.get() + 1);
             let data = self.served.borrow().clone().unwrap();
             // Two chunks, so the test sees a percentage in between.
             on_progress(data.len() as u64 / 2);
             on_progress(data.len() as u64);
-            fs::write(dest, data).map_err(|e| e.to_string())
+            fs::write(dest, &data).map_err(|e| e.to_string())?;
+            Ok(sha(&data))
         }
     }
 
