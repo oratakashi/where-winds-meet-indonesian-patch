@@ -323,7 +323,10 @@ struct Worker {
 
 impl Worker {
     fn run(self, on_change: OnChange) {
-        background_priority();
+        // Automatic passes (a file change, the poll) stay out of the game's way; a pass the
+        // user asked for runs at normal priority so it finishes quickly (switched per pass).
+        background_priority(true);
+        let mut bg = true;
         let mut guard = Guard::new(self.store.clone(), HttpRemote::new());
         {
             let shared = self.shared.clone();
@@ -429,6 +432,11 @@ impl Worker {
             if removed {
                 rewatch(watcher.as_mut(), &mut watched, &cfg);
             }
+            let user_asked = batch.force_remote || batch.force_dir.is_some();
+            if bg == user_asked {
+                bg = !user_asked;
+                background_priority(bg);
+            }
             let opts = Opts { force_remote: batch.force_remote, ..Opts::default() };
             let (dirs, ev) = guard.check_all(&cfg, opts, batch.force_dir.as_deref());
             events.extend(ev);
@@ -486,7 +494,7 @@ struct Updater {
 
 impl Updater {
     fn run(self, on_change: &dyn Fn(&[Event])) {
-        background_priority();
+        background_priority(true);
         let remote = HttpRemote::new();
         // A download from an earlier run may still be waiting.
         self.shared.lock().unwrap().app_update = self.updates.pending().map(|p| p.info.version);
@@ -681,14 +689,18 @@ fn is_own_temp(p: &std::path::Path) -> bool {
 
 /// Run this thread at background priority (CPU and disk I/O), so hashing and copying 85 MB
 /// files never competes with the game.
-fn background_priority() {
+fn background_priority(on: bool) {
     #[cfg(windows)]
     unsafe {
         use windows::Win32::System::Threading::{
             GetCurrentThread, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN,
+            THREAD_MODE_BACKGROUND_END,
         };
-        let _ = SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+        let mode = if on { THREAD_MODE_BACKGROUND_BEGIN } else { THREAD_MODE_BACKGROUND_END };
+        let _ = SetThreadPriority(GetCurrentThread(), mode);
     }
+    #[cfg(not(windows))]
+    let _ = on;
 }
 
 fn unix_now() -> u64 {
