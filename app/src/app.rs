@@ -114,6 +114,11 @@ pub fn run() {
                     Cmd::Quit => false,
                     Cmd::RestartForUpdate => true,
                     cmd => {
+                        // Cleared before the tray reads `app_update` and before the window
+                        // snapshot is read: a tick arriving after this queues another refresh.
+                        if matches!(&cmd, Cmd::Engine(events) if events.is_empty()) {
+                            REFRESH_QUEUED.store(false, Ordering::Release);
+                        }
                         if let Some(t) = tray.as_ref() {
                             match &cmd {
                                 Cmd::Engine(_) => {
@@ -177,10 +182,6 @@ fn handle(cmd: Cmd, state: &Entity<AppState>, cx: &mut App) {
         Cmd::Show => show_window(state, cx),
         Cmd::CheckNow => state.update(cx, |s, cx| s.check_now(cx)),
         Cmd::Engine(events) => {
-            // Cleared before the snapshot is read, so a tick arriving meanwhile queues again.
-            if events.is_empty() {
-                REFRESH_QUEUED.store(false, Ordering::Release);
-            }
             notify(&events, cx);
             // Nothing to redraw while only the tray icon is there (most of the time); the
             // window reloads the engine state when it opens.

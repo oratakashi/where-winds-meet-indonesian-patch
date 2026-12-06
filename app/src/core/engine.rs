@@ -25,6 +25,9 @@ const RETRY: Duration = Duration::from_secs(5);
 const DEBOUNCE: Duration = Duration::from_secs(2);
 /// …but not forever, if the patcher keeps writing other files there.
 const DEBOUNCE_MAX: Duration = Duration::from_secs(30);
+/// A config write is attempted this many times, this far apart, before it is reported.
+const CONFIG_TRIES: u32 = 3;
+const CONFIG_RETRY: Duration = Duration::from_millis(300);
 /// Shortest time between two window refreshes caused by download percentages.
 const PROGRESS_TICK: Duration = Duration::from_millis(100);
 /// History lines kept (and saved to `history.json`).
@@ -181,7 +184,7 @@ impl Engine {
             ..Snapshot::default()
         }));
         let config = Arc::new(Mutex::new(cfg));
-        let persist = Persister::start(store.clone(), config.clone(), shared.clone());
+        let persist = Persister::start(store.clone(), config.clone(), shared.clone(), on_change.clone());
         let (tx, rx) = mpsc::channel();
         let worker = Worker {
             rx,
@@ -503,15 +506,16 @@ impl Worker {
             s.dirs = dirs;
             s.show_switches(&latest);
             s.checking = false;
+            // Queued before the pass counts as finished, under the lock: `busy()` must never
+            // see "idle" while this pass's history is still unwritten (quitting waits on it).
+            if log_changed {
+                self.persist.history();
+            }
             s.running = false;
             s.last_check = Some(now);
             drop(s);
             drop(latest);
-            // Window first, disk after: the write may be slow and nobody waits for it.
             on_change(&events);
-            if log_changed {
-                self.persist.history();
-            }
         }
     }
 }
@@ -678,7 +682,12 @@ struct Persister {
 }
 
 impl Persister {
-    fn start(store: Store, config: Arc<Mutex<Config>>, shared: Arc<Mutex<Snapshot>>) -> Persister {
+    fn start(
+        store: Store,
+        config: Arc<Mutex<Config>>,
+        shared: Arc<Mutex<Snapshot>>,
+        on_change: OnChange,
+    ) -> Persister {
         let (tx, rx) = mpsc::channel::<Job>();
         let pending = Arc::new(AtomicUsize::new(0));
         let counter = pending.clone();
@@ -694,12 +703,26 @@ impl Persister {
                             Job::History => hist = true,
                         }
                     }
+                    let mut failed = false;
                     if cfg {
-                        let c = config.lock().unwrap().clone();
-                        if let Err(e) = store.save_config(&c) {
+                        // The state as it is now; a write that fails (an antivirus scan holding
+                        // the file, say) is tried again a few times before it is reported.
+                        let mut res = Ok(());
+                        for attempt in 0..CONFIG_TRIES {
+                            if attempt > 0 {
+                                thread::sleep(CONFIG_RETRY);
+                            }
+                            let c = config.lock().unwrap().clone();
+                            res = store.save_config(&c);
+                            if res.is_ok() {
+                                break;
+                            }
+                        }
+                        if let Err(e) = res {
                             let mut s = shared.lock().unwrap();
                             push_log(&mut s, tf!("engine.could_not_save_config", e = e), None);
                             hist = true;
+                            failed = true;
                         }
                     }
                     if hist {
@@ -707,6 +730,10 @@ impl Persister {
                         let _ = store.save_history(&log);
                     }
                     counter.fetch_sub(n, Ordering::AcqRel);
+                    if failed {
+                        // The window shows the new history line (the lock is released).
+                        on_change(&[]);
+                    }
                 }
             })
             .expect("spawn persist thread");
