@@ -23,7 +23,7 @@ the default) and the original **Python** scripts (the failsafe). You need at lea
 having both is best.
 
 - **Rust (stable)** via [rustup](https://rustup.rs) — builds `rust/target/release/wwm`
-- **Python 3.8+** and **pip** — the only third-party dependency is
+- **Python 3.11+** and **pip** — the only third-party dependency is
   [`zstandard`](https://pypi.org/project/zstandard/)
 - A POSIX `sh` (Linux/macOS, or Git Bash on Windows) for the `tools/wwm.sh` dispatcher — from
   PowerShell/cmd use `tools\wwm.cmd <subcommand>` instead (it runs Git for Windows' `sh.exe`)
