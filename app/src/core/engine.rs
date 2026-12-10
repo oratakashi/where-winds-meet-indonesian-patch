@@ -2,7 +2,7 @@
 //! whenever a file changes, on a slow poll (in case a change notification is lost), and on
 //! request; the update thread looks for a newer Patch Guard and downloads it (see `update.rs`).
 use crate::guard::{Guard, Opts};
-use crate::locations;
+use crate::locations::{self, Move};
 use crate::i18n::{self, Lang};
 use crate::model::{DirReport, Event, LogLine, LogMsg, Stage, Status, Task, TaskKind};
 use crate::remote::HttpRemote;
@@ -10,7 +10,7 @@ use crate::store::{Config, Store};
 use crate::update::{self, Pending, Updates};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
@@ -163,10 +163,7 @@ impl Engine {
         on_change: impl Fn(&[Event]) + Send + Sync + 'static,
     ) -> Engine {
         let on_change: OnChange = Arc::new(on_change);
-        let (mut cfg, bad) = store.load_config_checked();
-        if locations::migrate(&mut cfg.dirs) {
-            let _ = store.save_config(&cfg);
-        }
+        let (cfg, bad) = store.load_config_checked();
         // Before any thread phrases a status detail or a history line.
         i18n::set(cfg.language);
         let config_error = bad.map(|kept| match kept {
@@ -410,13 +407,13 @@ impl Worker {
             }
 
             let mut cfg = self.config.lock().unwrap().clone();
-            if batch.reload {
-                rewatch(watcher.as_mut(), &mut watched, &cfg);
-            }
+            // Looked at on every pass, not only at start: a game update can move the locale
+            // folder while the app runs. A few metadata calls, with no lock held.
+            let moved = locations::moves(&cfg.dirs);
             // Every pass counts as running (quitting waits for it); only a routine poll skips the
             // "checking" flash and the wake-up of the window before it (most polls change
             // nothing and cost a few metadata calls).
-            let routine = batch.is_routine();
+            let routine = batch.is_routine() && moved.is_empty();
             {
                 let mut s = self.shared.lock().unwrap();
                 s.running = true;
@@ -429,6 +426,14 @@ impl Worker {
                             || !matches!(t.stage, Stage::Done | Stage::Failed { .. })
                     });
                 }
+            }
+            // Before anything below restores files: an uninstall would put the old originals
+            // back into the folder the game no longer uses.
+            if !moved.is_empty() {
+                cfg = self.follow(&mut guard, &moved, &mut batch);
+            }
+            if batch.reload || !moved.is_empty() {
+                rewatch(watcher.as_mut(), &mut watched, &cfg);
             }
             if !routine {
                 on_change(&[]);
@@ -516,6 +521,45 @@ impl Worker {
             drop(s);
             drop(latest);
             on_change(&events);
+        }
+    }
+
+    /// Guard the folders the game moved its files to instead of the old ones. Returns the
+    /// config as it is after that.
+    fn follow(&self, guard: &mut Guard<HttpRemote>, moved: &[Move], batch: &mut Batch) -> Config {
+        for m in moved {
+            guard.forget_dir(&m.from);
+        }
+        // Applied to the live config, which may have changed since the pass copied it. Only
+        // memory is touched under the locks (order: config, then snapshot); the persist
+        // thread writes the file.
+        let mut live = self.config.lock().unwrap();
+        locations::apply_moves(&mut live.dirs, moved);
+        let cfg = live.clone();
+        // The window shows the new paths now, not only after a pass that may download first.
+        move_reports(&mut self.shared.lock().unwrap().dirs, moved);
+        drop(live);
+        self.persist.config();
+        // "Stop guarding" pressed on the old folder means the game's folder, wherever it is.
+        // A force install is not carried over: it was confirmed for the file that was there.
+        for p in &mut batch.remove {
+            if let Some(m) = moved.iter().find(|m| m.from.path == *p) {
+                let now = cfg.dirs.iter().find(|d| locations::same_path(&d.path, &m.to));
+                *p = now.map_or_else(|| m.to.clone(), |d| d.path.clone());
+            }
+        }
+        cfg
+    }
+}
+
+/// [`locations::apply_moves`] for the reports of the last pass.
+fn move_reports(dirs: &mut Vec<DirReport>, moved: &[Move]) {
+    for m in moved {
+        let Some(i) = dirs.iter().position(|d| Path::new(&d.path) == m.from.path) else { continue };
+        if dirs.iter().any(|d| locations::same_path(Path::new(&d.path), &m.to)) {
+            dirs.remove(i);
+        } else {
+            dirs[i].path = m.to.to_string_lossy().into_owned();
         }
     }
 }
@@ -911,6 +955,99 @@ mod tests {
         engine.clear_log();
         wait_idle(&engine);
         assert!(store.load_history().is_empty());
+    }
+
+    /// A paused engine (so no network) guarding a launcher copy from before game v2.5, with a
+    /// backup kept for its locale file. Returns (engine, store, old folder, v2 folder).
+    fn engine_before_v2_5(tmp: &Path) -> (Engine, Store, PathBuf, PathBuf) {
+        use crate::model::{OVERLAY_LOCALE, OVERLAY_LOCALE_V2};
+        let game = tmp.join("wwm_lite");
+        let (old, v2) = (game.join(OVERLAY_LOCALE), game.join(OVERLAY_LOCALE_V2));
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join(EN), b"patched").unwrap();
+        let store = Store::new(tmp.join("data")).unwrap();
+        let sha = "a".repeat(64);
+        std::fs::write(store.original_path(&sha), b"original").unwrap();
+        let mut state = crate::store::State::default();
+        let key = old.join(EN).to_string_lossy().into_owned();
+        state.backups.insert(key.clone(), sha.clone());
+        state.installed.insert(key, sha);
+        store.save_state(&state).unwrap();
+        let dir = crate::store::GuardDir { profile: Profile::Global, path: old.clone() };
+        store.save_config(&Config { dirs: vec![dir], paused: true, ..Config::default() }).unwrap();
+        let engine = Engine::start(store.clone(), Duration::ZERO, |_| {});
+        wait_for(|| engine.snapshot().last_check.is_some());
+        assert_eq!(engine.config().dirs[0].path, old);
+        (engine, store, old, v2)
+    }
+
+    const EN: &str = "translate_words_map_en";
+
+    fn wait_for(done: impl Fn() -> bool) {
+        let t = Instant::now();
+        while !done() {
+            assert!(t.elapsed() < Duration::from_secs(30), "timed out");
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// What the v2.5 update does to the launcher's folders.
+    fn game_update(old: &Path, v2: &Path) {
+        std::fs::create_dir_all(v2).unwrap();
+        std::fs::write(v2.join(EN), b"new original").unwrap();
+        std::fs::write(old.join("patch_version.json"), b"1").unwrap();
+        std::fs::remove_file(old.join(EN)).unwrap();
+    }
+
+    #[test]
+    fn a_folder_moved_by_a_game_update_is_followed_while_running() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (engine, store, old, v2) = engine_before_v2_5(tmp.path());
+        game_update(&old, &v2);
+        // "Restore originals" must not bring the old file back.
+        engine.send(Msg::Uninstall);
+        let v2_text = v2.to_string_lossy().into_owned();
+        wait_for(|| {
+            let s = engine.snapshot();
+            !s.running && s.dirs.len() == 1 && s.dirs[0].path == v2_text
+                && s.dirs[0].files[0].status != Status::Missing
+        });
+        wait_idle(&engine);
+        let saved = store.load_config();
+        assert_eq!(saved.dirs.len(), 1);
+        assert_eq!(saved.dirs[0].path, v2);
+        assert!(saved.paused, "the rest of the config is kept");
+        let state = store.load_state();
+        assert!(state.backups.is_empty() && state.installed.is_empty());
+        assert!(!old.join(EN).exists(), "nothing written into the old folder");
+        assert_eq!(std::fs::read(v2.join(EN)).unwrap(), b"new original");
+    }
+
+    #[test]
+    fn stopping_a_folder_that_just_moved_stops_the_new_one() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (engine, store, old, v2) = engine_before_v2_5(tmp.path());
+        game_update(&old, &v2);
+        engine.send(Msg::RemoveFolder(old.clone()));
+        wait_for(|| engine.config().dirs.is_empty());
+        wait_idle(&engine);
+        assert!(store.load_config().dirs.is_empty());
+        assert!(!old.join(EN).exists());
+        assert_eq!(std::fs::read(v2.join(EN)).unwrap(), b"new original");
+    }
+
+    #[test]
+    fn moved_reports_are_renamed_not_doubled() {
+        let from = crate::store::GuardDir { profile: Profile::Global, path: r"C:\game\locale".into() };
+        let moved = [Move { from, to: r"C:\game\v2\locale".into() }];
+        let mut one = dirs("x");
+        move_reports(&mut one, &moved);
+        assert_eq!(one[0].path, r"C:\game\v2\locale");
+        let mut two = dirs("x");
+        two.extend(one.clone());
+        move_reports(&mut two, &moved);
+        assert_eq!(two.len(), 1);
+        assert_eq!(two[0].path, r"C:\game\v2\locale");
     }
 
     #[test]

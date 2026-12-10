@@ -237,16 +237,22 @@ impl<R: Remote> Guard<R> {
     pub fn remove_dir(&mut self, dir: &GuardDir) -> (Vec<Event>, Vec<String>) {
         let (events, errors) = self.uninstall(std::slice::from_ref(dir));
         if errors.is_empty() {
-            for name in dir.profile.files() {
-                let path = dir.path.join(name);
-                let pkey = path_key(&path);
-                self.dirty |= self.state.backups.remove(&pkey).is_some();
-                self.dirty |= self.state.installed.remove(&pkey).is_some();
-                self.forget_hash(&path);
-            }
-            self.flush();
+            self.forget_dir(dir);
         }
         (events, errors)
+    }
+
+    /// Forget everything kept for `dir` without touching the folder: the game moved its files
+    /// elsewhere, and putting the old originals back would only leave stale copies there.
+    pub fn forget_dir(&mut self, dir: &GuardDir) {
+        for name in dir.profile.files() {
+            let path = dir.path.join(name);
+            let pkey = path_key(&path);
+            self.dirty |= self.state.backups.remove(&pkey).is_some();
+            self.dirty |= self.state.installed.remove(&pkey).is_some();
+            self.forget_hash(&path);
+        }
+        self.flush();
     }
 
     /// Persist the state. A failed write keeps it dirty, so the next pass tries again (the
@@ -1124,6 +1130,29 @@ mod tests {
         assert_eq!((evs.len(), errs.len()), (0, 0));
         assert!(!dir.path.exists(), "a removed game folder is not created again");
         assert!(r.guard.store.load_state().backups.is_empty());
+    }
+
+    #[test]
+    fn forgetting_a_moved_folder_writes_nothing_into_it() {
+        let mut r = Rig::new(b"orig-v1");
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        r.check();
+        r.check(); // the second look stores the installed file's hash
+        let key = path_key(&r.file);
+        let backup = r.guard.store.original_path(&sha(b"orig-v1"));
+        assert!(backup.is_file() && r.guard.store.load_hashes().contains_key(&key));
+        // The game update took the files away; the folder itself is still there.
+        fs::remove_file(&r.file).unwrap();
+        let dir = r.cfg.dirs[0].clone();
+        r.guard.forget_dir(&dir);
+        assert_eq!(fs::read_dir(&dir.path).unwrap().count(), 0, "nothing put back");
+        let saved = r.guard.store.load_state();
+        assert!(saved.backups.is_empty() && saved.installed.is_empty());
+        assert!(!r.guard.store.load_hashes().contains_key(&key));
+        assert!(!backup.exists(), "the old original is pruned");
+        // The cached build stays: the new folder may hold the same original.
+        assert!(r.guard.store.patched_path(&sha(b"patched-v1")).is_file());
+        assert_eq!(saved.entries.len(), 1);
     }
 
     #[test]

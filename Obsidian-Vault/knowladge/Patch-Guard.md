@@ -13,12 +13,33 @@ releases carry). Developer quick start: `docs/Developer-Guide.md` §"WWM Patch G
 
 | Client | Folder guarded | Why |
 | --- | --- | --- |
-| Official launcher (global, `wwm_lite`) | `LocalData\Patch\HD\oversea\locale` | The patch holds here between updates; every server update restores the originals (whole `pkg_en` re-hashed). |
-| Steam | `Package\HD\oversea\locale` **only** | Steam's in-game patcher re-downloads the `LocalData\Patch` overlay on every launch. `Package\…` is only replaced by a Steam depot update. |
+| Official launcher (global, `wwm_lite`) | `LocalData\Patch\HD\oversea\v2\locale` (game v2.5+), `LocalData\Patch\HD\oversea\locale` before | The patch holds here between updates; every server update restores the originals (whole `pkg_en` re-hashed). |
+| Steam | `Package\HD\oversea\locale` **only** (or `Package\HD\oversea\v2\locale` if that is where the files are) | Steam's in-game patcher re-downloads the `LocalData\Patch` overlay on every launch. `Package\…` is only replaced by a Steam depot update. |
 | China client (frozen) | `LocalData\Patch\HD\v2\locale` | Only while its originals still match the frozen `cn-latest` release. |
 
 `core/locations.rs` finds installs: Steam via registry `SteamPath` → `libraryfolders.vdf` →
 `appmanifest_3564740.acf`; the NetEase launchers via their uninstall registry entries.
+
+### The folder move in game v2.5 (Patch Guard 0.7.2)
+
+Game v2.5 (2026-12-10) moved the launcher's locale files from `oversea\locale` to
+`oversea\v2\locale`. File names did not change, and the old folder still exists (only
+`patch_version.json` is left in it), so 0.7.1 reports both files as missing. Since 0.7.2:
+
+- `locations::moves` compares the saved folders with the disk. A global folder that holds **no**
+  locale file, while its `v2\locale` counterpart holds one, is replaced by that one. While the old
+  folder still has a file nothing moves. A target that is already guarded is not added twice.
+- It runs on **every guard pass** (so at most one 30 s poll after a game update), not only at
+  start. `Worker::follow` then updates the config in memory, the persist thread writes it, the
+  window shows the new path at once and the new folder is watched.
+- The old folder's backups, installed builds and hashes are **forgotten without restoring them**
+  (`Guard::forget_dir`). This happens before an uninstall or "Berhenti menjaga" of the same pass:
+  those put a missing file back when its folder still exists, which would leave stale files there.
+- "Berhenti menjaga" queued for the old folder applies to the new one; a queued force install
+  does not (the user confirmed it for another file).
+- **Steam:** the `LocalData` overlay is never guarded, old or v2. `Package\HD\oversea\v2\locale` is
+  a guess (Steam was not checked on v2.5 when 0.7.2 was written) and only used when it holds the
+  files.
 
 Rules (`core/guard.rs`, unit-tested):
 
@@ -351,3 +372,4 @@ UI thread blocked on a mutex the guard thread held across a slow disk write. Rul
 | 0.6.4 | Dependency security: transitive `url` 2.5.8 → 2.5.9 (RUSTSEC-2026-0592, unbounded recursion in `Url::origin()` on nested `blob:` URLs); `cargo audit` in CI |
 | 0.7.0 | Download / install progress: Home **Aktivitas** card with a status line per patch and app update (`Mengunduh 25%`, `Memverifikasi`, `Memasang`, `Selesai`) |
 | 0.7.1 | Responsiveness while patching: disk writes off the locks (persist thread), rationed progress refreshes, hashes computed while downloading/extracting, normal I/O priority for user-requested passes |
+| 0.7.2 | Game v2.5: follows the locale folder to `oversea\v2\locale`, also while running; the old folder is forgotten without writing into it |

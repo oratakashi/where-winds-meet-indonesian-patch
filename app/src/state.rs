@@ -70,8 +70,16 @@ impl AppState {
 
     /// Reload the engine's state (after every pass, and after every action).
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        self.snap = self.engine.snapshot();
+        let new = self.engine.snapshot();
+        // The engine followed a folder the game moved (or dropped one): the list of folders
+        // found on this machine is out of date too.
+        let moved = !self.snap.dirs.is_empty()
+            && !self.snap.dirs.iter().map(|d| &d.path).eq(new.dirs.iter().map(|d| &d.path));
+        self.snap = new;
         self.mark_guarded();
+        if moved {
+            self.rescan(cx);
+        }
         cx.notify();
     }
 

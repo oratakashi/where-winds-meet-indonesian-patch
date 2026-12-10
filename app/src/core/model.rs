@@ -44,20 +44,30 @@ impl Profile {
     ///
     /// On Steam only `Package` holds: the in-game patcher re-downloads the `LocalData\Patch`
     /// overlay on every launch, so guarding it would only fight the patcher.
+    ///
+    /// Game v2.5 moved the files into a `v2` folder; the old folders stay listed for copies
+    /// not updated yet. Only a folder that holds a locale file is ever picked.
     pub fn locale_dirs(self, client: Client) -> &'static [&'static str] {
         match (self, client) {
-            (Profile::Global, Client::Steam) => &[PACKAGE_LOCALE],
-            (Profile::Global, Client::Launcher) => &[OVERLAY_LOCALE, PACKAGE_LOCALE],
+            (Profile::Global, Client::Steam) => &[PACKAGE_LOCALE_V2, PACKAGE_LOCALE],
+            (Profile::Global, Client::Launcher) => {
+                &[OVERLAY_LOCALE_V2, OVERLAY_LOCALE, PACKAGE_LOCALE_V2, PACKAGE_LOCALE]
+            }
             (Profile::Cn, Client::Launcher) => &[r"LocalData\Patch\HD\v2\locale"],
             (Profile::Cn, Client::Steam) => &[],
         }
     }
 }
 
-/// The hot-patch overlay: what the official launcher's client loads.
+/// The hot-patch overlay: what the official launcher's client loads (up to game v2.3).
 pub const OVERLAY_LOCALE: &str = r"LocalData\Patch\HD\oversea\locale";
 /// The packaged copy: the only one that holds on Steam.
 pub const PACKAGE_LOCALE: &str = r"Package\HD\oversea\locale";
+/// Where game v2.5 moved the overlay to. The old folder is still there, without locale files.
+pub const OVERLAY_LOCALE_V2: &str = r"LocalData\Patch\HD\oversea\v2\locale";
+/// The same move for the packaged copy. Not seen on a real install yet (Steam was not checked
+/// on v2.5), so it only counts when it holds the files.
+pub const PACKAGE_LOCALE_V2: &str = r"Package\HD\oversea\v2\locale";
 
 /// Which client installed the game. It decides which locale folders are worth guarding.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]

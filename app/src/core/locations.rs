@@ -1,7 +1,9 @@
 //! Where the game is: find installed copies on this machine (`discover`), and find the locale
 //! folders to guard from a folder (`detect`) — a launcher's install folder, a game folder
 //! (`wwm_lite`, `yysls_fast`, the Steam install folder), or anything inside one.
-use crate::model::{Client, OVERLAY_LOCALE, PACKAGE_LOCALE, Profile};
+use crate::model::{
+    Client, OVERLAY_LOCALE, OVERLAY_LOCALE_V2, PACKAGE_LOCALE, PACKAGE_LOCALE_V2, Profile,
+};
 use crate::store::GuardDir;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -54,29 +56,66 @@ pub fn same_path(a: &Path, b: &Path) -> bool {
     a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy())
 }
 
-/// Versions up to 0.1 guarded the Steam `LocalData\Patch` overlay, which the patcher
-/// re-downloads on every launch: guard the `Package` folder next to it instead.
-/// Returns whether anything changed.
-pub fn migrate(dirs: &mut Vec<GuardDir>) -> bool {
-    let mut out: Vec<GuardDir> = Vec::new();
-    for d in dirs.iter() {
-        let mut d = d.clone();
-        if d.profile == Profile::Global
-            && Client::of(&d.path) == Client::Steam
-            && d.path.ends_with(OVERLAY_LOCALE)
-        {
-            // <game>\LocalData\Patch\HD\oversea\locale -> <game>
-            if let Some(game) = d.path.ancestors().nth(5) {
-                d.path = game.join(PACKAGE_LOCALE);
+/// A guarded folder whose files are somewhere else now.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Move {
+    pub from: GuardDir,
+    pub to: PathBuf,
+}
+
+/// Which of the saved folders have to be replaced. Reads the disk, so never call it while
+/// holding a lock.
+pub fn moves(dirs: &[GuardDir]) -> Vec<Move> {
+    dirs.iter()
+        .filter(|d| d.profile == Profile::Global)
+        .filter_map(|d| new_home(&d.path).map(|to| Move { from: d.clone(), to }))
+        .collect()
+}
+
+/// Where the files of the global locale folder `dir` belong now; `None` when it is still right.
+fn new_home(dir: &Path) -> Option<PathBuf> {
+    let mut path = dir.to_path_buf();
+    // Versions up to 0.1 guarded the Steam `LocalData\Patch` overlay, which the patcher
+    // re-downloads on every launch: guard the `Package` folder next to it instead.
+    if Client::of(&path) == Client::Steam
+        && let Some(game) = game_of(&path, OVERLAY_LOCALE).or_else(|| game_of(&path, OVERLAY_LOCALE_V2))
+    {
+        path = game.join(PACKAGE_LOCALE);
+    }
+    // Game v2.5 moved the files into a `v2` folder and left the old one behind. While the old
+    // folder still holds a locale file (the update is not finished, or never came) it stays.
+    for (old, new) in [(OVERLAY_LOCALE, OVERLAY_LOCALE_V2), (PACKAGE_LOCALE, PACKAGE_LOCALE_V2)] {
+        if let Some(game) = game_of(&path, old) {
+            let v2 = game.join(new);
+            if !has_locale_file(Profile::Global, &path) && has_locale_file(Profile::Global, &v2) {
+                path = v2;
             }
-        }
-        if !out.contains(&d) {
-            out.push(d);
+            break;
         }
     }
-    let changed = out != *dirs;
-    *dirs = out;
-    changed
+    (path != dir).then_some(path)
+}
+
+/// `<game>` when `dir` is `<game>\<rel>`.
+fn game_of(dir: &Path, rel: &str) -> Option<PathBuf> {
+    if !dir.ends_with(rel) {
+        return None;
+    }
+    dir.ancestors().nth(Path::new(rel).components().count()).map(Path::to_path_buf)
+}
+
+/// Replace the moved folders in `dirs`, in place. One whose new path is already listed is
+/// dropped instead, so no folder is guarded twice. Memory only.
+pub fn apply_moves(dirs: &mut Vec<GuardDir>, moves: &[Move]) {
+    for m in moves {
+        let Some(i) = dirs.iter().position(|d| *d == m.from) else { continue };
+        let known = dirs.iter().any(|d| d.profile == m.from.profile && same_path(&d.path, &m.to));
+        if known {
+            dirs.remove(i);
+        } else {
+            dirs[i].path = m.to.clone();
+        }
+    }
 }
 
 /// `<library>\steamapps\common\<installdir>` for every Steam library that has the game.
@@ -254,10 +293,12 @@ mod tests {
 
     #[test]
     fn old_steam_overlay_entry_moves_to_package() {
-        let steam_game = Path::new(r"D:\Steam\steamapps\common\Where Winds Meet");
+        // Made-up paths under a temp folder: a real install on this machine must not matter.
+        let tmp = tempfile::tempdir().unwrap();
+        let steam_game = &tmp.path().join(r"Steam\steamapps\common\Where Winds Meet");
         let launcher = GuardDir {
             profile: Profile::Global,
-            path: Path::new(r"D:\wwm\wwm_lite").join(OVERLAY_LOCALE),
+            path: tmp.path().join("wwm_lite").join(OVERLAY_LOCALE),
         };
         let package = GuardDir { profile: Profile::Global, path: steam_game.join(PACKAGE_LOCALE) };
         let mut dirs = vec![
@@ -266,8 +307,96 @@ mod tests {
             package.clone(),
         ];
         assert!(migrate(&mut dirs));
-        assert_eq!(dirs, vec![launcher, package]);
+        assert_eq!(dirs, vec![launcher, package.clone()]);
         assert!(!migrate(&mut dirs));
+        // The v2.5 overlay is re-downloaded the same way.
+        let mut dirs = vec![global(steam_game.join(OVERLAY_LOCALE_V2))];
+        assert!(migrate(&mut dirs));
+        assert_eq!(dirs, vec![package]);
+    }
+
+    fn global(path: PathBuf) -> GuardDir {
+        GuardDir { profile: Profile::Global, path }
+    }
+
+    /// Both steps, as the engine runs them. Returns whether anything moved.
+    fn migrate(dirs: &mut Vec<GuardDir>) -> bool {
+        let m = moves(dirs);
+        apply_moves(dirs, &m);
+        !m.is_empty()
+    }
+
+    #[test]
+    fn finds_the_v2_folder_of_game_v2_5() {
+        let tmp = tempfile::tempdir().unwrap();
+        // The old folder is still there, with something else in it.
+        game(tmp.path(), "wwm_lite", OVERLAY_LOCALE, "patch_version.json");
+        let v2 = game(tmp.path(), "wwm_lite", OVERLAY_LOCALE_V2, "translate_words_map_en");
+        assert_eq!(detect(tmp.path()), vec![global(v2.clone())]);
+        assert_eq!(detect(&v2), vec![global(v2)]);
+    }
+
+    #[test]
+    fn an_emptied_folder_moves_to_v2() {
+        for (old, new) in [(OVERLAY_LOCALE, OVERLAY_LOCALE_V2), (PACKAGE_LOCALE, PACKAGE_LOCALE_V2)] {
+            let tmp = tempfile::tempdir().unwrap();
+            let from = game(tmp.path(), "wwm_lite", old, "translate_words_map_en");
+            let mut dirs = vec![global(from.clone())];
+            assert!(!migrate(&mut dirs), "no v2 folder");
+            fs::remove_file(from.join("translate_words_map_en")).unwrap();
+            fs::write(from.join("patch_version.json"), b"1").unwrap();
+            fs::create_dir_all(tmp.path().join("wwm_lite").join(new)).unwrap();
+            assert!(!migrate(&mut dirs), "v2 has no files yet");
+            let to = game(tmp.path(), "wwm_lite", new, "translate_words_map_en");
+            assert!(migrate(&mut dirs));
+            assert_eq!(dirs, vec![global(to)]);
+            assert!(!migrate(&mut dirs), "only once");
+        }
+    }
+
+    #[test]
+    fn a_folder_that_still_has_a_file_does_not_move() {
+        let tmp = tempfile::tempdir().unwrap();
+        let old = game(tmp.path(), "wwm_lite", OVERLAY_LOCALE, "translate_words_map_en_diff");
+        game(tmp.path(), "wwm_lite", OVERLAY_LOCALE_V2, "translate_words_map_en");
+        let mut dirs = vec![global(old.clone())];
+        assert!(!migrate(&mut dirs));
+        assert_eq!(dirs, vec![global(old)]);
+    }
+
+    #[test]
+    fn a_move_onto_a_listed_folder_leaves_one_entry() {
+        let tmp = tempfile::tempdir().unwrap();
+        let v2 = game(tmp.path(), "wwm_lite", OVERLAY_LOCALE_V2, "translate_words_map_en");
+        let old = global(tmp.path().join("wwm_lite").join(OVERLAY_LOCALE));
+        // The same folder, as another source spells it.
+        let upper = global(PathBuf::from(v2.to_string_lossy().to_uppercase()));
+        for listed in [global(v2), upper] {
+            for mut dirs in [vec![old.clone(), listed.clone()], vec![listed.clone(), old.clone()]] {
+                assert!(migrate(&mut dirs));
+                assert_eq!(dirs, vec![listed.clone()]);
+            }
+        }
+    }
+
+    #[test]
+    fn steam_never_guards_the_v2_overlay() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (_, root) = steam(tmp.path());
+        let common = root.parent().unwrap();
+        let overlay = game(common, "Where Winds Meet", OVERLAY_LOCALE_V2, "translate_words_map_en");
+        let package = global(root.join(PACKAGE_LOCALE));
+        assert_eq!(detect(&root), vec![package.clone()]);
+        assert_eq!(detect(&overlay), vec![package.clone()]);
+        // The package folder is emptied too, but only the overlay has a v2 copy: stay.
+        fs::remove_file(package.path.join("translate_words_map_en")).unwrap();
+        let mut dirs = vec![package.clone()];
+        assert!(!migrate(&mut dirs));
+        // Once `Package` has one, both old entries end up there.
+        let v2 = game(common, "Where Winds Meet", PACKAGE_LOCALE_V2, "translate_words_map_en");
+        let mut dirs = vec![global(overlay), package];
+        assert!(migrate(&mut dirs));
+        assert_eq!(dirs, vec![global(v2)]);
     }
 
     #[test]
