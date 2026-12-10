@@ -58,8 +58,8 @@ translate_words_map_en  <──patch──────────────�
   ```
 - **Official NetEase launcher** (`<variant>` is the downloaded game folder, e.g. `wwm_lite`)
   ```
-  <InstallDir>\<variant>\Package\HD\oversea\locale\translate_words_map_en
-  <InstallDir>\<variant>\LocalData\Patch\HD\oversea\locale\
+  <InstallDir>\<variant>\LocalData\Patch\HD\oversea\v2\locale\      (game v2.5+)
+  <InstallDir>\<variant>\LocalData\Patch\HD\oversea\locale\         (up to v2.4)
   ```
 
 > [!WARNING]
@@ -67,24 +67,39 @@ translate_words_map_en  <──patch──────────────�
 > `translate_words_map_en` somewhere safe. If you previously used GearUP Booster, its automatic
 > backups (`.gubackup` extension, same folder) also hold the pristine English text.
 
-### 2. Inspect the binary header
+### 2. Set up the dictionary keystream (game v2.5+)
+
+Since v2.5 the global files are **container v2**: their zstd dictionary is encrypted, and every
+command that decodes them (`info`, `dump`, `patch`, `patch-all`, and `progress` without dumps) needs
+`cn/work/keystream_v2.bin`. The keystream is the one already used for the China client. It is only
+committed encrypted; with the passphrase (repo secret `CN_KEYSTREAM_PASSPHRASE`, held by the owner):
+
+```bash
+mkdir -p cn/work
+gpg --batch --pinentry-mode loopback --passphrase-file cn/work/keystream_passphrase.txt -o cn/work/keystream_v2.bin -d cn/keystream_v2.bin.gpg
+```
+
+Without it you can still translate and run `qa --locale`; the pre-commit hook then skips the
+progress check, and so does CI on pull requests from forks.
+
+### 3. Inspect the binary header
 
 ```bash
 sh tools/wwm.sh info translate_words_map_en
 ```
 
 ```text
-version        : 1
-blocks         : 3230 (1 index + 3229 shard)
-entries (index): 826388
-entries parsed : 826388
+version        : 2
+blocks         : 4030 (1 index + 4029 shard)
+entries (index): 1031315
+entries parsed : 1031315
 ```
 
 If `entries parsed` matches `entries (index)`, the container is valid. For incremental `*_diff`
 files the counts intentionally diverge because their shards are sparse (see
 [Format-Spec §4.5](../Obsidian-Vault/knowladge/Format-Spec.md#45-the-_diff-variant-incremental-file-between-game-updates)).
 
-### 3. Dump to JSON Lines
+### 4. Dump to JSON Lines
 
 ```bash
 sh tools/wwm.sh dump translate_words_map_en strings.jsonl
@@ -105,7 +120,7 @@ Each line is one localization entry:
 | `v` | string | Display string rendered in-game |
 | `deleted` | bool | Only in `*_diff` files: a key removed since the base version (no `v`). Never turn it back into text. |
 
-### 4. Translate & edit
+### 5. Translate & edit
 
 Edit the `v` field only. Follow the [Translation Guidelines](Translation-Guidelines.md) so engine
 format tags stay intact.
@@ -115,7 +130,7 @@ format tags stay intact.
 > unchanged lines from the JSONL. `patch` carries every entry not in the file over from the source
 > binary unchanged.
 
-### 5. Run the QA check
+### 6. Run the QA check
 
 ```bash
 sh tools/wwm.sh qa strings_original.jsonl strings_translated.jsonl --report qa_report.jsonl
@@ -130,7 +145,7 @@ EMPTY       :      0  (0.000%)
 
 The script exits with code `1` when it finds defects, so it works in CI and pre-commit hooks.
 
-### 6. Repack into a binary
+### 7. Repack into a binary
 
 ```bash
 sh tools/wwm.sh patch translate_words_map_en strings.jsonl translate_words_map_en.new

@@ -11,7 +11,7 @@ session-by-session timeline, see [[Session-History]].
 The original 429,887 unique strings (461,704 after [[Update-1]], 534,257
 after [[Update-2]] for game v2.3, 535,919 after the v2.3 hotfix, 733,662
 after [[Update-3]] for game v2.4, 736,934 after the additional v2.4
-update) are too
+update, 784,807 after [[Update-4]] for game v2.5) are too
 much for one session (even several small ones). To keep each session light and the output careful (not just
 haphazard translation), the work is split into **phases** based on `idx`
 ranges in `translation_work/unique_strings.jsonl` (already sorted by
@@ -54,6 +54,8 @@ for at the start of each session (see [[Current-Status]] §Batch size).
 | Update-3F (done) | 685,919 – 715,918 | 30,000 | additional (v2.4) | — | — | `locale/update3f.jsonl` |
 | Update-3G (done) | 715,919 – 733,661 | 17,743 | additional (v2.4) | — | — | `locale/update3g.jsonl` |
 | Update-3H (done, v2.4 additional update) | 733,662 – 736,933 | 3,272 | additional (`_diff` only) | — | — | `locale/update3h.jsonl` |
+| **Update-4A (active)** | 736,934 – 766,933 | 30,000 | additional (v2.5) | — | — | `locale/update4a.jsonl` |
+| Update-4B | 766,934 – 784,806 | 17,873 | additional (v2.5) | — | — | `locale/update4b.jsonl` |
 
 \* Percentage of the 963,050 total lines in the pre-update `strings.jsonl`,
 based on its frequency distribution. Figures from Phase 2 onward are rough
@@ -114,6 +116,12 @@ changed (334,882 → 341,784 parsed entries, 1,783 tombstones, +6,917 / −15 ke
 Update-2D it takes the next letter of the current version's block. Completed the
 same day (session 159). See
 [[Update-3]] and [[Update-3H]].
+
+**Update-4** (2026-12-10) is **game v2.5 [Blossoms in Bloom]** (region Hangzhou). Both files moved to
+container v2. The base shrank to 1,031,315 entries and absorbed most of the v2.4 `_diff`; the new
+`_diff` (325,123 entries) holds nearly all the new text. `rebuild-unique` appended **47,873** strings
+as idx 736,934–784,806, split into **Update-4A** (30,000) and **Update-4B** (17,873). Before any
+Update-4 work: 99.88% (base) / 71.21% (`_diff`). See [[Update-4]].
 
 **Naming convention going forward:** a game-update string batch (appended by
 `rebuild_unique_strings.py`, always a disjoint idx block above the current

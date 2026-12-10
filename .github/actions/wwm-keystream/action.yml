@@ -1,0 +1,45 @@
+name: wwm-keystream
+description: >
+  Decrypt the container v2 dictionary keystream (cn/keystream_v2.bin.gpg ->
+  cn/work/keystream_v2.bin). The global files need it since game v2.5, the CN files always
+  did. Secrets are not passed to pull requests from forks or Dependabot: there the action
+  only warns and sets `available=false`, so the caller can skip the steps that decode the
+  game binaries. With `required: true` a missing passphrase fails the job.
+
+inputs:
+  passphrase:
+    description: "secrets.CN_KEYSTREAM_PASSPHRASE (composite actions cannot read secrets)"
+    required: false
+    default: ""
+  required:
+    description: "true = fail when the passphrase is empty"
+    required: false
+    default: "false"
+
+outputs:
+  available:
+    description: "true when cn/work/keystream_v2.bin was written"
+    value: ${{ steps.decrypt.outputs.available }}
+
+runs:
+  using: composite
+  steps:
+    - name: Decrypt dictionary keystream
+      id: decrypt
+      shell: bash
+      env:
+        PASSPHRASE: ${{ inputs.passphrase }}
+        REQUIRED: ${{ inputs.required }}
+      run: |
+        if [ -z "$PASSPHRASE" ]; then
+          if [ "$REQUIRED" = true ]; then
+            echo "::error::secret CN_KEYSTREAM_PASSPHRASE is not set"; exit 1
+          fi
+          echo "::warning::CN_KEYSTREAM_PASSPHRASE unavailable (fork or Dependabot PR) — skipping the checks that decode the game files"
+          echo "available=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        mkdir -p cn/work
+        printf '%s' "$PASSPHRASE" | gpg --batch --yes --quiet --pinentry-mode loopback \
+          --passphrase-fd 0 -o cn/work/keystream_v2.bin -d cn/keystream_v2.bin.gpg
+        echo "available=true" >> "$GITHUB_OUTPUT"

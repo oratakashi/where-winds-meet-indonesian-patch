@@ -3,9 +3,10 @@ name: release-patch
 # Membangun ulang file translate_words_map_* hasil terjemahan setiap push ke main,
 # lalu mempublikasikannya sebagai satu GitHub Release "rolling" (tag tetap: latest)
 # supaya pemain punya SATU link download yang selalu berisi build terbaru.
-# Target: game v2.4 [Across Autumn Waters] — hanya translate_words_map_en + _diff
-# (__small/__small_diff sudah tidak dikirim NetEase sejak v2.3). v2.4 mengubah base dan _diff.
-# Update tambahan v2.4 (2026-11-26) hanya mengubah _diff (blok Update-3H).
+# Target: game v2.5 [Blossoms in Bloom] — hanya translate_words_map_en + _diff
+# (__small/__small_diff sudah tidak dikirim NetEase sejak v2.3). v2.5 mengubah keduanya ke
+# container v2 (kamus terenkripsi): job build-patch butuh secret repo CN_KEYSTREAM_PASSPHRASE
+# untuk membuka cn/keystream_v2.bin.gpg (keystream yang sama dengan client CN).
 #
 # Attachment release `latest` (selain ini dihapus tiap rilis):
 #   - wwm-indonesian-patch.zip  -> semua file patched (flat)
@@ -20,7 +21,7 @@ name: release-patch
 #
 # Alur job (kunci tanda tangan hanya ada di job `sign`):
 #   changes -> build-app (opsional, windows, TANPA secret) ─┐
-#           -> build-patch (ubuntu, TANPA secret) ──────────┴-> sign (environment `release`)
+#           -> build-patch (ubuntu, hanya keystream) ───────┴-> sign (environment `release`)
 #                                                              -> publish (contents: write)
 # Job `sign` tidak checkout repo dan tidak memakai cache: ia hanya menerima artifact hasil
 # build, jadi build.rs / dependency / tools repo tidak pernah berjalan di job yang memegang
@@ -49,6 +50,8 @@ on:
       - "wwm_locmap.py"
       - "app/**"
       - ".github/actions/wwm-toolchain/**"
+      - ".github/actions/wwm-keystream/**"
+      - "cn/keystream_v2.bin.gpg"
       - ".github/workflows/release-patch.yml"
   workflow_dispatch:
     inputs:
@@ -168,6 +171,13 @@ jobs:
       # dan `publish` tidak berjalan dan release `latest` tidak berubah.
       - name: Validate translation files
         run: sh tools/wwm.sh qa --locale "locale/*.jsonl"
+
+      # Bukan kunci tanda tangan (itu hanya di job `sign`): passphrase ini cuma membuka
+      # kamus container v2. Tanpa itu file patched tidak bisa dibuat, jadi wajib.
+      - uses: ./.github/actions/wwm-keystream
+        with:
+          passphrase: ${{ secrets.CN_KEYSTREAM_PASSPHRASE }}
+          required: "true"
 
       # strings.jsonl tidak ter-track (>100 MB sejak v2.3) — Python butuh dump dari binary
       # (blok progress juga memuat coverage _diff sejak hotfix v2.3); Rust men-decode
@@ -292,18 +302,21 @@ jobs:
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           tag_name: latest
-          name: "Patch Terjemahan Indonesia — WWM v2.4 Across Autumn Waters (build terbaru)"
+          name: "Patch Terjemahan Indonesia — WWM v2.5 Blossoms in Bloom (build terbaru)"
           make_latest: "true"
           target_commitish: ${{ github.sha }}
           body: |
             Build otomatis dari commit ${{ github.sha }} (${{ github.event.head_commit.timestamp }}).
 
-            **Untuk Where Winds Meet versi 2.4 [Across Autumn Waters].** Download
+            **Untuk Where Winds Meet versi 2.5 [Blossoms in Bloom].** Download
             **`wwm-indonesian-patch.zip`** lalu ekstrak — isinya `translate_words_map_en` dan
-            `translate_words_map_en_diff`. v2.4 memperbarui keduanya, jadi pastikan kedua file
-            disalin ulang. Update tambahan v2.4 (26 November 2026) hanya mengubah `_diff`, dan teks
-            barunya sudah diterjemahkan. File `__small` /
-            `__small_diff` sudah tidak ada sejak v2.3, jadi tidak perlu disalin lagi.
+            `translate_words_map_en_diff`. Salin ulang keduanya.
+
+            > [!IMPORTANT]
+            > v2.5 mengganti format file dan, di launcher resmi, **memindahkan foldernya** ke
+            > `LocalData\Patch\HD\oversea\v2\locale\` (dulu `...\oversea\locale\`). Jangan pasang
+            > build ini di game versi 2.4. Teks baru v2.5 masih tampil dalam bahasa Inggris sampai
+            > selesai diterjemahkan.
 
             Ini adalah build **terbaru dari `main`** (rolling release). File di release ini selalu
             ter-overwrite tiap kali ada perbaikan terjemahan yang di-push ke `main`.

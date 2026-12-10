@@ -20,7 +20,7 @@ those stay ignored. `strings.jsonl` was tracked too until game v2.3, when it gre
 `sh tools/wwm.sh dump translate_words_map_en strings.jsonl`. Since the v2.3 hotfix (Update-2D)
 `progress` also reports `_diff` coverage from `strings_diff.jsonl`
 (`sh tools/wwm.sh dump translate_words_map_en_diff strings_diff.jsonl`). The Rust tools decode
-the tracked binary in memory when a dump is missing; the Python `progress.py` exits with that
+the tracked binary in memory when a dump is missing (which needs the keystream, see below); the Python `progress.py` exits with that
 hint instead, so CI dumps both files only on its Python path.
 
 ## Scratch and temporary files
@@ -35,6 +35,15 @@ temporary files into the repository. Only intended project deliverables belong h
 ## No system assessment or environment validation
 
 Do not run system assessments, environment diagnostic checks, Python/tooling sanity checks, or dependency verifications. All environments and tools for this project were already running perfectly before Antigravity or Gemini was installed. Assume the environment is completely ready and proceed straight to the requested tasks.
+
+**Since game v2.5 (2026-12-10) the global files are container v2** (encrypted zstd dictionary, same
+keystream as WWM China; `Format-Spec.md` §8). Every command that decodes them needs
+`cn/work/keystream_v2.bin` — once per machine: `gpg --batch --pinentry-mode loopback
+--passphrase-file cn/work/keystream_passphrase.txt -o cn/work/keystream_v2.bin -d
+cn/keystream_v2.bin.gpg`. CI decrypts it with `.github/actions/wwm-keystream` (repo secret
+`CN_KEYSTREAM_PASSPHRASE`; PRs from forks/Dependabot have no secret, so the progress check and the
+parity run are skipped there). `cn/keystream_v2.bin.gpg` is therefore needed by the global release
+even though the CN patch itself is frozen. Never commit the decrypted keystream.
 
 ## Toolchain: Rust `wwm` first, Python as failsafe
 
@@ -420,6 +429,11 @@ On **Steam** the same hotfix (`20261026193944`) arrived through the in-game patc
 (`IsLauncher: false`), which only manages the small `LocalData` overlay (~1.9k files, 84
 fetched). `Package\HD\oversea\locale\translate_words_map_en` belongs to the Steam depot and
 survived; it is only replaced by a Steam depot update.
+
+**Game v2.5 moved the folder on the official launcher** (checked on `wwm_lite`, 2026-12-10): base and
+`_diff` are in `LocalData\Patch\HD\oversea\v2\locale\`, and `HD\oversea\locale\` only keeps
+`patch_version.json`. A repacked v2 file loads and stays patched across launches. Steam and Android
+have not been checked on v2.5 yet; the paths in this section are the v2.4 ones.
 
 **Practical implication**:
 

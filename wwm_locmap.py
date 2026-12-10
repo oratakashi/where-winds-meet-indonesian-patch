@@ -59,11 +59,11 @@ MAGIC = 0xDEADBEEF
 CODEC_ZSTD = 4
 CODEC_ZSTD_DICT = 5          # container v2: zstd frame compressed with the file's dictionary
 
-# Container v2 (WWM China, see Format-Spec.md §8):
+# Container v2 (WWM China, and WWM global since game v2.5; see Format-Spec.md §8):
 #   u32 magic | u32 version=2 | u32 mode
 #   mode 6 only: u32 dictSize | u8[dictSize] zstd dictionary XOR keystream
 #   u64 blockCount | u32[blockCount] endOffset | blocks (codec 4 or 5)
-# Every mode-6 file in the client shares one keystream; it is recovered with
+# Every mode-6 file in both clients shares one keystream; it is recovered with
 # cn/tools/find_dict_in_dump.py. The encrypted dictionary is written back
 # verbatim, so patching never needs to re-encrypt anything.
 MODE_ZSTD, MODE_ZSTD_DICT = 4, 6
@@ -82,8 +82,8 @@ def load_keystream(path=None):
     path = path or KEYSTREAM_PATH
     if not os.path.exists(path):
         raise ValueError(
-            "container v2 butuh keystream kamus (%s tidak ada) — buat dengan "
-            "cn/tools/find_dict_in_dump.py atau set WWM_KEYSTREAM" % path)
+            "container v2 butuh keystream kamus (%s tidak ada) — dekripsi "
+            "cn/keystream_v2.bin.gpg (docs/Developer-Guide.md) atau set WWM_KEYSTREAM" % path)
     with open(path, 'rb') as f:
         return f.read()
 

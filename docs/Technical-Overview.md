@@ -21,13 +21,14 @@ its known limitations. This is a summary; the exhaustive reverse-engineered spec
 | **Round-trip integrity** | Verified | Byte-identical across base, `_diff` and `__small` variants |
 | **Container decoding** | Supported | Decompresses zstd payloads and parses SwissTable shards into JSONL |
 | **Container encoding** | Supported | Rebuilds shards and zstd blocks with configurable compression levels |
-| **Container v2 (China client)** | Supported | Encrypted zstd dictionary; copied verbatim when patching |
+| **Container v2 (global since v2.5, China client)** | Supported | Encrypted zstd dictionary; copied verbatim when patching |
 | **In-place value editing** | Supported | Preserves control bytes, slot indices and hash structures |
 | **Arbitrary key insertion** | Unsupported | Requires reversing the proprietary 64-bit hash derivation |
 
-**Snapshot.** Entry counts change with every game update. The current target, **game v2.4
-[Across Autumn Waters]** (November 2026), has **1,116,561 entries across 4,363 blocks** in the
-primary map plus a much larger `_diff` (334,882 entries, 1,772 tombstones), and no `__small`
+**Snapshot.** Entry counts change with every game update. The current target, **game v2.5
+[Blossoms in Bloom]** (December 2026), has **1,031,315 entries across 4,030 blocks** in the
+primary map plus a `_diff` with 325,123 entries (2,387 tombstones), both in container v2. v2.4 had
+1,116,561 entries across 4,363 blocks and a 334,882-entry `_diff`, with no `__small`
 tables. The v2.3 hotfix had 1,122,784 entries across 4,387 blocks and a 12,934-entry `_diff`. The
 September 2026 (v2.2) release had 826,388 entries across 3,230 blocks, a sparse `_diff` (212,117
 active entries) and an isolated `__small` table (4,009 entries; see
@@ -76,7 +77,7 @@ reverse-engineered for translation.
 ```text
 File Container:
   u32 magic = 0xDEADBEEF
-  u32 version = 1            (2 = China client, encrypted zstd dictionary)
+  u32 version = 1            (2 = global since v2.5 and China client: encrypted zstd dictionary)
   u32 blockCount
   u32 reserved = 0
   u32[blockCount] endOffset        <- Offsets relative to end of this table
@@ -127,6 +128,8 @@ The game keeps two copies of `translate_words_map_en_diff`:
 
 - `Package\HD\oversea\locale\` — never re-verified on Steam.
 - `LocalData\Patch\HD\oversea\locale\` — the overlay the game actually loads for the `_diff` layer.
+  **Since v2.5 the official launcher uses `LocalData\Patch\HD\oversea\v2\locale\`** for the base and
+  `_diff` (Steam and Android on v2.5: not checked yet).
 
 | Client | Normal launch | Game update (incl. hotfixes) |
 |---|---|---|

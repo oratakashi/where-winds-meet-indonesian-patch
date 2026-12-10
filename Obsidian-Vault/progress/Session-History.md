@@ -1984,3 +1984,11 @@ and name-check (incl. `--fix`) identical; `patch-all --level 19` writes byte-ide
 2.8 s instead of 22.8 s. Timings and the switch-back procedure: `docs/Rust-Toolchain.md`.
 
 Overall (unchanged): 733,662 / 733,662 unique strings (100.00%), in-game coverage 100.00% (base) / 100.00% (`_diff`).
+
+## 2026-12-10 — Session 160: game v2.5 [Blossoms in Bloom] → Update-4 setup
+
+No translation — migration only. Both global files switched to container v2 (CN keystream works unchanged) and the official launcher moved them to `HD\oversea\v2\locale\`. Base: 1,031,315 entries (+16,551 / −101,797 keys, 308,365 values changed, mostly the v2.4 `_diff` folded in); `_diff`: 325,123 entries, 2,387 tombstones. `rebuild-unique` appended **47,873** strings as idx 736,934–784,806 = **Update-4A/4B**. CI and the release job now decrypt the keystream. A small test patch worked in game and survived a relaunch.
+
+Overall: 736,934 / 784,807 unique strings (93.90%), in-game coverage 99.88% (base) / 71.21% (`_diff`).
+
+See [[Update-4]].

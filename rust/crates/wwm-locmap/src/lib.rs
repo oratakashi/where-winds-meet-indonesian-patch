@@ -7,7 +7,7 @@
 //! Container v1
 //!   u32 magic = 0xDEADBEEF | u32 version = 1 | u32 blockCount | u32 reserved = 0
 //!   u32[blockCount] endOffset            # relative to the end of this table
-//! Container v2 (WWM China, Format-Spec §8)
+//! Container v2 (WWM China, and WWM global since game v2.5; Format-Spec §8)
 //!   u32 magic | u32 version = 2 | u32 mode
 //!   mode 6 only: u32 dictSize | u8[dictSize] zstd dictionary XOR keystream
 //!   u64 blockCount | u32[blockCount] endOffset
@@ -98,8 +98,8 @@ pub fn keystream_path(root: &Path) -> PathBuf {
 pub fn load_keystream(path: &Path) -> Result<Vec<u8>> {
     if !path.exists() {
         bail!(
-            "container v2 butuh keystream kamus ({} tidak ada) — buat dengan \
-             cn/tools/find_dict_in_dump.py atau set WWM_KEYSTREAM",
+            "container v2 butuh keystream kamus ({} tidak ada) — dekripsi \
+             cn/keystream_v2.bin.gpg (docs/Developer-Guide.md) atau set WWM_KEYSTREAM",
             path.display()
         );
     }

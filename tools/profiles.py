@@ -2,7 +2,9 @@
 """
 profiles.py — satu tempat untuk semua path/daftar file per "profil" terjemahan.
 
-  global  WWM global (Steam / launcher NetEase), sumber teks Inggris, container v1.
+  global  WWM global (Steam / launcher NetEase), sumber teks Inggris, container v1
+          sampai game v2.4, container v2 (kamus terenkripsi, keystream sama dengan CN)
+          sejak v2.5.
           Data di root repo: translation_work/, locale/, translate_words_map_en*.
   cn      WWM China (燕云十六声), sumber teks Mandarin, container v2 (kamus zstd
           terenkripsi, lihat Obsidian-Vault/knowladge/Format-Spec.md §8).
@@ -73,7 +75,8 @@ class Profile:
 # Riwayat fase global: Phase 0–17 = korpus awal; Update-1 = Hidden Mountain; Update-2A–2C =
 # string baru game v2.3 (2026-10-15) per 30.000; Update-2D = hotfix v2.3 (2026-10-17, hanya
 # _diff); Update-3A–3G = game v2.4 "Across Autumn Waters" (2026-11-13), 197.743 string per
-# 30.000; Update-3H = update tambahan v2.4 (2026-11-26, hanya _diff, 3.272 string). CN: korpus 159.176 teks khusus CN (client 2026-10-20) per 30.000 -> Phase 1..6.
+# 30.000; Update-3H = update tambahan v2.4 (2026-11-26, hanya _diff, 3.272 string);
+# Update-4A–4B = game v2.5 "Blossoms in Bloom" (2026-12-10), 47.873 string per 30.000. CN: korpus 159.176 teks khusus CN (client 2026-10-20) per 30.000 -> Phase 1..6.
 PROFILES_JSON = os.path.join(ROOT, "tools", "profiles.json")
 
 

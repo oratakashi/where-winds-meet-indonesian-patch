@@ -47,8 +47,8 @@
 
 ## Translation Progress
 
-The global client is **100% translated for game v2.4 [Across Autumn Waters]**, including the additional v2.4
-update of 2026-11-26. Each new game update adds new text,
+The patch targets **game v2.5 [Blossoms in Bloom]** (2026-12-10). Everything up to v2.4 is translated; the
+47,873 strings new in v2.5 are being translated and show in English until then. Each new game update adds new text,
 which shows in English until it is translated (the China client is no longer maintained, so it keeps some Chinese).
 New releases are built automatically whenever translations are added.
 
@@ -63,7 +63,7 @@ No Python or tools needed — just copy two files into the game folder. On Windo
 [WWM Patch Guard](#auto-reinstall--wwm-patch-guard-windows) can do it for you.
 
 1. Download the patch for your client and extract the zip:
-   - Global: **[`wwm-indonesian-patch.zip`](../../releases/download/latest/wwm-indonesian-patch.zip)** — current target: game v2.4 [Across Autumn Waters]
+   - Global: **[`wwm-indonesian-patch.zip`](../../releases/download/latest/wwm-indonesian-patch.zip)** — current target: game v2.5 [Blossoms in Bloom] (do not install it on game v2.4: the file format changed)
    - China: **[`wwm-cn-indonesian-patch.zip`](../../releases/download/cn-latest/wwm-cn-indonesian-patch.zip)** — ⚠️ no longer maintained (last build only)
 2. Follow the steps for your platform below.
 
@@ -92,9 +92,15 @@ every supported way to install the patch, from download to the first Indonesian 
 
 ### Which platform works best?
 
+> [!IMPORTANT]
+> **Game v2.5 moved the locale folder on the official launcher** to
+> `LocalData\Patch\HD\oversea\v2\locale\` (it was `...\HD\oversea\locale\`). Steam and Android have not
+> been checked on v2.5 yet: if the folder below has no `translate_words_map_en*` files, look for a
+> `v2` folder next to `locale`. Always copy into the folder that already holds those files.
+
 | Platform | Locale folder | Full patch (`_diff` text) | After a game update |
 |---|---|---|---|
-| [PC — Official launcher](#pc--official-wwm-launcher) | `<InstallDir>\<variant>\LocalData\Patch\HD\oversea\locale\` | ✅ Yes | Reinstall |
+| [PC — Official launcher](#pc--official-wwm-launcher) | `<InstallDir>\<variant>\LocalData\Patch\HD\oversea\v2\locale\` | ✅ Yes | Reinstall |
 | [Android](#android) | `Android/data/com.netease.yysls/files/LocalData/Patch/HD/oversea/locale/` | ✅ Yes | Reinstall |
 | [PC — Steam](#pc--steam) | `<SteamLibrary>\steamapps\common\Where Winds Meet\Package\HD\oversea\locale\` | ⚠️ Partial — `_diff` text stays English | Usually survives; reinstall after a Steam update |
 | [PC — China client](#pc--china-client-燕云十六声) ⚠️ unmaintained | `<InstallDir>\yysls_fast\LocalData\Patch\HD\v2\locale\` | ✅ Yes (except cutscene subtitles) | Reinstall |
@@ -148,9 +154,10 @@ the manual install.
 
 1. Open the launcher's install folder (right-click the launcher shortcut → **Open file location**).
    The game lives in a subfolder named after the variant you downloaded, e.g. `wwm_lite`.
-2. Open `<InstallDir>\<variant>\LocalData\Patch\HD\oversea\locale\`.
-3. Back up the `translate_words_map_en*` files, then extract the ZIP here and overwrite them.
-4. Do the same in `<InstallDir>\<variant>\Package\HD\oversea\locale\`.
+2. Open `<InstallDir>\<variant>\LocalData\Patch\HD\oversea\v2\locale\` (before v2.5: `...\oversea\locale\`).
+3. Back up the `translate_words_map_en*` files **outside the game folder**, then extract the ZIP here and
+   overwrite them.
+4. If `<InstallDir>\<variant>\Package\HD\oversea\` also holds these files, do the same there.
 5. Start the game and set **Settings → Language → Game Language = English**.
 
 ### Android
@@ -301,7 +308,7 @@ The China client is the exception: keep it on Chinese.
 <details>
 <summary><b>Some text is still in English (or Chinese). Is the patch broken?</b></summary>
 
-No. v2.4 is fully translated, but every new game update adds new text, and on Steam the `_diff`
+No. Text new in v2.5 is still being translated, every new game update adds more, and on Steam the `_diff`
 layer is restored on every launch. Check [Translation Progress](#translation-progress) and the
 platform table above.
 </details>

@@ -30,6 +30,14 @@ $WWM qa --locale "locale/*.jsonl" || {
     echo "pre-commit: qa --locale menemukan masalah — perbaiki dulu." >&2
     exit 1
 }
+# File game v2.5+ memakai container v2. Tanpa dump dan tanpa keystream coverage tidak bisa
+# dihitung di mesin ini: lewati cek blok progress (CI tetap memeriksanya).
+if [ ! -f "${WWM_KEYSTREAM:-cn/work/keystream_v2.bin}" ] \
+   && { [ ! -f strings.jsonl ] || [ ! -f strings_diff.jsonl ]; }; then
+    echo "pre-commit: keystream container v2 tidak ada — cek progress dilewati." >&2
+    echo "            Cara dekripsi cn/keystream_v2.bin.gpg: docs/Developer-Guide.md." >&2
+    exit 0
+fi
 $WWM progress --check || {
     echo "pre-commit: jalankan 'sh tools/wwm.sh progress --write', lalu git add" >&2
     echo "            Obsidian-Vault/progress/Current-Status.md dan commit ulang." >&2

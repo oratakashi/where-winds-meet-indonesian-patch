@@ -8,6 +8,10 @@ name: translation-qa
 # .github/actions/wwm-toolchain). Force Python with the repo variable
 # WWM_TOOLCHAIN=python or the dispatch input below. On the Rust path progress decodes
 # the binaries directly, so the strings*.jsonl dump steps only run for Python.
+#
+# Since game v2.5 the binaries are container v2 and need the dictionary keystream
+# (.github/actions/wwm-keystream, secret CN_KEYSTREAM_PASSPHRASE). Pull requests from forks
+# and Dependabot get no secrets: the progress check is skipped there with a warning.
 on:
   pull_request:
     paths:
@@ -19,6 +23,8 @@ on:
       - "rust/**"
       - "wwm_locmap.py"
       - ".github/actions/wwm-toolchain/**"
+      - ".github/actions/wwm-keystream/**"
+      - "cn/keystream_v2.bin.gpg"
       - "Obsidian-Vault/progress/Current-Status.md"
       - ".github/workflows/translation-qa.yml"
   push:
@@ -32,6 +38,8 @@ on:
       - "rust/**"
       - "wwm_locmap.py"
       - ".github/actions/wwm-toolchain/**"
+      - ".github/actions/wwm-keystream/**"
+      - "cn/keystream_v2.bin.gpg"
       - "Obsidian-Vault/progress/Current-Status.md"
       - ".github/workflows/translation-qa.yml"
   workflow_dispatch:
@@ -53,12 +61,18 @@ jobs:
           toolchain: ${{ (inputs.toolchain != 'auto' && inputs.toolchain) || vars.WWM_TOOLCHAIN || 'rust' }}
       - name: Validate translation files
         run: sh tools/wwm.sh qa --locale "locale/*.jsonl"
+      # File game v2.5+ memakai container v2: kamusnya butuh keystream.
+      - uses: ./.github/actions/wwm-keystream
+        id: ks
+        with:
+          passphrase: ${{ secrets.CN_KEYSTREAM_PASSPHRASE }}
       # strings.jsonl tidak ter-track (>100 MB sejak v2.3). Python butuh dump-nya;
       # Rust men-decode binary langsung.
       - name: Dump strings.jsonl + strings_diff.jsonl (Python only)
-        if: steps.tc.outputs.toolchain == 'python'
+        if: steps.ks.outputs.available == 'true' && steps.tc.outputs.toolchain == 'python'
         run: |
           sh tools/wwm.sh dump translate_words_map_en strings.jsonl
           sh tools/wwm.sh dump translate_words_map_en_diff strings_diff.jsonl
       - name: Progress block is up to date
+        if: steps.ks.outputs.available == 'true'
         run: sh tools/wwm.sh progress --check

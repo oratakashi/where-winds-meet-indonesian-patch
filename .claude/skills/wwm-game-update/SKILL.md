@@ -18,6 +18,13 @@ never hand-edit the generated progress tables, and don't commit/push unless the 
   for them before going on — they're needed to tell what changed.
 - `git status` shows only the game binaries as modified (otherwise ask what the other changes are).
 
+- `sh tools/wwm.sh info <file>` decodes both files. Since v2.5 they are container v2 and need
+  `cn/work/keystream_v2.bin` (see `docs/Developer-Guide.md`). `keystream salah?` means NetEase
+  changed the keystream: recover it from the running client (`cn find-dict`) and re-encrypt
+  `cn/keystream_v2.bin.gpg` before going on.
+- Check **where** the launcher put the files (v2.5 moved them to `HD\oversea\v2\locale\`). A new
+  folder also needs a Patch Guard change (`app/src/core/model.rs`, `locations.rs`) and the README.
+
 ## 1. Measure (read-only)
 
 ```bash

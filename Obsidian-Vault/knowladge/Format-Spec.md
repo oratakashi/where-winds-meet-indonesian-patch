@@ -20,6 +20,9 @@ byte-identical.
 
 ## 1. Container
 
+This is **v1**, used by the global client up to game v2.4. Since v2.5 (2026-12-10) the global files
+use **container v2** (§8); blocks and shards (§2–§4) are the same in both.
+
 ```
 offset  type                 value
 0x00    u32                  magic       = 0xDEADBEEF
@@ -256,6 +259,11 @@ differ (a JSONL dumped from another game version), and also refuses a
 
 ## 7. Deployment: which installed copies stay patched
 
+**Game v2.5 moved the folder** (official launcher, checked 2026-12-10): the base and `_diff` are now
+in `LocalData\Patch\HD\oversea\v2\locale\`; the old `HD\oversea\locale\` only keeps
+`patch_version.json`. Repacked v2 files were loaded by the client and stayed patched across two
+launches. Steam and Android have not been checked on v2.5. The paths below are the v2.4 ones.
+
 Not a format property, but it decides which patched files are useful:
 
 - `Package\HD\oversea\locale\translate_words_map_en` and
@@ -306,7 +314,15 @@ owned by the Steam depot (only a Steam update replaces it). Net effect:
 on the official launcher and Android the patch must be reinstalled after
 every update.
 
-## 8. Container v2 — WWM China (燕云十六声), found 2026-10-20
+## 8. Container v2 — WWM China (燕云十六声), found 2026-10-20; global since v2.5
+
+**Global client (game v2.5, 2026-12-10):** `translate_words_map_en` and `_diff` switched to this
+container, mode 6, 256 KB dictionary each. The **CN keystream decrypts them unchanged**, and so
+start the global `HD\oversea\v2\data*` / `index*` packs (same encrypted magic `eb702d01`). No codec
+change was needed. A test patch (775 base + 132 `_diff` values) was loaded by the game, with the
+header and encrypted dictionary byte-identical to the original. Global cutscene subtitles
+still go through the key: the owner saw them in Indonesian with the full v2.5 patch (2026-12-10), so
+the CN limitation in §9 does not apply to the global client.
 
 The CN client (`D:\yysls\yysls_fast\LocalData\Patch\HD\v2\locale\`) ships
 `translate_words_map_zh_cn` / `__small` (+ near-empty `_diff`s) in a **version 2**
@@ -381,7 +397,7 @@ formatted_text 08 <u16 len> <UTF-8>        "快点起来，快点起来！怎么
 format_result  08 ... "GoodFormat"
 ```
 
-The global client (`HD\oversea`, container v1) carries the **same Mandarin `formatted_text`**
+The global client (`HD\oversea`, container v1 at the time, v2.4 and earlier) carries the **same Mandarin `formatted_text`**
 and translates through the `text` key. The CN client shows `formatted_text` directly, which
 makes sense because Mandarin is its source language. `data3` also holds voice-over tables
 (`vo_*`, `Event/Chinese/*.bnk`, inline text as `20 <u16 len> <UTF-8>`, no key). The manifest

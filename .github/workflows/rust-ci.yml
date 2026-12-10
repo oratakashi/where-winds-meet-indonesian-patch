@@ -13,6 +13,7 @@ on:
       - "cn/tools/**"
       - "translation_work/build_unique.py"
       - ".github/actions/wwm-toolchain/**"
+      - ".github/actions/wwm-keystream/**"
       - ".github/workflows/rust-ci.yml"
   push:
     branches: [main]
@@ -23,6 +24,7 @@ on:
       - "cn/tools/**"
       - "translation_work/build_unique.py"
       - ".github/actions/wwm-toolchain/**"
+      - ".github/actions/wwm-keystream/**"
       - ".github/workflows/rust-ci.yml"
   workflow_dispatch: {}
 
@@ -65,5 +67,12 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Build wwm
         run: cargo build --release --locked --manifest-path rust/Cargo.toml
+      # The global files are container v2 since game v2.5. No secret (fork or Dependabot PR) =
+      # nothing to decode, so the parity run is skipped with a warning.
+      - uses: ./.github/actions/wwm-keystream
+        id: ks
+        with:
+          passphrase: ${{ secrets.CN_KEYSTREAM_PASSPHRASE }}
       - name: Rust vs Python on the repo data
+        if: steps.ks.outputs.available == 'true'
         run: sh tools/parity_check.sh

@@ -1,6 +1,6 @@
 # Current Status
 
-**Last updated: 2026-11-26 — session 159: Update-3H completed (idx 733,662–736,933); every block is at 100%.** This is the single source of truth for "how
+**Last updated: 2026-12-10 — session 160: game v2.5 [Blossoms in Bloom] set up; Update-4A is active (next idx 736,934).** This is the single source of truth for "how
 far are we" — it gets overwritten each session, not appended to. For the
 full timeline, see [[Session-History]]; for the phase plan, see
 [[Phase-Roadmap]]; for the resume checklist, see [[Resume-Procedure]]; for the
@@ -18,11 +18,11 @@ fails a PR whose block is stale (`progress --check`).
 
 | Measure | Done | Total | % |
 | --- | ---: | ---: | ---: |
-| **Unique strings translated (all)** | **736,934** | **736,934** | **100.00%** |
+| **Unique strings translated (all)** | **736,934** | **784,807** | **93.90%** |
 | ↳ original corpus (Phases 0–17) | 429,887 | 429,887 | 100.00% |
-| ↳ game-update strings (Update-N) | 307,047 | 307,047 | 100.00% |
-| **In-game text coverage** — `translate_words_map_en` entries (`strings.jsonl`) | **1,116,561** | **1,116,561** | **100.00%** |
-| **In-game text coverage** — `translate_words_map_en_diff` entries (`strings_diff.jsonl`) | **340,001** | **340,001** | **100.00%** |
+| ↳ game-update strings (Update-N) | 307,047 | 354,920 | 86.51% |
+| **In-game text coverage** — `translate_words_map_en` entries (`strings.jsonl`) | **1,030,069** | **1,031,315** | **99.88%** |
+| **In-game text coverage** — `translate_words_map_en_diff` entries (`strings_diff.jsonl`) | **229,819** | **322,736** | **71.21%** |
 
 Unique strings = rows of `unique_strings.jsonl` with a translation in `locale/`. In-game coverage counts every entry of the dumped file whose text has a translation — higher than the unique share because the earliest phases hold the most frequent strings.
 
@@ -34,6 +34,9 @@ Unique strings = rows of `unique_strings.jsonl` with a translation in `locale/`.
 | **Hidden Mountain** (Update-1) | 429,887–461,703 | done | — | 31,817 / 31,817 | 100.00% |
 | **Qingzhou** (Update-2) | 461,704–535,918 | done | — | 74,215 / 74,215 | 100.00% |
 | **Hutuo** (Update-3) | 535,919–736,933 | done | — | 201,015 / 201,015 | 100.00% |
+| **Hangzhou** (Update-4) | 736,934–784,806 | not started | 736,934 | 0 / 47,873 | 0.00% |
+| ↳ Hangzhou Phase 1 (`Update-4A`) | 736,934–766,933 | not started | 736,934 | 0 / 30,000 | 0.00% |
+| ↳ Hangzhou Phase 2 (`Update-4B`) | 766,934–784,806 | not started | 766,934 | 0 / 17,873 | 0.00% |
 
 <!-- progress:end -->
 
@@ -63,8 +66,37 @@ coverage of both `translate_words_map_en` and `_diff`.
 **Additional v2.4 update (2026-11-26, session 158)** left `translate_words_map_en`
 byte-identical and only changed `translate_words_map_en_diff`; its 3,272 new strings
 are **Update-3H** (idx 733,662–736,933, `locale/update3h.jsonl`), **completed in
-session 159** — no block is active until the next game update. Its effect shows only
+session 159**. Its effect shows only
 in the `_diff` coverage row. See [[Update-3]] and [[Update-3H]].
+
+**Game v2.5 [Blossoms in Bloom]** (2026-12-10, session 160) added **Update-4A/4B**
+(idx 736,934–784,806, 47,873 strings, region Hangzhou). **Update-4A is the active block;
+next idx 736,934**, output `locale/update4a.jsonl` (not created yet). See [[Update-4]].
+
+## 2026-12-10 — Session 160: game v2.5 [Blossoms in Bloom] → Update-4 setup
+
+No translation in this session — migration only.
+
+| v2.5 file | Entries | Tombstones | Change vs v2.4 (2026-11-26) | Unique texts not yet in the dictionary |
+| --- | ---: | ---: | --- | ---: |
+| `translate_words_map_en` | 1,031,315 (4,030 blocks; v2.4: 1,116,561 / 4,363) | 0 | +16,551 keys, −101,797 keys, 308,365 values changed | 1,052 |
+| `translate_words_map_en_diff` | 325,123 (index total 1,329,744) | 2,387 | +294,279 keys, −310,940 keys, 6,530 values changed | 46,831 |
+| **Combined (deduplicated)** | | | | **47,873** (~4.59M characters) |
+
+- **Container v2**: both files now use the encrypted-dictionary container of the CN client, with the
+  same keystream ([[Format-Spec]] §8). The codec needed no change; CI now decrypts the keystream
+  (`.github/actions/wwm-keystream`).
+- **New folder** on the official launcher: `LocalData\Patch\HD\oversea\v2\locale\`. Patch Guard
+  needs 0.7.2 for it. Steam and Android are not checked on v2.5 yet.
+- **In-game test** (official launcher): a small patch ("Continue" → "Lanjutkan", 907 entries) loaded
+  and stayed installed across two launches. With the full patch, cutscene
+  subtitles show in Indonesian too (the CN cutscene limitation does not apply to global).
+- 301,104 of the 308,365 changed base values are the v2.4 `_diff` folded into the base, so that
+  text is now permanent on Steam too.
+- `rebuild-unique` appended **47,873** strings as idx 736,934–784,806 (old rows untouched);
+  `unique_strings.jsonl` is ~83.7 MB (GitHub rejects 100 MB).
+
+Overall: 736,934 / 784,807 unique strings (93.90%), in-game coverage 99.88% (base) / 71.21% (`_diff`).
 
 ## 2026-11-26 — Session 159: Update-3H completed (idx 733,662–736,933)
 
