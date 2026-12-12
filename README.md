@@ -82,9 +82,9 @@ every supported way to install the patch, from download to the first Indonesian 
 | Platform | Video tutorial | Best for |
 |---|---|---|
 | 🛡️ **WWM Patch Guard** (Windows) | [▶ Watch on YouTube](https://youtu.be/wc1SCwodB0Q) | The easiest option — install once and the patch keeps itself in place after game updates |
-| 🖥️ **PC — Official launcher** | [▶ Watch on YouTube](https://youtu.be/J9cIKz72sY8) | A manual install on the NetEase launcher, with full text coverage |
-| 🎮 **PC — Steam** | [▶ Watch on YouTube](https://youtu.be/mUm92zQdhaQ) | A manual install on the Steam build |
-| 📱 **Android** | [▶ Watch on YouTube](https://youtu.be/3Y9l-f-Dnwo) | Installing on a phone or tablet |
+| 🖥️ **PC — Official launcher** | [▶ Watch on YouTube](https://youtu.be/8Aame524aJU) | A manual install on the NetEase launcher, with full text coverage |
+| 🎮 **PC — Steam** | [▶ Watch on YouTube](https://youtu.be/FeVPKZ69nW4) | A manual install on the Steam build |
+| 📱 **Android** | [▶ Watch on YouTube](https://youtu.be/YdXcBQAXvmg) | Installing on a phone or tablet |
 
 > [!TIP]
 > On Windows, start with the **WWM Patch Guard** video — it is the quickest setup and saves you
@@ -150,7 +150,7 @@ the manual install.
 
 ### PC — Official WWM Launcher
 
-> ▶ **Video walkthrough:** [Installing the patch on the official launcher](https://youtu.be/J9cIKz72sY8)
+> ▶ **Video walkthrough:** [Installing the patch on the official launcher](https://youtu.be/8Aame524aJU)
 
 1. Open the launcher's install folder (right-click the launcher shortcut → **Open file location**).
    The game lives in a subfolder named after the variant you downloaded, e.g. `wwm_lite`.
@@ -162,7 +162,7 @@ the manual install.
 
 ### Android
 
-> ▶ **Video walkthrough:** [Installing the patch on Android](https://youtu.be/3Y9l-f-Dnwo)
+> ▶ **Video walkthrough:** [Installing the patch on Android](https://youtu.be/YdXcBQAXvmg)
 
 The locale folder is
 `Internal Storage/Android/data/com.netease.yysls/files/LocalData/Patch/HD/oversea/locale/`
@@ -244,7 +244,7 @@ To restore the originals, repeat step 10 with the files from `backup\locale\`.
 
 ### PC — Steam
 
-> ▶ **Video walkthrough:** [Installing the patch on Steam](https://youtu.be/mUm92zQdhaQ)
+> ▶ **Video walkthrough:** [Installing the patch on Steam](https://youtu.be/FeVPKZ69nW4)
 
 1. In Steam, right-click **Where Winds Meet** → **Manage → Browse Local Files**.
 2. Open `Package\HD\oversea\locale\`.
