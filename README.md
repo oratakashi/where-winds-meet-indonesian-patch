@@ -8,7 +8,6 @@
 [![Downloads](https://img.shields.io/github/downloads/oratakashi/where-winds-meet-indonesian-patch/total?label=downloads)](../../releases)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/tooling-Rust-orange.svg)](docs/Rust-Toolchain.md)
-[![Python 3.8+ (failsafe)](https://img.shields.io/badge/python-3.8%2B%20failsafe-blue.svg)](https://www.python.org/)
 
 [**⬇ Download — Global client**](../../releases/tag/latest) &nbsp;·&nbsp;
 [⬇ China client (燕云十六声) — **no longer maintained**](../../releases/tag/cn-latest) &nbsp;·&nbsp;
