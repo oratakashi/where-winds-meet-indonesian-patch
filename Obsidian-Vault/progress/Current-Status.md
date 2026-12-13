@@ -1,6 +1,6 @@
 # Current Status
 
-**Last updated: 2026-12-13 — session 161: Update-4A complete; Update-4B is next (next idx 766,934).** This is the single source of truth for "how
+**Last updated: 2026-12-13 — session 162: Update-4B complete; every block is translated (game v2.5).** This is the single source of truth for "how
 far are we" — it gets overwritten each session, not appended to. For the
 full timeline, see [[Session-History]]; for the phase plan, see
 [[Phase-Roadmap]]; for the resume checklist, see [[Resume-Procedure]]; for the
@@ -18,11 +18,11 @@ fails a PR whose block is stale (`progress --check`).
 
 | Measure | Done | Total | % |
 | --- | ---: | ---: | ---: |
-| **Unique strings translated (all)** | **766,934** | **784,807** | **97.72%** |
+| **Unique strings translated (all)** | **784,807** | **784,807** | **100.00%** |
 | ↳ original corpus (Phases 0–17) | 429,887 | 429,887 | 100.00% |
-| ↳ game-update strings (Update-N) | 337,047 | 354,920 | 94.96% |
+| ↳ game-update strings (Update-N) | 354,920 | 354,920 | 100.00% |
 | **In-game text coverage** — `translate_words_map_en` entries (`strings.jsonl`) | **1,031,315** | **1,031,315** | **100.00%** |
-| **In-game text coverage** — `translate_words_map_en_diff` entries (`strings_diff.jsonl`) | **303,463** | **322,736** | **94.03%** |
+| **In-game text coverage** — `translate_words_map_en_diff` entries (`strings_diff.jsonl`) | **322,736** | **322,736** | **100.00%** |
 
 Unique strings = rows of `unique_strings.jsonl` with a translation in `locale/`. In-game coverage counts every entry of the dumped file whose text has a translation — higher than the unique share because the earliest phases hold the most frequent strings.
 
@@ -34,9 +34,7 @@ Unique strings = rows of `unique_strings.jsonl` with a translation in `locale/`.
 | **Hidden Mountain** (Update-1) | 429,887–461,703 | done | — | 31,817 / 31,817 | 100.00% |
 | **Qingzhou** (Update-2) | 461,704–535,918 | done | — | 74,215 / 74,215 | 100.00% |
 | **Hutuo** (Update-3) | 535,919–736,933 | done | — | 201,015 / 201,015 | 100.00% |
-| **Hangzhou** (Update-4) | 736,934–784,806 | **active** | 766,934 | 30,000 / 47,873 | 62.67% |
-| ↳ Hangzhou Phase 1 (`Update-4A`) | 736,934–766,933 | done | — | 30,000 / 30,000 | 100.00% |
-| ↳ Hangzhou Phase 2 (`Update-4B`) | 766,934–784,806 | not started | 766,934 | 0 / 17,873 | 0.00% |
+| **Hangzhou** (Update-4) | 736,934–784,806 | done | — | 47,873 / 47,873 | 100.00% |
 
 <!-- progress:end -->
 
@@ -71,8 +69,8 @@ in the `_diff` coverage row. See [[Update-3]] and [[Update-3H]].
 
 **Game v2.5 [Blossoms in Bloom]** (2026-12-10, session 160) added **Update-4A/4B**
 (idx 736,934–784,806, 47,873 strings, region Hangzhou). **Update-4A is complete (session 161,
-`locale/update4a.jsonl`); Update-4B is next, idx 766,934**, output `locale/update4b.jsonl`.
-See [[Update-4]] and [[Update-4A]].
+`locale/update4a.jsonl`) and Update-4B is complete (session 162, `locale/update4b.jsonl`)**, so
+nothing is left to translate until the next game update. See [[Update-4]], [[Update-4A]] and [[Update-4B]].
 
 ## 2026-12-10 — Session 160: game v2.5 [Blossoms in Bloom] → Update-4 setup
 

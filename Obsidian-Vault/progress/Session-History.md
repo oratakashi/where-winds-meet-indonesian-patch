@@ -2002,3 +2002,13 @@ subagents at the owner's request. QA 0 findings. Next: Update-4B, idx 766,934.
 Overall: 766,934 / 784,807 unique strings (97.72%), in-game coverage 100.00% (base) / 94.03% (`_diff`).
 
 See [[Update-4A]].
+
+
+## 2026-12-13 — Session 162: Update-4B
+
+Update-4B complete (idx 766,934–784,806, 17,873 rows, `locale/update4b.jsonl`), translated with
+subagents at the owner's request. QA 0 findings. Every block of the dictionary is now translated.
+
+Overall: 784,807 / 784,807 unique strings (100.00%), in-game coverage 100.00% (base) / 100.00% (`_diff`).
+
+See [[Update-4B]].
