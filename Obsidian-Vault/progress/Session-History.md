@@ -1992,3 +1992,13 @@ No translation — migration only. Both global files switched to container v2 (C
 Overall: 736,934 / 784,807 unique strings (93.90%), in-game coverage 99.88% (base) / 71.21% (`_diff`).
 
 See [[Update-4]].
+
+
+## 2026-12-13 — Session 161: Update-4A
+
+Update-4A complete (idx 736,934–766,933, 30,000 rows, `locale/update4a.jsonl`), translated with
+subagents at the owner's request. QA 0 findings. Next: Update-4B, idx 766,934.
+
+Overall: 766,934 / 784,807 unique strings (97.72%), in-game coverage 100.00% (base) / 94.03% (`_diff`).
+
+See [[Update-4A]].
