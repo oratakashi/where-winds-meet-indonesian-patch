@@ -136,10 +136,11 @@ pub fn patch(src: &Path, jsonl: &Path, out: &Path, level: i32, root: &Path) -> R
     }
     // validate in file order first (same first error as Python), then rebuild in parallel
     for (bi, blk) in blocks.iter().enumerate().skip(1) {
+        // parsed even without edits: a malformed shard must not be copied into the output
+        let (_, _, ents) = parse_shard(blk)?;
         let Some(ed) = edits.get(&(bi as i64)) else {
             continue;
         };
-        let (_, _, ents) = parse_shard(blk)?;
         let hashes: HashMap<usize, u64> = ents.iter().map(|e| (e.slot, e.hash)).collect();
         for (&s, (h, _, ln)) in ed {
             let Some(&have) = usize::try_from(s).ok().and_then(|s| hashes.get(&s)) else {

@@ -108,8 +108,9 @@ on Linux and Windows) and runs `tools/parity_check.sh` on the real data whenever
 ## Tests and parity
 
 ```bash
-cd rust && cargo test          # unit + integration tests (no game data needed)
+(cd rust && cargo test)        # unit + integration tests (no game data needed)
 sh tools/parity_check.sh       # Rust vs Python on the repo data; exit 1 on any difference
+python tools/malformed_check.py # Rust vs Python on synthetic broken shards (no keystream needed)
 ```
 
 Unit tests build synthetic containers in memory (SwissTable shards with ctrl bytes, sentinel,

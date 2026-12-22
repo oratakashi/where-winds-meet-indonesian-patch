@@ -117,6 +117,12 @@ memory-mapped with zero pointer relocation. Treating this as an absolute
 offset produces overlapping/garbled decoded strings — that's the signature
 symptom of this exact mistake.
 
+A valid value lies entirely inside the string blob. With
+`blobStart = S + capacity * 16`, both parsers reject a shard unless
+`blobStart <= valueStart` and `valueStart + byteLen <= blockLength` for every
+occupied slot (this also applies to empty values). Every entry of the v2.5
+global files and the CN files satisfies this.
+
 ### 4.2 Sharding
 
 ```

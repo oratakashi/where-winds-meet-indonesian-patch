@@ -67,6 +67,9 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Build wwm
         run: cargo build --release --locked --manifest-path rust/Cargo.toml
+      # Synthetic containers: needs no keystream, so it also runs on fork/Dependabot PRs.
+      - name: Rust vs Python on malformed shards
+        run: python tools/malformed_check.py
       # The global files are container v2 since game v2.5. No secret (fork or Dependabot PR) =
       # nothing to decode, so the parity run is skipped with a warning.
       - uses: ./.github/actions/wwm-keystream

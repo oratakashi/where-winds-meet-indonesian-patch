@@ -259,6 +259,9 @@ def parse_shard(blk):
     if blk[24 + cap:25 + cap] != b'\xff':
         raise ValueError("sentinel hilang — layout tidak cocok")
     S = _slots_off(cap)
+    blob_start = S + cap * 16               # nilai hanya boleh berada di string blob
+    if blob_start > len(blk):
+        raise ValueError("shard terpotong (slot)")
     out = []
     for i, c in enumerate(ctrl):
         if c >= 0x80:
@@ -266,6 +269,9 @@ def parse_shard(blk):
         p = S + i * 16
         h, rel, ln = struct.unpack_from('<QII', blk, p)
         a = p + 8 + rel
+        # slicing Python memotong diam-diam, jadi batasnya dicek eksplisit
+        if a < blob_start or a > len(blk) or ln > len(blk) - a:
+            raise ValueError("slot %d: nilai di luar blok" % i)
         out.append((i, h, blk[a:a + ln]))
     if len(out) != size:
         raise ValueError("jumlah slot terisi != size")
@@ -315,23 +321,25 @@ def cmd_info(a):
 def cmd_dump(a):
     ver, blocks = read_container(a.src)
     deleted = 0
+    lines = []          # ditulis setelah semua shard valid: dump gagal tidak meninggalkan file separuh
+    for bi, blk in enumerate(blocks[1:], 1):
+        _, _, ents = parse_shard(blk)
+        for slot, h, v in ents:
+            rec = {"b": bi, "s": slot, "h": "%016x" % h}
+            if v == TOMBSTONE:
+                rec["deleted"] = True
+                deleted += 1
+            else:
+                try:
+                    rec["v"] = v.decode('utf-8')
+                except UnicodeDecodeError as e:
+                    raise ValueError(
+                        "nilai biner tak terduga di blok %d slot %d "
+                        "(bukan UTF-8, bukan tombstone 0xFF): %r"
+                        % (bi, slot, v[:32])) from e
+            lines.append(json.dumps(rec, ensure_ascii=False) + "\n")
     with open(a.out, 'w', encoding='utf-8') as f:
-        for bi, blk in enumerate(blocks[1:], 1):
-            _, _, ents = parse_shard(blk)
-            for slot, h, v in ents:
-                rec = {"b": bi, "s": slot, "h": "%016x" % h}
-                if v == TOMBSTONE:
-                    rec["deleted"] = True
-                    deleted += 1
-                else:
-                    try:
-                        rec["v"] = v.decode('utf-8')
-                    except UnicodeDecodeError as e:
-                        raise ValueError(
-                            "nilai biner tak terduga di blok %d slot %d "
-                            "(bukan UTF-8, bukan tombstone 0xFF): %r"
-                            % (bi, slot, v[:32])) from e
-                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        f.writelines(lines)
     print("ditulis:", a.out)
     if deleted:
         print("entri terhapus (tombstone):", deleted)

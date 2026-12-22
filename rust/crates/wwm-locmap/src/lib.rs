@@ -63,6 +63,12 @@ fn rd_u64(d: &[u8], p: usize) -> Result<u64> {
         .ok_or_else(|| Error(format!("file terpotong di offset {p}")))
 }
 
+/// u64 size field as usize; one that doesn't fit becomes `usize::MAX`, which every
+/// bounds check rejects (a plain cast would wrap on 32-bit targets).
+fn rd_len(d: &[u8], p: usize) -> Result<usize> {
+    Ok(usize::try_from(rd_u64(d, p)?).unwrap_or(usize::MAX))
+}
+
 // ---------------------------------------------------------------- container
 
 /// Container header as read; pass it unchanged to [`write_container_ex`].
@@ -397,8 +403,8 @@ pub struct Entry<'a> {
 
 /// Parse a shard: (capacity, seed, live entries in slot order).
 pub fn parse_shard(blk: &[u8]) -> Result<(usize, u64, Vec<Entry<'_>>)> {
-    let cap = rd_u64(blk, 0)? as usize;
-    let size = rd_u64(blk, 8)? as usize;
+    let cap = rd_len(blk, 0)?;
+    let size = rd_len(blk, 8)?;
     let seed = rd_u64(blk, 16)?;
     let ctrl = blk
         .get(24..24usize.saturating_add(cap))
@@ -410,6 +416,12 @@ pub fn parse_shard(blk: &[u8]) -> Result<(usize, u64, Vec<Entry<'_>>)> {
         bail!("sentinel hilang — layout tidak cocok");
     }
     let s = slots_off(cap);
+    // values may only live in the string blob, which starts right after the slot array
+    let blob_start = cap
+        .checked_mul(16)
+        .and_then(|n| n.checked_add(s))
+        .filter(|&n| n <= blk.len())
+        .ok_or_else(|| Error("shard terpotong (slot)".into()))?;
     let mut out = Vec::with_capacity(size);
     for (i, &c) in ctrl.iter().enumerate() {
         if c >= 0x80 {
@@ -419,9 +431,10 @@ pub fn parse_shard(blk: &[u8]) -> Result<(usize, u64, Vec<Entry<'_>>)> {
         let h = rd_u64(blk, p)?;
         let rel = rd_u32(blk, p + 8)? as usize;
         let ln = rd_u32(blk, p + 12)? as usize;
-        let a = p + 8 + rel;
-        let value = blk
-            .get(a..a + ln)
+        let value = (p + 8)
+            .checked_add(rel)
+            .filter(|&a| a >= blob_start)
+            .and_then(|a| blk.get(a..a.checked_add(ln)?))
             .ok_or_else(|| Error(format!("slot {i}: nilai di luar blok")))?;
         out.push(Entry {
             slot: i,
@@ -442,7 +455,7 @@ pub fn rebuild_shard<'v, F>(orig: &[u8], mut value_of: F) -> Result<Vec<u8>>
 where
     F: FnMut(usize) -> Option<&'v [u8]>,
 {
-    let cap = rd_u64(orig, 0)? as usize;
+    let cap = rd_len(orig, 0)?;
     if cap > orig.len() {
         bail!("shard terpotong");
     }
