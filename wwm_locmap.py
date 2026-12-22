@@ -259,6 +259,9 @@ def parse_shard(blk):
     if blk[24 + cap:25 + cap] != b'\xff':
         raise ValueError("sentinel hilang — layout tidak cocok")
     S = _slots_off(cap)
+    blob_start = S + cap * 16               # nilai hanya boleh berada di string blob
+    if blob_start > len(blk):
+        raise ValueError("shard terpotong (slot)")
     out = []
     for i, c in enumerate(ctrl):
         if c >= 0x80:
@@ -266,6 +269,9 @@ def parse_shard(blk):
         p = S + i * 16
         h, rel, ln = struct.unpack_from('<QII', blk, p)
         a = p + 8 + rel
+        # slicing Python memotong diam-diam, jadi batasnya dicek eksplisit
+        if a < blob_start or a > len(blk) or ln > len(blk) - a:
+            raise ValueError("slot %d: nilai di luar blok" % i)
         out.append((i, h, blk[a:a + ln]))
     if len(out) != size:
         raise ValueError("jumlah slot terisi != size")

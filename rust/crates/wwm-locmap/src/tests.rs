@@ -341,6 +341,51 @@ fn shard_bounds() {
 }
 
 #[test]
+fn shard_value_must_stay_inside_blob() {
+    const SLOT: usize = 1;
+    let valid = build_shard(3, 7, &[(SLOT, 0x42, b"hello")]);
+    let blob = slots_off(3) + 3 * 16;
+    let field = slots_off(3) + SLOT * 16 + 8;
+    let first = (blob - field) as u32; // relOffset of the first blob byte
+    let with = |rel: u32, ln: u32| {
+        let mut b = valid.clone();
+        b[field..field + 4].copy_from_slice(&rel.to_le_bytes());
+        b[field + 4..field + 8].copy_from_slice(&ln.to_le_bytes());
+        b
+    };
+    for (rel, ln, want) in [
+        (first, 5, &b"hello"[..]),
+        (first + 4, 1, b"o"),
+        (first + 5, 0, b""),
+    ] {
+        let b = with(rel, ln);
+        assert_eq!(parse_shard(&b).unwrap().2[0].value, want);
+    }
+    for (rel, ln) in [
+        (0, 4),         // the slot's own metadata
+        (8, 4),         // the next slot
+        (first - 1, 1), // last byte of the slot array
+        (0, 0),         // empty, but still below the blob
+        (first, 6),     // one byte past the end
+        (first + 6, 0), // empty, past the end
+        (first, u32::MAX),
+        (u32::MAX, 5),
+        (u32::MAX, u32::MAX),
+    ] {
+        assert_eq!(
+            parse_shard(&with(rel, ln)).unwrap_err().0,
+            "slot 1: nilai di luar blok",
+            "rel={rel} ln={ln}"
+        );
+    }
+    // slot array cut short, even when only an empty slot is missing
+    assert_eq!(
+        parse_shard(&valid[..blob - 1]).unwrap_err().0,
+        "shard terpotong (slot)"
+    );
+}
+
+#[test]
 fn file_round_trip() {
     let dir = tempfile::tempdir().unwrap();
     let p = dir.path().join("translate_words_map_en");

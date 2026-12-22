@@ -97,6 +97,7 @@ sh tools/wwm.sh compare-update                   # [wwm-game-update skill script
 sh tools/wwm.sh hook stop                        # [tools/hooks/claude_stop_check.py] Claude Stop hook
 
 sh tools/parity_check.sh                         # run Rust AND Python on the real data, fail on any difference
+python tools/malformed_check.py                  # same for synthetic broken shards (no game data/keystream needed)
 cd rust && cargo test                            # Rust unit + integration tests
 ```
 
@@ -447,8 +448,10 @@ have not been checked on v2.5 yet; the paths in this section are the v2.4 ones.
 - Every size in the file is untrusted: both codecs check the offset table fits the file, offsets
   never go backwards and each block's header/payload fit, and refuse a declared decompressed
   size over `MAX_BLOCK_RAW` (64 MiB per block) or `MAX_TOTAL_RAW` (1 GiB per file) before
-  allocating (real files: < 64 KiB per block, < 200 MiB total). Keep the limits and error
-  texts identical in `wwm_locmap.py` and `wwm-locmap`.
+  allocating (real files: < 64 KiB per block, < 200 MiB total). `parse_shard` also refuses a
+  truncated slot array and any value outside the string blob (before its start, i.e. slot
+  metadata, or past the block end). Keep the limits and error texts identical in
+  `wwm_locmap.py` and `wwm-locmap`; `tools/malformed_check.py` checks both on broken shards.
 - Block 0 is an index (`totalEntries`, `dataBlockCount`, an `ids` array). Blocks 1..n are shards:
   a serialized `absl::flat_hash_map` (SwissTable) with `capacity/size/seed`, a control byte array
   (`ctrl[i] >= 0x80` means empty), a sentinel + 15-byte clone region for SIMD probing, then a

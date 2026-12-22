@@ -410,6 +410,12 @@ pub fn parse_shard(blk: &[u8]) -> Result<(usize, u64, Vec<Entry<'_>>)> {
         bail!("sentinel hilang — layout tidak cocok");
     }
     let s = slots_off(cap);
+    // values may only live in the string blob, which starts right after the slot array
+    let blob_start = cap
+        .checked_mul(16)
+        .and_then(|n| n.checked_add(s))
+        .filter(|&n| n <= blk.len())
+        .ok_or_else(|| Error("shard terpotong (slot)".into()))?;
     let mut out = Vec::with_capacity(size);
     for (i, &c) in ctrl.iter().enumerate() {
         if c >= 0x80 {
@@ -419,9 +425,10 @@ pub fn parse_shard(blk: &[u8]) -> Result<(usize, u64, Vec<Entry<'_>>)> {
         let h = rd_u64(blk, p)?;
         let rel = rd_u32(blk, p + 8)? as usize;
         let ln = rd_u32(blk, p + 12)? as usize;
-        let a = p + 8 + rel;
-        let value = blk
-            .get(a..a + ln)
+        let value = (p + 8)
+            .checked_add(rel)
+            .filter(|&a| a >= blob_start)
+            .and_then(|a| blk.get(a..a.checked_add(ln)?))
             .ok_or_else(|| Error(format!("slot {i}: nilai di luar blok")))?;
         out.push(Entry {
             slot: i,
