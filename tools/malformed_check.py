@@ -6,7 +6,8 @@
 parity_check.sh hanya membandingkan file game yang valid. Skrip ini membuat container v1
 sintetis (tanpa data game, tanpa keystream), lalu menjalankan `info`, `dump` dan `patch`
 kedua toolchain: file rusak harus gagal dengan pesan yang sama, file valid di batas area
-teks harus tetap terbaca sama. Exit 1 kalau ada yang tidak sesuai.
+teks harus tetap terbaca sama. Perintah yang gagal tidak boleh meninggalkan file output.
+Shard rusak selalu yang kedua, setelah satu shard valid. Exit 1 kalau ada yang tidak sesuai.
 """
 import os
 import struct
@@ -17,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from wwm_locmap import _slots_off, write_container  # noqa: E402
+from wwm_locmap import _slots_off, parse_shard, read_container, write_container  # noqa: E402
 
 CAP, SLOT, BLOB = 3, 1, b"hello"
 S = _slots_off(CAP)
@@ -61,6 +62,10 @@ def rust_bin():
     sys.exit("malformed: binary Rust tidak ada — cargo build --release di rust/")
 
 
+def entries(path):
+    return [parse_shard(b) for b in read_container(path)[1][1:]]
+
+
 def run(cmd, src, out, edits):
     """(berhasil, isi output atau baris error terakhir) satu perintah."""
     args = {"info": [src], "dump": [src, out], "patch": [src, edits, out, "--level", "3"]}
@@ -68,14 +73,16 @@ def run(cmd, src, out, edits):
     env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
     r = subprocess.run(tool + [sub] + args[sub], capture_output=True, cwd=ROOT, env=env)
     if r.returncode:
+        if os.path.exists(out):
+            return False, "output separuh jadi tertinggal"
         err = r.stderr.decode("utf-8", "replace").strip().splitlines()
         return False, err[-1] if err else ""
     if sub == "info":
         return True, r.stdout.replace(b"\r\n", b"\n")
+    if sub == "patch":      # encoder zstd-nya berbeda: bandingkan isi, bukan byte file
+        return True, entries(out)
     with open(out, "rb") as f:
-        data = f.read()
-    # hasil patch dikompres encoder yang berbeda: cukup dibaca ulang, bukan dibanding byte
-    return True, data.replace(b"\r\n", b"\n") if sub == "dump" else b""
+        return True, f.read().replace(b"\r\n", b"\n")
 
 
 def check(job):
@@ -88,6 +95,8 @@ def check(job):
         got[t] = run((tool, sub), src, out, os.path.join(tmp, "edits.jsonl"))
     if want is None:
         ok = all(g[0] for g in got.values()) and got["rust"][1] == got["py"][1]
+        if sub == "patch":  # patch tanpa edit = isi sama dengan sumbernya
+            ok = ok and got["py"][1] == entries(src)
     else:
         ok = all(not g[0] and g[1].endswith(": " + want) for g in got.values())
     return ok, "%-5s %-5s %s" % ("OK" if ok else "GAGAL", sub, name), got
@@ -104,7 +113,7 @@ def main():
         jobs = []
         for n, (name, (blk, _)) in enumerate(CASES.items()):
             write_container(os.path.join(tmp, "%d.bin" % n), 1,
-                            [struct.pack('<QQI', 1, 1, 0), blk], level=3)
+                            [struct.pack('<QQII', 2, 2, 0, 1), shard(), blk], level=3)
             jobs += [(tools, tmp, n, name, sub) for sub in ("info", "dump", "patch")]
         with ThreadPoolExecutor(4) as ex:
             for ok, line, got in ex.map(check, jobs):

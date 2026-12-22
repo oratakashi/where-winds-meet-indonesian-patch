@@ -321,23 +321,25 @@ def cmd_info(a):
 def cmd_dump(a):
     ver, blocks = read_container(a.src)
     deleted = 0
+    lines = []          # ditulis setelah semua shard valid: dump gagal tidak meninggalkan file separuh
+    for bi, blk in enumerate(blocks[1:], 1):
+        _, _, ents = parse_shard(blk)
+        for slot, h, v in ents:
+            rec = {"b": bi, "s": slot, "h": "%016x" % h}
+            if v == TOMBSTONE:
+                rec["deleted"] = True
+                deleted += 1
+            else:
+                try:
+                    rec["v"] = v.decode('utf-8')
+                except UnicodeDecodeError as e:
+                    raise ValueError(
+                        "nilai biner tak terduga di blok %d slot %d "
+                        "(bukan UTF-8, bukan tombstone 0xFF): %r"
+                        % (bi, slot, v[:32])) from e
+            lines.append(json.dumps(rec, ensure_ascii=False) + "\n")
     with open(a.out, 'w', encoding='utf-8') as f:
-        for bi, blk in enumerate(blocks[1:], 1):
-            _, _, ents = parse_shard(blk)
-            for slot, h, v in ents:
-                rec = {"b": bi, "s": slot, "h": "%016x" % h}
-                if v == TOMBSTONE:
-                    rec["deleted"] = True
-                    deleted += 1
-                else:
-                    try:
-                        rec["v"] = v.decode('utf-8')
-                    except UnicodeDecodeError as e:
-                        raise ValueError(
-                            "nilai biner tak terduga di blok %d slot %d "
-                            "(bukan UTF-8, bukan tombstone 0xFF): %r"
-                            % (bi, slot, v[:32])) from e
-                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        f.writelines(lines)
     print("ditulis:", a.out)
     if deleted:
         print("entri terhapus (tombstone):", deleted)
