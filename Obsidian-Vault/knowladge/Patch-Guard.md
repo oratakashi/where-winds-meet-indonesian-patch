@@ -76,6 +76,8 @@ app/crates/guard-core/   no UI, no OS integration; shared with the planned Andro
                  state, hashes, caches)
     model.rs     profiles, clients and their locale folders, manifest, events
     i18n.rs      UI language, t! / tf!
+app/crates/guardd/       the Android daemon (phase 2, not released yet); design and protocol:
+                 docs/Patch-Guard-Android-Plan.md §5-7; build: sh tools/build_guardd.sh
 ```
 
 `app/src/lib.rs` re-exports the core modules, so desktop code still writes `crate::guard`,
@@ -322,8 +324,8 @@ from v0.5 releases carry signed manifests anyway.
 
 ```bash
 cd app
-# both crates: guard rules, signatures, texts (core) + engine, versions, pending/helper args
-cargo test -p wwm-guard-core -p wwm-patch-guard --lib
+# all crates: guard rules, signatures, texts (core) + Android daemon + engine, versions, pending/helper args
+cargo test -p wwm-guard-core -p wwm-guardd -p wwm-patch-guard --lib
 cargo run                             # debug build with a console
 cargo packager --release --formats nsis
 ```

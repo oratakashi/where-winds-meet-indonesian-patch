@@ -271,7 +271,7 @@ cargo install cargo-packager --locked    # once, for the installer only
 
 cd app
 # guard rules (crates/guard-core) + engine, folder detection, self-update (desktop app)
-cargo test -p wwm-guard-core -p wwm-patch-guard --lib
+cargo test -p wwm-guard-core -p wwm-guardd -p wwm-patch-guard --lib
 cargo run                                # debug build with a console
 cargo packager --release --formats nsis  # release exe + NSIS installer
 ```

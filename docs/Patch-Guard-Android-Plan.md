@@ -198,9 +198,10 @@ sequenceDiagram
     A->>B: exec:<nativeLibraryDir>/libwwmguardd.so start
     B->>G: jalankan sebagai UID 2000
     A->>G: stdin: {"app_pub": kunci publik app, "lang": "id"}
-    G->>G: cek UID, kunci instance, bind 127.0.0.1:0, buat pasangan kunci
+    G->>G: cek UID, fork, setsid
+    G->>G: kunci instance, bind 127.0.0.1:0, buat pasangan kunci
     G-->>A: stdout: {"proto":1,"port":N,"daemon_pub":"...","version":"..."}
-    G->>G: fork, setsid, fd ke /dev/null
+    G->>G: fd ke /dev/null (stdout tertutup = daemon sudah lepas)
     A->>B: tutup koneksi ADB
     A->>G: TCP loopback, saling membuktikan tanda tangan
 ```
@@ -208,8 +209,10 @@ sequenceDiagram
 - Dipakai service `exec:`, bukan `shell:`, supaya tidak ada PTY yang mengubah data.
 - Yang bertukar lewat ADB hanya **kunci publik**. Koneksi ADB sudah terenkripsi dan terautentikasi, jadi
   tidak ada pihak lain yang bisa menukar kuncinya di tengah jalan.
-- `fork` dilakukan sebelum thread apa pun dibuat.
-- Satu instance dijaga dengan `flock`. Start baru menghentikan yang lama setelah operasi filenya selesai.
+- `fork` dilakukan sebelum thread apa pun dibuat. Kalau gagal, stdout berisi `{"error": "..."}`.
+- App baru menutup koneksi ADB setelah stdout tertutup. Itu tandanya daemon sudah berdiri sendiri.
+- Satu instance dijaga dengan `flock`. Start baru menghentikan yang lama setelah operasi filenya selesai,
+  atau mematikannya setelah 20 detik. Itu aman, karena file game hanya diganti lewat rename.
 - Daemon menolak berjalan jika UID bukan 2000.
 
 ### Thread
@@ -229,6 +232,7 @@ Lokasi: `/data/local/tmp/wwm-patch-guard/`, mode `0700`.
 
 ```text
 config.json  state.json  hashes.json  history.json   # format sama dengan PC
+events.json                                          # kejadian untuk notifikasi (8.9)
 patched/<sha256>  originals/<sha256>                 # cache dan backup
 daemon.lock  daemon.log                              # log dibatasi 1 MB
 ```
@@ -267,7 +271,7 @@ app    -> daemon : nonce_app (32 byte acak)
 daemon -> app    : nonce_daemon, sign(daemon, T("daemon"))
 app    -> daemon : sign(app, T("app"))
 
-T(peran) = "wwm-guard-ipc-v1" | peran | port | nonce_app | nonce_daemon
+T(peran) = "wwm-guard-ipc-v1" 0x00 | peran 0x00 | port (u16 big-endian) | nonce_app | nonce_daemon
            | sha256(pub_app) | sha256(pub_daemon)
 ```
 
@@ -276,8 +280,13 @@ T(peran) = "wwm-guard-ipc-v1" | peran | port | nonce_app | nonce_daemon
 - `port` mencegah app lain di port lama meneruskan handshake ke daemon di port baru. App mencocokkannya
   dengan port yang benar-benar ia hubungi.
 - App memeriksa daemon lebih dulu dan tidak mengirim perintah sebelum handshake selesai.
-- Handshake dibatasi 3 detik dan kegagalan beruntun diberi jeda.
+- Kunci publik dikirim sebagai X.509 SubjectPublicKeyInfo dan tanda tangan sebagai ASN.1 DER, keduanya
+  base64. Itu format bawaan `KeyFactory` dan `SHA256withECDSA` di Android.
+- Handshake dibatasi 3 detik. Koneksi yang belum terbukti dihitung terpisah dari koneksi app, supaya app
+  lain tidak bisa menghabiskan jatahnya. Kegagalan tidak diberi jeda: jeda justru bisa dipakai app lain
+  untuk mengunci app kita, sedangkan tanda tangan P-256 tidak bisa ditebak.
 - Saat `Reexec`, kunci daemon diteruskan ke proses baru lewat pipe yang diwariskan, tidak ditulis ke disk.
+  Port dan `flock` ikut diwariskan, jadi app tetap memakai port dan kunci yang sama.
 - Kalau data app dihapus, kunci app ikut hilang dan daemon harus dinyalakan ulang lewat ADB.
 
 Di Rust dipakai `ring`, yang sudah ada di `Cargo.lock` lewat `rustls`. Tanda tangan membuktikan
@@ -296,12 +305,13 @@ membuktikan daemon ke app, padahal yang lebih penting adalah membuktikan app ke 
 | `snapshot` | – | Status sekarang |
 | `subscribe` | – | Snapshot dikirim setiap ada perubahan |
 | `check_now` | – | Mengabaikan cache manifest |
-| `ack_events` | ID kejadian terakhir | Kejadian yang sudah ditampilkan boleh dihapus |
+| `ack_events` | `up_to`: ID kejadian terakhir | Kejadian yang sudah ditampilkan boleh dihapus |
 | `verify` | – | Satu putaran cek biasa; dipakai worker terjadwal |
 | `set_config` | `paused`, `auto_update`, `lang` | Hanya tiga field ini |
 | `force_install` | – | UI wajib meminta konfirmasi |
 | `restore` | – | Mengaktifkan jeda dulu, lalu memulihkan. Hanya file yang isinya patch kita; file asli yang lebih baru dibiarkan |
 | `close_game_and_install` | – | Hanya dari ketukan pengguna |
+| `history` | – | Riwayat, dalam bahasa yang sedang dipakai |
 | `read_log` | – | Untuk laporan bug |
 | `reexec`, `shutdown` | – | Siklus hidup |
 
@@ -894,6 +904,23 @@ Belum dicek: job Linux tersebut dan installer Windows, keduanya baru berjalan di
 
 Daemon lengkap, dinyalakan manual lewat `adb shell`. **Selesai jika:** file asli yang dikembalikan
 manual terpasang ulang sendiri setelah game ditutup, dan daemon bertahan semalaman di satu HP.
+
+**Status 23 Desember 2026:** kode dan unit test selesai di branch `feat/guardd`, dan binary Android bisa
+dibangun dengan `sh tools/build_guardd.sh`. Hasil uji di Tab A11+ (Android 17, dinyalakan lewat ADB):
+
+- File asli yang dikembalikan manual terpasang ulang sendiri dalam 14 detik saat game tertutup.
+- Saat game terbuka tidak ada yang ditulis. Setelah `close_game_and_install`, kedua file terpasang.
+- `restore`, pergantian daemon oleh start baru, dan penolakan kunci yang salah berjalan benar.
+- Memori daemon sekitar 3,6 MB.
+- **Temuan:** Android menjalankan proses latar bernama persis `com.netease.yysls` untuk pekerjaan
+  terjadwal, juga sesaat setelah game ditutup paksa. Proses seperti itu dianggap "game tertutup" hanya
+  kalau puncak memorinya di bawah 200 MB (terukur 129 MB; game 380 MB) **dan** `dumpsys activity
+  activities` memastikan game tidak punya activity. Selain itu tetap dianggap berjalan.
+- Belum diuji: bertahan semalaman, dan `reexec` di perangkat (butuh app terpasang; di CI Linux sudah ada
+  test-nya).
+
+Untuk menguji tanpa app: `wwm-guardd start --standalone`, lalu perintah dikirim dari PC lewat
+`adb forward` dan `cargo run -p wwm-guardd --example ctl`.
 
 ### Fase 3 — Pairing dan bootstrap
 

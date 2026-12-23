@@ -6839,6 +6839,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "wwm-guardd"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "libc",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "wwm-guard-core",
+ "zip",
+]
+
+[[package]]
 name = "wwm-patch-guard"
 version = "0.7.2"
 dependencies = [

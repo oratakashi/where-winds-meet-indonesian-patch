@@ -1,0 +1,25 @@
+[package]
+name = "wwm-guardd"
+version = "0.1.0"
+description = "Patch Guard's Android daemon: runs as the shell user and reinstalls the patch when the game restores its files"
+authors = ["oratakashi"]
+license = "GPL-3.0-or-later"
+edition = "2024"
+publish = false
+
+[dependencies]
+wwm-guard-core = { path = "../guard-core" }
+base64 = "0.22"
+# Already in the tree through rustls; ECDSA P-256 for the app <-> daemon handshake.
+ring = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+wwm-guard-core = { path = "../guard-core", features = ["test-util"] }
+tempfile = "3"
+zip = { version = "9.6.0", default-features = false, features = ["deflate"] }

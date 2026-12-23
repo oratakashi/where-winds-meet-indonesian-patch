@@ -52,6 +52,15 @@ pub struct Opts {
     pub force_remote: bool,
 }
 
+/// See [`Guard::record`]. Both are sha256.
+#[derive(Clone, PartialEq, Eq, Default, Debug)]
+pub struct FileRecord {
+    /// The patched build last put (or found) there.
+    pub installed: Option<String>,
+    /// The original it replaced.
+    pub backup: Option<String>,
+}
+
 type Outcome = (Status, String, Option<Event>);
 
 /// Gets every stage of a download / install as it happens (the "Aktivitas" card).
@@ -67,6 +76,9 @@ pub struct Guard<R: Remote> {
     /// size and times did not change.
     hashes: HashCache,
     hashes_dirty: bool,
+    /// Path -> size and times right after the guard wrote the file: unchanged since means
+    /// nobody else is writing it, so it needs no time to settle.
+    wrote: HashMap<String, HashEntry>,
     /// The last manifest fetch per profile, when it happened, and the language a failure was
     /// phrased in (a failure is not reused after a language switch).
     manifests: HashMap<Profile, (Instant, Result<Manifest, String>, Lang)>,
@@ -95,6 +107,7 @@ impl<R: Remote> Guard<R> {
             dirty: false,
             hashes,
             hashes_dirty: false,
+            wrote: HashMap::new(),
             manifests: HashMap::new(),
             manifest_failures: HashMap::new(),
             locked_now: false,
@@ -111,6 +124,20 @@ impl<R: Remote> Guard<R> {
     /// looks at files reports nothing.
     pub fn on_progress(&mut self, f: impl FnMut(Profile, &Stage) + 'static) {
         self.progress = Some(Box::new(f));
+    }
+
+    /// Leave a file alone for this long after it was last written (default 2 s).
+    pub fn set_settle(&mut self, settle: Duration) {
+        self.settle = settle;
+    }
+
+    /// What the guard remembers about the game file at `path`.
+    pub fn record(&self, path: &Path) -> FileRecord {
+        let key = path_key(path);
+        FileRecord {
+            installed: self.state.installed.get(&key).cloned(),
+            backup: self.state.backups.get(&key).cloned(),
+        }
     }
 
     fn report(&mut self, profile: Profile, stage: Stage) {
@@ -290,7 +317,8 @@ impl<R: Remote> Guard<R> {
             _ => return (Status::Missing, t!("guard.file_not_in_this").into(), None),
         };
         if let Ok(age) = meta.modified().and_then(|t| t.elapsed().map_err(io::Error::other)) {
-            if age < self.settle {
+            let own = self.wrote.get(&path_key(&path)).is_some_and(|w| w.matches(&stamp(&meta)));
+            if age < self.settle && !own {
                 return (Status::Busy, t!("guard.being_written_checking_again").into(), None);
             }
         }
@@ -545,6 +573,9 @@ impl<R: Remote> Guard<R> {
         // writer could replace the file in between. An install is rare (once per game update),
         // so one extra read is the price.
         self.forget_hash(path);
+        if let Ok(meta) = fs::metadata(path) {
+            self.wrote.insert(pkey.clone(), stamp(&meta));
+        }
         self.state.installed.insert(pkey, entry.patched_sha256.clone());
         self.dirty = true;
         Ok(())
@@ -1166,6 +1197,19 @@ mod tests {
     }
 
     #[test]
+    fn the_record_follows_installs_and_removal() {
+        let mut r = Rig::new(b"orig-v1");
+        let file = r.file.clone();
+        assert_eq!(r.guard.record(&file), FileRecord::default());
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        r.check();
+        let want = FileRecord { installed: Some(sha(b"patched-v1")), backup: Some(sha(b"orig-v1")) };
+        assert_eq!(r.guard.record(&file), want);
+        r.guard.uninstall(&r.cfg.dirs);
+        assert_eq!(r.guard.record(&file).installed, None);
+    }
+
+    #[test]
     fn a_leftover_temp_copy_is_removed_on_the_next_pass() {
         let mut r = Rig::new(b"orig-v1");
         let tmp = temp_path(&r.file);
@@ -1218,6 +1262,17 @@ mod tests {
         r.guard.settle = Duration::from_secs(3600);
         assert_eq!(r.check(), (Status::Busy, vec![]));
         assert_eq!(r.content(), b"orig-v1");
+    }
+
+    #[test]
+    fn a_file_the_guard_just_wrote_needs_no_settling() {
+        let mut r = Rig::new(b"orig-v1");
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        r.check();
+        r.guard.settle = Duration::from_secs(3600);
+        assert_eq!(r.check().0, Status::Patched, "seconds old, but our own");
+        fs::write(&r.file, b"orig-v1 half writ").unwrap();
+        assert_eq!(r.check().0, Status::Busy, "somebody else's write still settles");
     }
 
     #[cfg(windows)]

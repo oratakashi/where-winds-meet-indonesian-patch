@@ -1,5 +1,7 @@
 [workspace]
-members = ["crates/guard-core"]
+members = ["crates/guard-core", "crates/guardd"]
+# The desktop app alone, as before: the daemon is built for Android (tools/build_guardd.sh).
+default-members = ["."]
 
 [package]
 name = "wwm-patch-guard"

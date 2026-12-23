@@ -274,8 +274,12 @@ context — only use one if the user explicitly asks for it by name.
   are in `app/crates/guard-core` (`guard.rs` rules, `host.rs` the per-platform "can this file be
   replaced now?", `store.rs`, `remote.rs`, `signature.rs`, `model.rs`, `i18n.rs`; no UI or OS
   integration, and it must keep building on Linux) and `app/src/lib.rs` re-exports them as
-  `crate::guard` etc. Unit tests of both crates: `cargo test -p wwm-guard-core -p wwm-patch-guard
-  --lib` in `app/` — **always name both**, or the guard rules go untested;
+  `crate::guard` etc. `app/crates/guardd` is the
+  Android daemon (runs as the `shell` user, started over ADB; `runner.rs` guard loop, `events.rs`
+  what the user is told, `server.rs`/`auth.rs`/`proto.rs` signed loopback IPC, `bootstrap.rs`
+  the Unix-only process handling); build it with `sh tools/build_guardd.sh [--release]` (needs
+  the NDK). Unit tests of all crates: `cargo test -p wwm-guard-core -p wwm-guardd -p
+  wwm-patch-guard --lib` in `app/` — **always name all three**, or the guard rules go untested;
   `core/engine.rs` is the watcher/poll loop (disk writes of `config.json`/`history.json` go through its `persist` thread — never do I/O while holding the snapshot/config lock, the UI thread waits on them); `core/` has no UI code. `shell/` is the OS side
   (tray via `tray-icon`, single instance via a named mutex + event, autostart via `auto-launch`
   under the v0.3 Run-key name, accent colour/Mica/data folder in `system.rs`), `fluent/` a small
