@@ -189,7 +189,8 @@ impl<R: Remote> Guard<R> {
         Some(LOCKED_RETRY.saturating_mul(1 << n.min(16)).min(LOCKED_RETRY_MAX))
     }
 
-    /// Put back whatever each guarded file held before the guard first replaced it.
+    /// Put back whatever each guarded file held before the guard replaced it. A file that is
+    /// not our patch any more (a game update replaced it) is left alone, without an error.
     /// Returns what was restored and what could not be.
     pub fn uninstall(&mut self, dirs: &[GuardDir]) -> (Vec<Event>, Vec<String>) {
         let mut events = Vec::new();
@@ -208,7 +209,11 @@ impl<R: Remote> Guard<R> {
                 // to restore.
                 if path.is_file() {
                     match sha256_file(&path) {
-                        Ok(cur) if cur == backup => continue,
+                        // Only a patch is replaced. Anything else is already the game's own
+                        // file, maybe newer than the backup (an update not patched yet).
+                        Ok(cur) if cur == backup || !self.is_ours(d.profile, name, &pkey, &cur) => {
+                            continue;
+                        }
                         Ok(_) => {}
                         Err(e) => {
                             errors.push(format!("{}: {e}", path.display()));
@@ -231,6 +236,18 @@ impl<R: Remote> Guard<R> {
         }
         self.flush();
         (events, errors)
+    }
+
+    /// Whether `sha`, the content of a guarded file, is a patch: the build last installed
+    /// there or, when the state has no such record for the path, the cached build.
+    fn is_ours(&self, profile: Profile, name: &str, pkey: &str, sha: &str) -> bool {
+        match self.state.installed.get(pkey) {
+            Some(s) => s == sha,
+            None => {
+                let entry = self.state.entries.get(&entry_key(profile, name));
+                entry.is_some_and(|e| e.patched_sha256 == sha)
+            }
+        }
     }
 
     /// Stop guarding `dir`: put its originals back, then forget everything kept for it
@@ -1184,6 +1201,42 @@ mod tests {
         r.check();
         r.guard.uninstall(&r.cfg.dirs);
         assert_eq!(r.content(), b"orig-v2");
+    }
+
+    #[test]
+    fn uninstall_leaves_a_newer_original_alone() {
+        let mut r = Rig::new(b"orig-v1");
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        r.check();
+        // A game update with no matching release yet: the guard only waits.
+        r.overwrite(b"orig-v2");
+        assert_eq!(r.check().0, Status::Unknown);
+        assert_eq!(r.guard.uninstall(&r.cfg.dirs), (vec![], vec![]));
+        assert_eq!(r.content(), b"orig-v2", "the old original is not put over it");
+    }
+
+    #[test]
+    fn removing_a_folder_leaves_a_newer_original_alone() {
+        let mut r = Rig::new(b"orig-v1");
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        r.check();
+        r.overwrite(b"orig-v2");
+        let dir = r.cfg.dirs[0].clone();
+        assert_eq!(r.guard.remove_dir(&dir), (vec![], vec![]));
+        assert_eq!(r.content(), b"orig-v2");
+        let saved = r.guard.store.load_state();
+        assert!(saved.backups.is_empty() && saved.installed.is_empty(), "still forgotten");
+    }
+
+    #[test]
+    fn uninstall_restores_a_patch_missing_from_an_old_state() {
+        let mut r = Rig::new(b"orig-v1");
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        r.check();
+        r.guard.state.installed.clear();
+        let (evs, errs) = r.guard.uninstall(&r.cfg.dirs);
+        assert_eq!((evs.len(), errs.len()), (1, 0));
+        assert_eq!(r.content(), b"orig-v1");
     }
 
     #[test]
