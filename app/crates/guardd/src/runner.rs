@@ -89,8 +89,6 @@ pub struct Runner<R: Remote> {
     denied: Arc<Mutex<Vec<PathBuf>>>,
     incidents: Incidents,
     history: Vec<LogLine>,
-    /// Files that were patched in the folder the guard just moved away from.
-    moved: Vec<String>,
     empty_since: Option<Instant>,
     release_at: u64,
     busy: bool,
@@ -140,7 +138,6 @@ impl<R: Remote> Runner<R> {
             denied,
             incidents,
             history,
-            moved: Vec::new(),
             empty_since: None,
             release_at: 0,
             busy: false,
@@ -150,7 +147,7 @@ impl<R: Remote> Runner<R> {
     }
 
     pub fn run(mut self, rx: &Receiver<Msg>) -> Exit {
-        self.pass(false, false);
+        self.pass(false, None);
         loop {
             match rx.recv_timeout(if self.busy { POLL_BUSY } else { POLL }) {
                 Ok(Msg::Cmd(cmd, reply)) => {
@@ -158,9 +155,9 @@ impl<R: Remote> Runner<R> {
                         return exit;
                     }
                 }
-                Ok(Msg::GameChanged) => self.pass(false, false),
+                Ok(Msg::GameChanged) => self.pass(false, None),
                 Err(RecvTimeoutError::Timeout) => {
-                    self.pass(false, false);
+                    self.pass(false, None);
                     if self.app_is_gone() {
                         return Exit::AppRemoved;
                     }
@@ -175,11 +172,11 @@ impl<R: Remote> Runner<R> {
             // Answered by the connection itself.
             Cmd::Snapshot | Cmd::Subscribe | Cmd::ReadLog => Ok(self.shared.snapshot()),
             Cmd::CheckNow => {
-                self.pass(true, false);
+                self.pass(true, None);
                 Ok(self.shared.snapshot())
             }
             Cmd::Verify => {
-                self.pass(false, false);
+                self.pass(false, None);
                 Ok(self.shared.snapshot())
             }
             Cmd::AckEvents { up_to } => {
@@ -196,15 +193,12 @@ impl<R: Remote> Runner<R> {
                 if res.is_ok() {
                     // Answer first: the pass may download a new build.
                     reply(res);
-                    self.pass(false, false);
+                    self.pass(false, None);
                     return None;
                 }
                 res
             }
-            Cmd::ForceInstall => self.game_found().map(|()| {
-                self.pass(true, true);
-                self.shared.snapshot()
-            }),
+            Cmd::ForceInstall { dir } => self.force_install(Path::new(&dir)),
             Cmd::Restore => self.restore(),
             Cmd::CloseGameAndInstall => self.close_game_and_install(),
             Cmd::History => Ok(json!(self
@@ -247,19 +241,38 @@ impl<R: Remote> Runner<R> {
         Ok(())
     }
 
+    fn force_install(&mut self, dir: &Path) -> CmdResult {
+        self.locate();
+        self.game_found()?;
+        // The user confirmed other files than the ones the game uses now.
+        if self.cfg.dirs[0].path != dir {
+            self.pass(false, None);
+            return Err(Refusal::new("folder_changed", t!("guardd.folder_changed")));
+        }
+        self.pass(true, Some(dir));
+        Ok(self.shared.snapshot())
+    }
+
     fn restore(&mut self) -> CmdResult {
+        // First, or originals would go into a folder the game has just left.
+        self.locate();
         self.game_found()?;
         if self.system.game_state() != GameState::Closed {
             return Err(Refusal::new("game_running", t!("guardd.game_is_open")));
         }
         // Paused first, or the next pass would install the patch again.
         self.configure(Config { paused: true, ..self.cfg.clone() })?;
+        self.clear_denied();
         let (events, errors) = self.guard.uninstall(&self.cfg.dirs);
+        let opened = !self.denied.lock().unwrap_or_else(|e| e.into_inner()).is_empty();
+        // It may also have been opened during the last copy.
+        let restart_game = self.system.game_state() != GameState::Closed;
         self.note(&events);
         self.incidents.drop_open();
-        self.pass(false, false);
+        self.pass(false, None);
         if !errors.is_empty() {
-            return Err(Refusal::new("restore_failed", errors.join("\n")));
+            let code = if opened { "game_running" } else { "restore_failed" };
+            return Err(Refusal::new(code, errors.join("\n")));
         }
         // Empty: there was no backup to put back. The app must not claim otherwise.
         let names: Vec<&str> = events
@@ -268,7 +281,7 @@ impl<R: Remote> Runner<R> {
                 name.as_str()
             })
             .collect();
-        Ok(json!({"restored": names}))
+        Ok(json!({"restored": names, "restart_game": restart_game && !names.is_empty()}))
     }
 
     fn close_game_and_install(&mut self) -> CmdResult {
@@ -285,7 +298,7 @@ impl<R: Remote> Runner<R> {
             }
             std::thread::sleep(Duration::from_millis(200));
         }
-        self.pass(false, false);
+        self.pass(false, None);
         Ok(self.shared.snapshot())
     }
 
@@ -306,28 +319,50 @@ impl<R: Remote> Runner<R> {
         }
         self.empty_since = None;
         let to = GuardDir { profile: Profile::Global, path: dirs[best].clone() };
-        log::line(&format!("guarding {}", to.path.display()));
-        if let Some(old) = self.cfg.dirs.first().cloned() {
-            let patched = |n: &&&str| self.guard.record(&old.path.join(n)).installed.is_some();
-            self.moved = Profile::Global.files().iter().filter(patched).map(|n| n.to_string()).collect();
-            // Its originals belong to files the game no longer uses.
-            self.guard.forget_dir(&old);
-        }
-        self.cfg.dirs = vec![to];
+        let old = std::mem::replace(&mut self.cfg.dirs, vec![to]);
         if let Err(e) = self.set.store.save_config(&self.cfg) {
+            // Not moved until that is on disk; the next pass tries again.
             log::line(&format!("config.json: {e}"));
+            self.cfg.dirs = old;
+            return;
+        }
+        log::line(&format!("guarding {}", self.cfg.dirs[0].path.display()));
+        if let Some(old) = old.first() {
+            let patched = |n: &&&str| self.guard.record(&old.path.join(n)).installed.is_some();
+            self.incidents.set_moved(Profile::Global.files().iter().filter(patched).map(|n| n.to_string()));
+            self.save_incidents();
         }
     }
 
+    /// Drop the records of a folder the game has left once its files are gone too. Until then
+    /// they stay: the game may come back to the patched copies there, and only the records
+    /// know their originals.
+    fn forget_left_folders(&mut self) {
+        let Some(cur) = self.cfg.dirs.first().map(|d| d.path.clone()) else { return };
+        for path in game::candidates(&self.set.storage, GAME_PACKAGE) {
+            let names = Profile::Global.files();
+            let known = names.iter().any(|n| self.guard.record(&path.join(n)) != FileRecord::default());
+            if path != cur && known && !names.iter().any(|n| path.join(n).exists()) {
+                self.guard.forget_dir(&GuardDir { profile: Profile::Global, path });
+            }
+        }
+    }
+
+    fn clear_denied(&self) {
+        self.denied.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+
     /// Look at both files once and do what the rules say.
-    pub(crate) fn pass(&mut self, force_remote: bool, force_install: bool) {
+    /// `force`: install into that folder even over unknown files, if it is still the one.
+    pub(crate) fn pass(&mut self, force_remote: bool, force: Option<&Path>) {
         let now = unix_now();
         self.locate();
+        self.forget_left_folders();
         let before: BTreeMap<&str, FileRecord> = match self.cfg.dirs.first() {
             Some(d) => Profile::Global.files().iter().map(|n| (*n, self.guard.record(&d.path.join(n)))).collect(),
             None => BTreeMap::new(),
         };
-        self.denied.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.clear_denied();
         // Also when the clock went backwards.
         let release_due = now < self.release_at || now - self.release_at >= RELEASE_EVERY;
         if release_due || force_remote {
@@ -335,7 +370,7 @@ impl<R: Remote> Runner<R> {
         }
         let opts = Opts { force_remote: force_remote || release_due, ..Opts::default() };
         let dir = self.cfg.dirs.first().map(|d| d.path.clone());
-        let (reports, events) = self.guard.check_all(&self.cfg, opts, dir.as_deref().filter(|_| force_install));
+        let (reports, events) = self.guard.check_all(&self.cfg, opts, force);
         let game = self.system.game_state();
         let files = reports.into_iter().next().map(|r: DirReport| r.files).unwrap_or_default();
         self.note(&events);
@@ -346,7 +381,6 @@ impl<R: Remote> Runner<R> {
         if game == GameState::Closed {
             self.incidents.game_closed(now);
         }
-        self.moved.clear();
         self.busy = game != GameState::Closed || files.iter().any(|f| f.status == Status::Busy);
         self.save_incidents();
         let list = self.incidents.list().to_vec();
@@ -364,12 +398,16 @@ impl<R: Remote> Runner<R> {
     /// for a file that had our patch, never for a first install or a newer translation.
     fn observe(&mut self, now: u64, f: &FileReport, before: &FileRecord, events: &[Event], game: GameState) {
         let pending = self.incidents.is_pending(&f.name);
-        let moved = self.moved.contains(&f.name);
+        let moved = self.incidents.is_moved(&f.name);
         if !(before.installed.is_some() || pending || moved) {
             return;
         }
         let path = self.cfg.dirs[0].path.join(&f.name);
         let denied = self.denied.lock().unwrap_or_else(|e| e.into_inner()).contains(&path);
+        // Judged now, unless it is still being written or missing.
+        if moved && (denied || !matches!(f.status, Status::Busy | Status::Missing)) {
+            self.incidents.move_done(&f.name);
+        }
         let state = match f.status {
             Status::Patched => {
                 let wrote = events.iter().find_map(|e| match e {
@@ -424,14 +462,13 @@ impl<R: Remote> Runner<R> {
     }
 
     fn save_incidents(&mut self) {
-        if !self.incidents.take_dirty() {
+        if !self.incidents.is_dirty() {
             return;
         }
-        let path = self.set.store.base().join(EVENTS_JSON);
-        let tmp = path.with_extension("json.tmp");
-        let data = serde_json::to_vec(&self.incidents).unwrap_or_default();
-        if let Err(e) = fs::write(&tmp, data).and_then(|()| fs::rename(&tmp, &path)) {
-            log::line(&format!("{EVENTS_JSON}: {e}"));
+        match self.set.store.save_json(EVENTS_JSON, &self.incidents) {
+            Ok(()) => self.incidents.saved(),
+            // Still marked as changed: the next pass tries again.
+            Err(e) => log::line(&format!("{EVENTS_JSON}: {e}")),
         }
     }
 
@@ -504,14 +541,14 @@ mod tests {
         let mut d = r.patched();
         r.write(0, MAIN, "orig");
         r.write(0, DIFF, "diff orig");
-        d.pass(false, false);
+        d.pass(false, None);
         assert_eq!((r.read(MAIN).as_str(), r.read(DIFF).as_str()), ("patched", "diff patched"));
         assert_eq!(incidents(&r), one("installed", 2), "one notification for both files");
-        d.pass(false, false);
+        d.pass(false, None);
         assert_eq!(incidents(&r).len(), 1);
         // The next time is another incident.
         r.write(0, MAIN, "orig");
-        d.pass(false, false);
+        d.pass(false, None);
         assert_eq!(incidents(&r).len(), 2);
     }
 
@@ -522,15 +559,15 @@ mod tests {
         for state in [GameState::Running, GameState::Unknown] {
             r.write(0, MAIN, "orig");
             r.game(state);
-            d.pass(false, false);
+            d.pass(false, None);
             assert_eq!(r.read(MAIN), "orig");
             assert_eq!(incidents(&r).last().unwrap().0, "waiting_for_game");
             assert!(d.busy, "looks again soon");
             let rev = r.shared.snapshot()["incidents"].as_array().unwrap().last().unwrap()["rev"].clone();
-            d.pass(false, false);
+            d.pass(false, None);
             assert_eq!(r.shared.snapshot()["incidents"].as_array().unwrap().last().unwrap()["rev"], rev);
             r.game(GameState::Closed);
-            d.pass(false, false);
+            d.pass(false, None);
             assert_eq!(r.read(MAIN), "patched");
             assert_eq!(incidents(&r).last().unwrap().0, "installed");
         }
@@ -544,13 +581,13 @@ mod tests {
         r.write(0, MAIN, "orig");
         // Closed when the guard asks before writing, open when it looks again.
         *r.device.then.lock().unwrap() = Some((1, GameState::Running));
-        d.pass(false, false);
+        d.pass(false, None);
         assert_eq!(r.read(MAIN), "patched");
         assert_eq!(incidents(&r), one("restart_game", 1));
-        d.pass(false, false);
+        d.pass(false, None);
         assert_eq!(incidents(&r), one("restart_game", 1), "stays until the game is closed");
         r.game(GameState::Closed);
-        d.pass(false, false);
+        d.pass(false, None);
         assert_eq!(incidents(&r), one("installed", 1));
     }
 
@@ -559,7 +596,7 @@ mod tests {
         let r = Rig::new();
         let mut d = r.patched();
         r.write(0, MAIN, "orig of v2");
-        d.pass(false, false);
+        d.pass(false, None);
         assert_eq!(r.read(MAIN), "orig of v2");
         assert_eq!(incidents(&r), one("no_match", 1));
         assert!(!r.shared.snapshot()["incidents"][0]["files"][MAIN]["detail"].as_str().unwrap().is_empty());
@@ -574,12 +611,12 @@ mod tests {
         let r = Rig::new();
         let mut d = r.patched();
         r.release.publish(&[(MAIN, "orig", "patched better"), (DIFF, "diff orig", "diff patched")]);
-        d.pass(true, false);
+        d.pass(true, None);
         assert_eq!(r.read(MAIN), "patched better");
         assert!(incidents(&r).is_empty(), "only our own older build was replaced");
         r.release.publish(&[(MAIN, "orig of v2", "patched v2"), (DIFF, "diff orig", "diff patched")]);
         r.write(0, MAIN, "orig of v2");
-        d.pass(true, false);
+        d.pass(true, None);
         assert_eq!(r.read(MAIN), "patched v2");
         assert_eq!(incidents(&r), one("installed", 1));
     }
@@ -590,7 +627,7 @@ mod tests {
         let mut d = r.patched();
         run(&mut d, Cmd::SetConfig { paused: Some(true), auto_update: None, lang: None }).unwrap();
         r.write(0, MAIN, "orig");
-        d.pass(false, false);
+        d.pass(false, None);
         assert_eq!((r.read(MAIN).as_str(), incidents(&r)), ("orig", one("paused", 1)));
         run(&mut d, Cmd::SetConfig { paused: Some(false), auto_update: None, lang: None }).unwrap();
         assert_eq!((r.read(MAIN).as_str(), incidents(&r)), ("patched", one("installed", 1)));
@@ -618,7 +655,7 @@ mod tests {
         r.game(GameState::Closed);
         let res = run(&mut d, Cmd::Restore).unwrap();
         assert_eq!(res["restored"].as_array().unwrap().len(), 2);
-        d.pass(false, false);
+        d.pass(false, None);
         assert_eq!((r.read(MAIN).as_str(), r.read(DIFF).as_str()), ("orig", "diff orig"));
         assert!(incidents(&r).is_empty(), "the user did this");
         // Again: nothing left to put back, and it says so.
@@ -634,7 +671,7 @@ mod tests {
         let mut d = r.patched();
         r.write(0, MAIN, "orig");
         r.game(GameState::Running);
-        d.pass(false, false);
+        d.pass(false, None);
         run(&mut d, Cmd::CloseGameAndInstall).unwrap();
         assert_eq!((r.read(MAIN).as_str(), incidents(&r)), ("patched", one("installed", 1)));
         run(&mut d, Cmd::SetConfig { paused: Some(true), auto_update: None, lang: None }).unwrap();
@@ -647,9 +684,9 @@ mod tests {
     fn without_the_game_commands_are_refused() {
         let r = Rig::new();
         let mut d = r.runner();
-        d.pass(false, false);
+        d.pass(false, None);
         assert!(r.shared.snapshot()["dir"].is_null());
-        for cmd in [Cmd::ForceInstall, Cmd::Restore, Cmd::CloseGameAndInstall] {
+        for cmd in [Cmd::ForceInstall { dir: "/x".into() }, Cmd::Restore, Cmd::CloseGameAndInstall] {
             assert_eq!(code(run(&mut d, cmd)), "game_not_found");
         }
         assert_eq!(code(run(&mut d, Cmd::Reexec)), "app_not_found");
@@ -660,9 +697,13 @@ mod tests {
         let r = Rig::new();
         let mut d = r.patched();
         r.write(0, MAIN, "somebody else's mod");
-        d.pass(false, false);
+        d.pass(false, None);
         assert_eq!(r.read(MAIN), "somebody else's mod");
-        run(&mut d, Cmd::ForceInstall).unwrap();
+        // Confirmed for the folder the game has left since.
+        let old = Cmd::ForceInstall { dir: r.dir(1).to_string_lossy().into_owned() };
+        assert_eq!(code(run(&mut d, old)), "folder_changed");
+        assert_eq!(r.read(MAIN), "somebody else's mod");
+        run(&mut d, Cmd::ForceInstall { dir: r.dir(0).to_string_lossy().into_owned() }).unwrap();
         assert_eq!((r.read(MAIN).as_str(), incidents(&r)), ("patched", one("installed", 1)));
     }
 
@@ -673,11 +714,11 @@ mod tests {
         *r.device.free.lock().unwrap() = Some(MIN_FREE - 1);
         r.release.publish(&[(MAIN, "orig of v2", "patched v2"), (DIFF, "diff orig", "diff patched")]);
         r.write(0, MAIN, "orig of v2");
-        d.pass(true, false);
+        d.pass(true, None);
         assert_eq!((r.read(MAIN).as_str(), incidents(&r)), ("orig of v2", one("failed", 1)));
         assert!(r.shared.snapshot()["incidents"][0]["files"][MAIN]["detail"].as_str().unwrap().contains("299 MB"));
         *r.device.free.lock().unwrap() = Some(MIN_FREE);
-        d.pass(true, false);
+        d.pass(true, None);
         assert_eq!((r.read(MAIN).as_str(), incidents(&r)), ("patched v2", one("installed", 1)));
     }
 
@@ -686,7 +727,7 @@ mod tests {
         let r = Rig::new();
         let mut d = r.patched();
         fs::write(r.dir(0).join(MAIN), "orig").unwrap();
-        d.pass(false, false);
+        d.pass(false, None);
         assert_eq!((r.read(MAIN).as_str(), incidents(&r).len(), d.busy), ("orig", 0, true));
     }
 
@@ -696,14 +737,105 @@ mod tests {
         r.release.publish(&[(MAIN, "orig", "patched")]);
         r.write(1, MAIN, "orig");
         let mut d = r.runner();
-        d.pass(false, false);
+        d.pass(false, None);
         assert_eq!(fs::read_to_string(r.dir(1).join(MAIN)).unwrap(), "patched");
         // The update puts a fresh copy into the new folder; the old one is left behind.
         r.write(0, MAIN, "orig");
-        d.pass(false, false);
+        d.pass(false, None);
         assert_eq!(r.read(MAIN), "patched");
         assert_eq!(r.store().load_config().dirs[0].path, r.dir(0));
         assert_eq!(incidents(&r), one("installed", 1), "the game did lose its patch");
+    }
+
+    #[test]
+    fn a_new_folder_still_being_written_is_reported_later() {
+        let r = Rig::new();
+        r.release.publish(&[(MAIN, "orig", "patched")]);
+        r.write(1, MAIN, "orig");
+        let mut d = r.runner();
+        d.pass(false, None);
+        fs::create_dir_all(r.dir(0)).unwrap();
+        fs::write(r.dir(0).join(MAIN), "ori").unwrap();
+        d.pass(false, None);
+        assert_eq!((r.read(MAIN).as_str(), incidents(&r).len()), ("ori", 0));
+        // Not forgotten by a restart either.
+        drop(d);
+        let mut d = r.runner();
+        d.pass(false, None);
+        r.write(0, MAIN, "orig");
+        d.pass(false, None);
+        assert_eq!((r.read(MAIN).as_str(), incidents(&r)), ("patched", one("installed", 1)));
+        d.pass(false, None);
+        assert_eq!(incidents(&r).len(), 1);
+    }
+
+    #[test]
+    fn a_left_folder_stays_restorable_while_its_files_are_there() {
+        let r = Rig::new();
+        r.release.publish(&[(MAIN, "orig", "patched")]);
+        r.write(1, MAIN, "orig");
+        let mut d = r.runner();
+        d.pass(false, None);
+        let old = r.dir(1).join(MAIN);
+        // The move is not made while it cannot be saved.
+        let blocker = r.tmp.path().join("data/config.json.tmp");
+        fs::create_dir(&blocker).unwrap();
+        r.write(0, MAIN, "orig");
+        d.pass(false, None);
+        assert_eq!((d.cfg.dirs[0].path.clone(), r.read(MAIN).as_str()), (r.dir(1), "orig"));
+        fs::remove_dir(&blocker).unwrap();
+        d.pass(false, None);
+        assert_eq!((d.cfg.dirs[0].path.clone(), r.read(MAIN).as_str()), (r.dir(0), "patched"));
+        assert!(d.guard.record(&old).backup.is_some());
+        fs::remove_file(&old).unwrap();
+        d.pass(false, None);
+        assert_eq!(d.guard.record(&old), FileRecord::default(), "nothing left to restore");
+    }
+
+    #[test]
+    fn restore_does_not_fill_the_folder_the_game_has_left() {
+        let r = Rig::new();
+        r.release.publish(&[(MAIN, "orig", "patched")]);
+        r.write(1, MAIN, "orig");
+        let mut d = r.runner();
+        d.pass(false, None);
+        // Moved since the last pass.
+        fs::remove_file(r.dir(1).join(MAIN)).unwrap();
+        r.write(0, MAIN, "orig");
+        run(&mut d, Cmd::Restore).unwrap();
+        assert!(!r.dir(1).join(MAIN).exists());
+        assert_eq!((r.read(MAIN).as_str(), incidents(&r).len()), ("orig", 0));
+    }
+
+    #[test]
+    fn a_game_opened_during_a_restore_stops_it() {
+        let r = Rig::new();
+        let mut d = r.patched();
+        // Asked once by the command and once per file: open from the second file on.
+        *r.device.then.lock().unwrap() = Some((2, GameState::Running));
+        assert_eq!(code(run(&mut d, Cmd::Restore)), "game_running");
+        assert_eq!((r.read(MAIN).as_str(), r.read(DIFF).as_str()), ("orig", "diff patched"));
+        assert!(d.cfg.paused);
+        // Opened only after both were written.
+        r.game(GameState::Closed);
+        *r.device.then.lock().unwrap() = Some((2, GameState::Running));
+        let res = run(&mut d, Cmd::Restore).unwrap();
+        assert_eq!((res["restart_game"].as_bool(), r.read(DIFF).as_str()), (Some(true), "diff orig"));
+    }
+
+    #[test]
+    fn incidents_that_could_not_be_saved_are_saved_later() {
+        let r = Rig::new();
+        let mut d = r.patched();
+        let blocker = r.tmp.path().join("data/events.json.tmp");
+        fs::create_dir(&blocker).unwrap();
+        r.write(0, MAIN, "orig");
+        d.pass(false, None);
+        fs::remove_dir(&blocker).unwrap();
+        d.pass(false, None);
+        drop(d);
+        r.runner().pass(false, None);
+        assert_eq!(incidents(&r), one("installed", 1));
     }
 
     #[test]
@@ -712,18 +844,18 @@ mod tests {
         let mut d = r.patched();
         r.write(1, MAIN, "orig");
         fs::remove_file(r.dir(0).join(MAIN)).unwrap();
-        d.pass(false, false);
+        d.pass(false, None);
         assert_eq!(fs::read_to_string(r.dir(1).join(MAIN)).unwrap(), "orig", "the leftover is not patched");
         assert_eq!(d.cfg.dirs[0].path, r.dir(0));
         r.write(0, MAIN, "orig");
-        d.pass(false, false);
+        d.pass(false, None);
         assert_eq!((r.read(MAIN).as_str(), incidents(&r)), ("patched", one("installed", 1)));
         // Gone for good: then the old folder is what the game uses.
         fs::remove_file(r.dir(0).join(MAIN)).unwrap();
-        d.pass(false, false);
+        d.pass(false, None);
         d.empty_since = Instant::now().checked_sub(FALL_BACK);
         if d.empty_since.is_some() {
-            d.pass(false, false);
+            d.pass(false, None);
             assert_eq!(d.cfg.dirs[0].path, r.dir(1));
         }
     }
@@ -734,11 +866,11 @@ mod tests {
         let mut d = r.patched();
         r.write(0, MAIN, "orig");
         r.game(GameState::Running);
-        d.pass(false, false);
+        d.pass(false, None);
         drop(d);
         let mut d = r.runner();
         r.game(GameState::Closed);
-        d.pass(false, false);
+        d.pass(false, None);
         assert_eq!((r.read(MAIN).as_str(), incidents(&r)), ("patched", one("installed", 1)));
         run(&mut d, Cmd::AckEvents { up_to: 1 }).unwrap();
         assert!(incidents(&r).is_empty());

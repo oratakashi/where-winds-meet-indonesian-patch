@@ -211,7 +211,8 @@ sequenceDiagram
   tidak ada pihak lain yang bisa menukar kuncinya di tengah jalan.
 - `fork` dilakukan sebelum thread apa pun dibuat. Kalau gagal, stdout berisi `{"error": "..."}`.
 - App baru menutup koneksi ADB setelah stdout tertutup. Itu tandanya daemon sudah berdiri sendiri.
-- Satu instance dijaga dengan `flock`. Start baru menghentikan yang lama setelah operasi filenya selesai,
+- Satu instance dijaga dengan `flock` pada `/data/local/tmp/wwm-patch-guard.lock`. Letaknya di luar folder
+  data, karena folder itu dihapus saat app di-uninstall. Start baru menghentikan yang lama setelah operasi filenya selesai,
   atau mematikannya setelah 20 detik. Itu aman, karena file game hanya diganti lewat rename.
 - Daemon menolak berjalan jika UID bukan 2000.
 
@@ -234,7 +235,7 @@ Lokasi: `/data/local/tmp/wwm-patch-guard/`, mode `0700`.
 config.json  state.json  hashes.json  history.json   # format sama dengan PC
 events.json                                          # kejadian untuk notifikasi (8.9)
 patched/<sha256>  originals/<sha256>                 # cache dan backup
-daemon.lock  daemon.log                              # log dibatasi 1 MB
+daemon.log                                           # log dibatasi 1 MB
 ```
 
 Dengan rilis saat ini, cache dan backup memakai sekitar 103 MB, dengan puncak sekitar 200 MB saat
@@ -282,8 +283,10 @@ T(peran) = "wwm-guard-ipc-v1" 0x00 | peran 0x00 | port (u16 big-endian) | nonce_
 - App memeriksa daemon lebih dulu dan tidak mengirim perintah sebelum handshake selesai.
 - Kunci publik dikirim sebagai X.509 SubjectPublicKeyInfo dan tanda tangan sebagai ASN.1 DER, keduanya
   base64. Itu format bawaan `KeyFactory` dan `SHA256withECDSA` di Android.
-- Handshake dibatasi 3 detik. Koneksi yang belum terbukti dihitung terpisah dari koneksi app, supaya app
-  lain tidak bisa menghabiskan jatahnya. Kegagalan tidak diberi jeda: jeda justru bisa dipakai app lain
+- Handshake dibatasi 3 detik. Koneksi yang belum terbukti dibatasi 32 dan dihitung terpisah
+  dari koneksi app. Kalau penuh, yang paling lama menunggu diputus, jadi socket yang diam saja tidak
+  menghalangi app. App lain yang terus membanjiri koneksi baru masih bisa mengganggu app saat menyambung;
+  app cukup mencoba lagi, dan guard serta koneksi yang sudah terbukti tidak terpengaruh. Kegagalan tidak diberi jeda: jeda justru bisa dipakai app lain
   untuk mengunci app kita, sedangkan tanda tangan P-256 tidak bisa ditebak.
 - Saat `Reexec`, kunci daemon diteruskan ke proses baru lewat pipe yang diwariskan, tidak ditulis ke disk.
   Port dan `flock` ikut diwariskan, jadi app tetap memakai port dan kunci yang sama.
@@ -308,10 +311,10 @@ membuktikan daemon ke app, padahal yang lebih penting adalah membuktikan app ke 
 | `ack_events` | `up_to`: ID kejadian terakhir | Kejadian yang sudah ditampilkan boleh dihapus |
 | `verify` | – | Satu putaran cek biasa; dipakai worker terjadwal |
 | `set_config` | `paused`, `auto_update`, `lang` | Hanya tiga field ini |
-| `force_install` | – | UI wajib meminta konfirmasi |
-| `restore` | – | Mengaktifkan jeda dulu, lalu memulihkan. Hanya file yang isinya patch kita; file asli yang lebih baru dibiarkan |
+| `force_install` | `dir`: folder yang dilihat pengguna saat konfirmasi | UI wajib meminta konfirmasi. Ditolak (`folder_changed`) kalau folder game sudah berubah |
+| `restore` | – | Mengaktifkan jeda dulu, lalu memulihkan. Status game dicek untuk tiap file; `restart_game` di jawaban berarti game terbuka saat pemulihan. Hanya file yang isinya patch kita; file asli yang lebih baru dibiarkan |
 | `close_game_and_install` | – | Hanya dari ketukan pengguna |
-| `history` | – | Riwayat, dalam bahasa yang sedang dipakai |
+| `history` | – | Riwayat, dalam bahasa yang sedang dipakai. Rincian kegagalan tetap dalam bahasa saat kejadian |
 | `read_log` | – | Untuk laporan bug |
 | `reexec`, `shutdown` | – | Siklus hidup |
 
@@ -919,8 +922,22 @@ dibangun dengan `sh tools/build_guardd.sh`. Hasil uji di Tab A11+ (Android 17, d
 - Belum diuji: bertahan semalaman, dan `reexec` di perangkat (butuh app terpasang; di CI Linux sudah ada
   test-nya).
 
-Untuk menguji tanpa app: `wwm-guardd start --standalone`, lalu perintah dikirim dari PC lewat
-`adb forward` dan `cargo run -p wwm-guardd --example ctl`.
+Menguji tanpa app, dari folder `app/` di Git Bash (`export MSYS_NO_PATHCONV=1` dulu):
+
+```bash
+sh ../tools/build_guardd.sh --release
+adb push target/aarch64-linux-android/release/wwm-guardd /data/local/tmp/wwm-guardd
+adb shell chmod 700 /data/local/tmp/wwm-guardd
+# 1. kunci app: dicetak kunci publiknya, kunci privatnya disimpan di app.key
+PUB=$(cargo run -q -p wwm-guardd --example ctl -- key app.key)
+# 2. nyalakan; jawabannya berisi "port" dan "daemon_pub"
+echo "{\"app_pub\":\"$PUB\",\"lang\":\"id\"}" | adb shell -T '/data/local/tmp/wwm-guardd start --standalone'
+# 3. kirim perintah: <kunci> <daemon_pub> <port lokal> <port daemon> <perintah> [detik mendengarkan]
+adb forward tcp:47999 tcp:<port>
+cargo run -q -p wwm-guardd --example ctl -- app.key <daemon_pub> 47999 <port> '{"id":1,"cmd":"subscribe"}' 60
+```
+
+`app.key` hanya untuk uji; jangan di-commit.
 
 ### Fase 3 — Pairing dan bootstrap
 

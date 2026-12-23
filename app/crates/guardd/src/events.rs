@@ -1,7 +1,7 @@
 //! What the user has to be told. One incident is one notification: it opens when the game
 //! replaced patched files and is updated in place until the patch is back.
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Incidents kept at most; the app normally acknowledges them long before.
 const MAX: usize = 20;
@@ -55,6 +55,10 @@ pub struct Incidents {
     next_id: u64,
     #[serde(default)]
     list: Vec<Incident>,
+    /// Files that were patched in the folder the guard moved away from and whose new copy has
+    /// not been judged yet.
+    #[serde(default)]
+    moved: BTreeSet<String>,
     /// The incident this pass wrote to: both files are normally replaced together.
     #[serde(skip)]
     this_pass: Option<u64>,
@@ -71,9 +75,29 @@ impl Incidents {
         &self.list
     }
 
-    /// Whether something changed since the last call (then it is worth saving).
-    pub fn take_dirty(&mut self) -> bool {
-        std::mem::take(&mut self.dirty)
+    /// Whether something changed since the last [`Incidents::saved`].
+    pub fn is_dirty(&self) -> bool {
+        self.dirty
+    }
+
+    pub fn saved(&mut self) {
+        self.dirty = false;
+    }
+
+    /// The game now uses other copies of these files.
+    pub fn set_moved(&mut self, names: impl IntoIterator<Item = String>) {
+        let before = self.moved.len();
+        self.moved.extend(names);
+        self.dirty |= self.moved.len() != before;
+    }
+
+    pub fn is_moved(&self, name: &str) -> bool {
+        self.moved.contains(name)
+    }
+
+    /// It is known what became of the new copy of `name`.
+    pub fn move_done(&mut self, name: &str) {
+        self.dirty |= self.moved.remove(name);
     }
 
     /// The incident `name` is still waiting in.
@@ -137,7 +161,8 @@ impl Incidents {
     pub fn drop_open(&mut self) {
         let before = self.list.len();
         self.list.retain(|i| !i.is_open());
-        self.dirty |= self.list.len() != before;
+        self.dirty |= self.list.len() != before || !self.moved.is_empty();
+        self.moved.clear();
     }
 }
 
@@ -171,11 +196,12 @@ mod tests {
         l.set(10, "a", WaitingForGame, "");
         l.set(10, "b", WaitingForGame, "");
         let rev = l.list()[0].rev;
-        assert!(l.take_dirty() && l.is_pending("a"));
+        assert!(l.is_dirty() && l.is_pending("a"));
+        l.saved();
         // Seeing the same thing on every poll changes nothing.
         l.begin_pass();
         l.set(15, "a", WaitingForGame, "");
-        assert!(!l.take_dirty());
+        assert!(!l.is_dirty());
         assert_eq!((l.list()[0].rev, l.list()[0].updated_at), (rev, 10));
         l.begin_pass();
         l.set(20, "a", Installed, "");
@@ -201,9 +227,9 @@ mod tests {
         l.set(1, "a", RestartGame, "");
         l.game_closed(5);
         assert_eq!((l.list()[0].state, l.list()[0].updated_at), (Installed, 5));
-        l.take_dirty();
+        l.saved();
         l.game_closed(6);
-        assert!(!l.take_dirty());
+        assert!(!l.is_dirty());
     }
 
     #[test]

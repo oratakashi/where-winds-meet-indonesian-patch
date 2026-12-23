@@ -99,7 +99,8 @@ pub enum Cmd {
         lang: Option<Lang>,
     },
     /// Install over a file of an unknown version. The app asks the user first.
-    ForceInstall,
+    /// `dir`: the folder the user was shown when they confirmed.
+    ForceInstall { dir: String },
     /// Pause, then put the originals back.
     Restore,
     CloseGameAndInstall,

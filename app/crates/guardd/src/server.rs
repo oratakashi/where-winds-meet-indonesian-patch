@@ -9,6 +9,7 @@ use crate::runner::Msg;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
+use std::collections::VecDeque;
 use std::io::{self, Read};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -19,9 +20,10 @@ use std::time::{Duration, Instant};
 /// The whole handshake has to be over in this time.
 const HANDSHAKE: Duration = Duration::from_secs(3);
 const WRITE: Duration = Duration::from_secs(5);
-/// Connections that have not proven anything yet, counted apart from the app's own: another app
-/// opening sockets cannot use up the app's.
-const MAX_PENDING: usize = 8;
+/// Connections that have not proven anything yet, counted apart from the app's own. When there
+/// are more, the oldest one goes: the app needs milliseconds to prove itself, so sockets that
+/// just sit there cannot keep it out.
+const MAX_PENDING: usize = 32;
 const MAX_CLIENTS: usize = 4;
 /// Messages waiting for a slow client before it is dropped (it reconnects).
 const QUEUE: usize = 64;
@@ -66,27 +68,33 @@ impl Shared {
         }
         s.pushed = now;
         let body = json!({"snapshot": s.snapshot}).to_string().into_bytes();
-        s.subs.retain(|sub| match sub.out.try_send(body.clone()) {
-            Ok(()) => true,
-            Err(TrySendError::Disconnected(_)) => false,
-            Err(TrySendError::Full(_)) => {
-                // Missing a push would leave it with an old state for good: make it reconnect.
-                let _ = sub.stream.shutdown(Shutdown::Both);
-                false
-            }
-        });
+        s.subs.retain(|sub| post(&sub.out, &sub.stream, body.clone()));
     }
 
     /// Subscribe and answer in one step, so no change falls in between.
     fn subscribe(&self, id: u64, sub: Sub) {
         let mut s = self.lock();
-        let _ = sub.out.try_send(answer(id, &Ok(json!(s.snapshot))));
         s.subs.retain(|x| x.conn != sub.conn);
-        s.subs.push(sub);
+        if post(&sub.out, &sub.stream, answer(id, &Ok(json!(s.snapshot)))) {
+            s.subs.push(sub);
+        }
     }
 
     fn unsubscribe(&self, conn: u64) {
         self.lock().subs.retain(|x| x.conn != conn);
+    }
+}
+
+/// Queue a message without waiting. A client too slow to take it is disconnected: missing an
+/// answer or a snapshot would leave it waiting, or with an old state, for good.
+fn post(out: &SyncSender<Vec<u8>>, stream: &TcpStream, body: Vec<u8>) -> bool {
+    match out.try_send(body) {
+        Ok(()) => true,
+        Err(TrySendError::Disconnected(_)) => false,
+        Err(TrySendError::Full(_)) => {
+            let _ = stream.shutdown(Shutdown::Both);
+            false
+        }
     }
 }
 
@@ -100,12 +108,13 @@ pub struct Server {
     pub port: u16,
     pub shared: Arc<Shared>,
     pub tx: Sender<Msg>,
-    pending: AtomicUsize,
+    /// Oldest first.
+    pending: Mutex<VecDeque<(u64, TcpStream)>>,
     clients: AtomicUsize,
     next_conn: AtomicU64,
 }
 
-/// A place in one of the two counters, given back on drop.
+/// A place among the app's connections, given back on drop.
 struct Slot<'a>(&'a AtomicUsize);
 
 impl<'a> Slot<'a> {
@@ -129,7 +138,7 @@ impl Server {
             port,
             shared,
             tx,
-            pending: AtomicUsize::new(0),
+            pending: Mutex::new(VecDeque::new()),
             clients: AtomicUsize::new(0),
             next_conn: AtomicU64::new(1),
         }
@@ -142,27 +151,40 @@ impl Server {
                 std::thread::sleep(Duration::from_millis(200));
                 continue;
             };
-            if self.pending.load(Ordering::SeqCst) >= MAX_PENDING {
-                continue;
+            let Ok(handle) = stream.try_clone() else { continue };
+            let conn = self.next_conn.fetch_add(1, Ordering::SeqCst);
+            {
+                let mut p = self.pending();
+                p.push_back((conn, handle));
+                if p.len() > MAX_PENDING
+                    && let Some((_, oldest)) = p.pop_front()
+                {
+                    // Its thread wakes up from reading and ends.
+                    let _ = oldest.shutdown(Shutdown::Both);
+                }
             }
             let me = self.clone();
-            let _ = std::thread::Builder::new().name("ipc".into()).spawn(move || {
+            let started = std::thread::Builder::new().name("ipc".into()).spawn(move || {
                 // Errors only mean this connection is over.
-                let _ = me.connection(stream);
+                let _ = me.connection(conn, stream);
             });
+            if started.is_err() {
+                self.pending().retain(|(c, _)| *c != conn);
+            }
         }
     }
 
-    fn connection(&self, stream: TcpStream) -> io::Result<()> {
+    fn pending(&self) -> MutexGuard<'_, VecDeque<(u64, TcpStream)>> {
+        self.pending.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn connection(&self, conn: u64, stream: TcpStream) -> io::Result<()> {
         let _ = stream.set_nodelay(true);
-        stream.set_write_timeout(Some(WRITE))?;
-        {
-            let Some(_slot) = Slot::take(&self.pending, MAX_PENDING) else { return Ok(()) };
-            self.handshake(&stream)?;
-        }
+        let proven = stream.set_write_timeout(Some(WRITE)).and_then(|()| self.handshake(&stream));
+        self.pending().retain(|(c, _)| *c != conn);
+        proven?;
         let Some(_slot) = Slot::take(&self.clients, MAX_CLIENTS) else { return Ok(()) };
         stream.set_read_timeout(None)?;
-        let conn = self.next_conn.fetch_add(1, Ordering::SeqCst);
         let (out, queue) = sync_channel::<Vec<u8>>(QUEUE);
         let mut w = stream.try_clone()?;
         std::thread::Builder::new().name("ipc-out".into()).spawn(move || {
@@ -200,9 +222,9 @@ impl Server {
                     self.shared.subscribe(id, Sub { conn, out: out.clone(), stream: stream.try_clone()? })
                 }
                 cmd => {
-                    let out = out.clone();
+                    let (out, stream) = (out.clone(), stream.try_clone()?);
                     let reply = Box::new(move |r| {
-                        let _ = out.try_send(answer(id, &r));
+                        post(&out, &stream, answer(id, &r));
                     });
                     self.tx.send(Msg::Cmd(cmd, reply)).map_err(|_| io::ErrorKind::BrokenPipe)?;
                 }
@@ -431,14 +453,16 @@ mod tests {
     #[test]
     fn silent_strangers_do_not_lock_the_app_out() {
         let n = net();
+        let idle: Vec<_> = (0..MAX_PENDING * 2).map(|_| TcpStream::connect(n.addr).unwrap()).collect();
         let begun = Instant::now();
-        let idle: Vec<_> = (0..MAX_PENDING + 4).map(|_| TcpStream::connect(n.addr).unwrap()).collect();
-        // They are cut off after the handshake time, still connected or not.
-        while n.server.pending.load(Ordering::SeqCst) > 0 || begun.elapsed() < Duration::from_millis(500) {
+        // Accepted in order, so all of them are in before the app is.
+        assert!(works(&mut n.connect()), "with every place taken");
+        assert!(n.server.pending().len() <= MAX_PENDING);
+        // They are cut off after the handshake time.
+        while !n.server.pending().is_empty() {
             assert!(begun.elapsed() < HANDSHAKE * 3, "pending connections are never dropped");
             std::thread::sleep(Duration::from_millis(50));
         }
-        assert!(works(&mut n.connect()));
         drop(idle);
     }
 
@@ -467,6 +491,13 @@ mod tests {
         rig.shared.update(|s| s.paused = true);
         let v: Value = serde_json::from_slice(&queue.try_recv().unwrap()).unwrap();
         assert_eq!((v["snapshot"]["paused"].as_bool(), v["snapshot"]["last_check"].as_u64()), (Some(true), Some(99)));
+        // An answer that does not fit ends the connection instead of getting lost.
+        let (full, _queue) = sync_channel(1);
+        let mut client = TcpStream::connect(l.local_addr().unwrap()).unwrap();
+        let (served, _) = (0..2).map(|_| l.accept().unwrap()).last().unwrap();
+        assert!(post(&full, &served, vec![1]) && !post(&full, &served, vec![2]));
+        client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        assert!(matches!(client.read(&mut [0; 1]), Ok(0)));
         // A client that stops reading is cut off instead of keeping an old state.
         for i in 0..=QUEUE {
             rig.shared.update(|s| s.version = i.to_string());

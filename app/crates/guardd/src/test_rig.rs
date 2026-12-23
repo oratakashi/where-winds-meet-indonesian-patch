@@ -181,7 +181,7 @@ impl Rig {
         self.write(0, MAIN, "orig");
         self.write(0, DIFF, "diff orig");
         let mut r = self.runner();
-        r.pass(false, false);
+        r.pass(false, None);
         assert_eq!((self.read(MAIN).as_str(), self.read(DIFF).as_str()), ("patched", "diff patched"));
         r
     }

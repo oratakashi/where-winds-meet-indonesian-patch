@@ -56,6 +56,7 @@
   "guard.zip_content_does_not": "isi zip tidak cocok dengan manifest",
   "guardd.app_not_found": "Versi baru app Patch Guard tidak ditemukan.",
   "guardd.cannot_close_game": "Game tidak bisa ditutup. Tutup sendiri, lalu patch dipasang otomatis.",
+  "guardd.folder_changed": "Folder game sudah berubah. Periksa statusnya, lalu coba lagi.",
   "guardd.game_is_open": "Tutup game dulu.",
   "guardd.game_not_found": "File game tidak ditemukan. Buka game sekali sampai selesai mengunduh.",
   "guardd.guard_is_paused": "Guard sedang dijeda.",

@@ -10,6 +10,9 @@ use std::io;
 use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
 
+/// How long to wait for the daemon. Tests share a busy machine.
+const PATIENCE: Duration = Duration::from_secs(if cfg!(test) { 30 } else { 3 });
+
 pub struct Client {
     pub stream: TcpStream,
 }
@@ -19,8 +22,8 @@ impl Client {
     /// `adb forward`.
     pub fn connect(addr: SocketAddr, port: u16, key: &PrivateKey, daemon: &PublicKey) -> io::Result<Client> {
         let bad = |m: &str| io::Error::new(io::ErrorKind::PermissionDenied, m.to_string());
-        let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(3))?;
-        stream.set_read_timeout(Some(Duration::from_secs(3)))?;
+        let mut stream = TcpStream::connect_timeout(&addr, PATIENCE)?;
+        stream.set_read_timeout(Some(PATIENCE))?;
         let nonce_app = nonce().map_err(io::Error::other)?;
         write_json(&mut stream, &Hello { v: PROTO, nonce: STANDARD.encode(nonce_app) })?;
         let c: Challenge = next(&mut stream)?;

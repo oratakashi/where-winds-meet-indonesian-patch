@@ -130,10 +130,15 @@ fn start(standalone: bool) -> Result<(), String> {
         libc::umask(0o077);
     }
     let _ = std::env::set_current_dir("/");
+    // Before the lock tells our pid: a newer start may end us from then on, and this one still
+    // has to answer its caller. The signal waits until `run` looks for it.
+    let term = block_sigterm();
 
     let (data, _) = places();
+    // Next to the data folder, not in it: the folder is deleted when the app is uninstalled,
+    // and a lock on a deleted file would not keep the next daemon out.
+    let lock = take_lock(&data.with_extension("lock"))?;
     let store = open_data(&data)?;
-    let lock = take_lock(&data.join("daemon.lock"))?;
     let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|e| format!("bind: {e}"))?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let key = PrivateKey::generate()?;
@@ -147,11 +152,12 @@ fn start(standalone: bool) -> Result<(), String> {
     let _ = io::stdout().flush();
     detach_stdio().map_err(|e| format!("/dev/null: {e}"))?;
     log::line(&format!("started {VERSION}, port {port}"));
-    run(Daemon { key, app, lock, listener, standalone }, store)
+    run(Daemon { key, app, lock, listener, standalone }, store, term)
 }
 
 fn resume(fd: RawFd) -> Result<(), String> {
     check_uid()?;
+    let term = block_sigterm();
     unsafe { libc::umask(0o077) };
     let mut text = String::new();
     // The pipe and both descriptors below were left open for us by `reexec`.
@@ -169,7 +175,7 @@ fn resume(fd: RawFd) -> Result<(), String> {
     };
     let store = open_data(&places().0)?;
     log::line(&format!("continuing as {VERSION}"));
-    run(d, store)
+    run(d, store, term)
 }
 
 fn open_data(data: &Path) -> Result<Store, String> {
@@ -241,9 +247,9 @@ fn detach_stdio() -> io::Result<()> {
     Ok(())
 }
 
-fn run(d: Daemon, store: Store) -> Result<(), String> {
+fn run(d: Daemon, store: Store, term: libc::sigset_t) -> Result<(), String> {
     let (tx, rx) = channel();
-    stop_on_sigterm(tx.clone())?;
+    stop_on_sigterm(term, tx.clone())?;
     let cfg = store.load_config();
     i18n::set(cfg.language);
     let system: Arc<dyn System> = Arc::new(Device { data: store.base().to_path_buf() });
@@ -266,7 +272,7 @@ fn run(d: Daemon, store: Store) -> Result<(), String> {
     match exit {
         Exit::Shutdown => log::line("stopped on request"),
         Exit::AppRemoved => {
-            // Only the daemon's own folder; the patched game files stay.
+            // Only the daemon's own folder; the patched game files stay. The lock is still held.
             let _ = fs::remove_dir_all(&data);
         }
         Exit::Reexec(binary) => {
@@ -288,16 +294,20 @@ fn spawn(name: &str, f: impl FnOnce() + Send + 'static) -> Result<(), String> {
     std::thread::Builder::new().name(name.into()).spawn(f).map(|_| ()).map_err(|e| format!("{name}: {e}"))
 }
 
-/// SIGTERM ends the loop after the file it is working on. Blocked here, before other threads
-/// exist, so all of them inherit that and only the waiting thread gets it.
-fn stop_on_sigterm(tx: Sender<Msg>) -> Result<(), String> {
-    let set = unsafe {
+/// Hold SIGTERM back. Done before other threads exist, so all of them inherit it and only the
+/// thread that waits for the signal gets it.
+fn block_sigterm() -> libc::sigset_t {
+    unsafe {
         let mut set = std::mem::zeroed::<libc::sigset_t>();
         libc::sigemptyset(&mut set);
         libc::sigaddset(&mut set, libc::SIGTERM);
         libc::pthread_sigmask(libc::SIG_BLOCK, &set, std::ptr::null_mut());
         set
-    };
+    }
+}
+
+/// SIGTERM ends the loop after the file it is working on.
+fn stop_on_sigterm(set: libc::sigset_t, tx: Sender<Msg>) -> Result<(), String> {
     spawn("signal", move || {
         let mut sig = 0;
         while unsafe { libc::sigwait(&set, &mut sig) } != 0 {}

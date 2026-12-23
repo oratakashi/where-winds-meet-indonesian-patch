@@ -56,6 +56,7 @@
   "guard.zip_content_does_not": "zip content does not match the manifest",
   "guardd.app_not_found": "The new version of the Patch Guard app was not found.",
   "guardd.cannot_close_game": "The game could not be closed. Close it yourself and the patch installs automatically.",
+  "guardd.folder_changed": "The game folder has changed. Check the status and try again.",
   "guardd.game_is_open": "Close the game first.",
   "guardd.game_not_found": "Game files not found. Open the game once until it has finished downloading.",
   "guardd.guard_is_paused": "The guard is paused.",

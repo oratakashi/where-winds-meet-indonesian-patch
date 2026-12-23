@@ -41,7 +41,7 @@ fn ask(c: &mut Client, cmd: &str) -> Value {
 }
 
 fn pid(dir: &Path) -> String {
-    std::fs::read_to_string(dir.join("data/daemon.lock")).unwrap()
+    std::fs::read_to_string(dir.join("data.lock")).unwrap()
 }
 
 fn wait_for(what: &str, mut f: impl FnMut() -> bool) {
@@ -80,12 +80,21 @@ fn a_daemon_lives_is_replaced_continues_and_stops() {
     wait_for("not back after exec", || connect(&key, &second).is_ok());
     assert_eq!(pid(dir), second_pid);
     // Still the one holding the lock: a third start has to end it first.
-    let third = start(dir, &request);
+    start(dir, &request);
     assert_ne!(pid(dir), second_pid);
     assert!(connect(&key, &second).is_err());
 
-    ask(&mut connect(&key, &third).unwrap(), "shutdown");
-    wait_for("does not stop", || connect(&key, &third).is_err());
+    // Two starts at once: both callers get an answer, and one daemon is left.
+    let (a, b) = std::thread::scope(|s| {
+        let (a, b) = (s.spawn(|| start(dir, &request)), s.spawn(|| start(dir, &request)));
+        (a.join().unwrap(), b.join().unwrap())
+    });
+    assert!(a["port"].is_u64() && b["port"].is_u64(), "{a} {b}");
+    wait_for("not exactly one daemon", || connect(&key, &a).is_ok() != connect(&key, &b).is_ok());
+    let last = if connect(&key, &a).is_ok() { a } else { b };
+
+    ask(&mut connect(&key, &last).unwrap(), "shutdown");
+    wait_for("does not stop", || connect(&key, &last).is_err());
     assert!(log().contains("stopped on request"));
     assert!(!log().contains(&key.public().to_base64()), "no keys in the log");
 }
