@@ -28,6 +28,7 @@ body {
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+#screen:focus { outline: none; }
 h1 { font-size: 28px; line-height: 36px; font-weight: 600; margin: 0; text-wrap: balance; }
 h2 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0; text-wrap: balance; }
 p { margin: 0; }
@@ -172,7 +173,7 @@ p { margin: 0; }
   <div class="stage">
     <div class="device-wrap">
       <div class="device" id="device">
-        <div class="screen" id="screen"></div>
+        <div class="screen" id="screen" tabindex="-1"></div>
         <div class="finger" id="finger"></div>
       </div>
     </div>
@@ -290,7 +291,8 @@ function go(n) {
 }
 
 function render() {
-  const focusCode = document.activeElement?.id === "code";
+  const active = document.activeElement, focusCode = active?.id === "code";
+  const inScreen = $("screen").contains(active), act = active?.dataset?.act, nav = active?.dataset?.go;
   $("screen").innerHTML = VIEWS[step]();
   const d = STEPS[step];
   $("title").textContent = d.title; $("body").textContent = d.body; $("why").textContent = d.why;
@@ -300,6 +302,12 @@ function render() {
   $("back").disabled = step === 0; $("next").disabled = step === STEPS.length - 1;
   const input = $("code");
   if (input && (focusCode || !playing)) { input.focus({ preventScroll: true }); input.setSelectionRange(9, 9); }
+  else if (nav !== undefined) $("steps").querySelector(`[data-go="${nav}"]`).focus({ preventScroll: true });
+  else if (inScreen) {
+    // Tombol yang difokus baru saja diganti: kembali ke tombol yang sama, lalu tombol berikutnya, lalu layarnya.
+    const same = act && $("screen").querySelector(`[data-act="${act}"]:not(:disabled)`);
+    (same || $("screen").querySelector("[data-hot]") || $("screen")).focus({ preventScroll: true });
+  }
 }
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -310,9 +318,10 @@ async function play() {
   if (step === 4) go(0);
   playing = true; const me = ++run; render();
   while (playing && me === run) {
-    if (step === 3 && s.reply && s.typed.length < 6) {
+    if (step === 3 && s.reply && s.typed !== CODE) {
       await wait(260); if (me !== run) return;
-      s.typed = CODE.slice(0, s.typed.length + 1); s.error = ""; render(); continue;
+      // Kode salah yang terlanjur diketik dihapus dulu.
+      s.typed = CODE.startsWith(s.typed) ? CODE.slice(0, s.typed.length + 1) : ""; s.error = ""; render(); continue;
     }
     const target = $("screen").querySelector("[data-hot]");
     if (!target || (step === 0 && s.taps >= 7)) { $("finger").classList.remove("show"); await wait(150); continue; }

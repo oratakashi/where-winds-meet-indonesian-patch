@@ -54,10 +54,14 @@ impl HttpRemote {
             .unwrap_or_else(|| DEFAULT_BASE.to_string());
         #[cfg(not(debug_assertions))]
         let base = DEFAULT_BASE.to_string();
+        Self::with_base(&base, user_agent, !cfg!(debug_assertions))
+    }
+
+    fn with_base(base: &str, user_agent: &str, https_only: bool) -> HttpRemote {
         let agent = ureq::AgentBuilder::new()
             .timeout_connect(Duration::from_secs(15))
             .timeout_read(Duration::from_secs(60))
-            .https_only(!cfg!(debug_assertions))
+            .https_only(https_only)
             .user_agent(user_agent)
             .build();
         HttpRemote { base: base.trim_end_matches('/').to_string(), agent }
@@ -402,8 +406,9 @@ mod tests {
     fn serve_once(response: Vec<u8>) -> (HttpRemote, std::thread::JoinHandle<String>) {
         use std::io::{Read, Write};
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let mut r = HttpRemote::new("wwm-test/1.2.3");
-        r.base = format!("http://{}", l.local_addr().unwrap());
+        // Plain http whatever the profile, so `cargo test --release` works too.
+        let base = format!("http://{}", l.local_addr().unwrap());
+        let r = HttpRemote::with_base(&base, "wwm-test/1.2.3", false);
         let t = std::thread::spawn(move || {
             let (mut s, _) = l.accept().unwrap();
             let mut req = Vec::new();

@@ -21,6 +21,8 @@ fn main() {
     let (id, en) = (load("id"), load("en"));
 
     let mut files = Vec::new();
+    // The folder itself too, or a newly added crate would go unchecked until another change.
+    println!("cargo:rerun-if-changed={}", Path::new(ROOT).join("crates").display());
     for dir in source_dirs() {
         println!("cargo:rerun-if-changed={}", dir.display());
         rs_files(&dir, &mut files);

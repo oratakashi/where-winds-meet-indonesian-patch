@@ -300,7 +300,7 @@ membuktikan daemon ke app, padahal yang lebih penting adalah membuktikan app ke 
 | `verify` | – | Satu putaran cek biasa; dipakai worker terjadwal |
 | `set_config` | `paused`, `auto_update`, `lang` | Hanya tiga field ini |
 | `force_install` | – | UI wajib meminta konfirmasi |
-| `restore` | – | Mengaktifkan jeda dulu, lalu memulihkan |
+| `restore` | – | Mengaktifkan jeda dulu, lalu memulihkan. Hanya file yang isinya patch kita; file asli yang lebih baru dibiarkan |
 | `close_game_and_install` | – | Hanya dari ketukan pengguna |
 | `read_log` | – | Untuk laporan bug |
 | `reexec`, `shutdown` | – | Siklus hidup |
@@ -348,6 +348,10 @@ flowchart TD
 - Game terdeteksi berjalan lewat nama proses di `/proc`. Namanya harus **persis** `com.netease.yysls`,
   karena `com.netease.yysls:PushService` berjalan sebagai proses terpisah dan bukan tanda game terbuka. Kalau deteksi gagal, anggap
   game berjalan dan tampilkan tombol; jangan menebak.
+- **Game bisa dibuka di tengah pemasangan.** Android tidak mengunci file, jadi `replaceable()` hanya benar
+  pada saat ditanya. Rename tetap atomik, sehingga file tidak pernah setengah jadi, tetapi game bisa sudah
+  memuat teks Inggris. Karena itu `guardd` mengecek proses game lagi setelah rename. Kalau game sudah
+  berjalan, notifikasinya "Buka ulang game untuk memakai teks Indonesia", bukan "selesai".
 - `locked_retry()` bisa mundur sampai 5 menit. Thread `game` harus memicu cek langsung saat game ditutup.
 
 ### Mendeteksi perubahan
@@ -627,6 +631,11 @@ Izin `WRITE_SECURE_SETTINGS` diberikan lewat ADB saat daemon pertama dinyalakan,
 pengguna memilih mode otomatis dan sudah membaca penjelasannya. Kalau app yang menyalakan Wireless
 debugging, app mematikannya lagi setelah daemon aktif, asalkan USB debugging tetap aktif (terbukti di P0-9).
 
+Kalau penyambungan **gagal**, Wireless debugging juga harus dimatikan lagi. App mencatat "dinyalakan oleh
+app" ke penyimpanan sebelum menyalakannya, dan menghapus catatan itu setelah mematikannya. Gagal, batas waktu
+habis, atau app dimatikan di tengah jalan: catatan dibaca saat app atau worker berikutnya berjalan, lalu
+Wireless debugging dimatikan. Kalau pengguna yang menyalakannya, tidak ada catatan dan app tidak mengubahnya.
+
 Keterbatasannya: tanpa Wi-Fi, daemon tidak bisa dinyalakan. Patch yang sudah terpasang tetap ada;
 yang berhenti hanya pemasangan ulang otomatis.
 
@@ -696,8 +705,8 @@ Isinya menjawab empat hal: file mana yang ditimpa, kapan, apakah pengguna harus 
 
 | Situasi | Judul | Isi | Tombol |
 |---|---|---|---|
-| Ditimpa, game tertutup | Patch Indonesia dipasang lagi | Update game mengganti Teks utama dan Teks update pukul 14.30. Patch sudah dipasang ulang, tidak perlu melakukan apa-apa. | Lihat detail |
-| Ditimpa, game terbuka | Tutup game untuk memasang patch | Update game mengganti Teks utama dan Teks update pukul 14.30. Game masih memakai teks Inggris yang sudah dimuat, jadi perlu ditutup dulu. Patch dipasang otomatis setelah itu. | Tutup game dan pasang, Nanti |
+| Ditimpa, game tertutup | Patch Indonesia dipasang lagi | Teks utama dan Teks update diganti pukul 14.30. Patch sudah dipasang ulang, tidak perlu melakukan apa-apa. | Lihat detail |
+| Ditimpa, game terbuka | Tutup game untuk memasang patch | Teks utama dan Teks update diganti pukul 14.30. Game masih memakai teks Inggris yang sudah dimuat, jadi perlu ditutup dulu. Patch dipasang otomatis setelah itu. | Tutup game dan pasang, Nanti |
 | Selesai setelah game ditutup | Patch Indonesia dipasang lagi | Buka game lagi untuk memakai teks Indonesia. | Buka game |
 | Versi file belum dikenal | Menunggu patch versi baru | Game memakai file versi baru yang belum ada patch-nya. File tidak diubah. Patch dipasang otomatis setelah rilisnya tersedia. | Lihat detail |
 | Gagal memasang | Patch belum terpasang | Penyebabnya, misalnya ruang penyimpanan kurang 120 MB. | Coba lagi |
