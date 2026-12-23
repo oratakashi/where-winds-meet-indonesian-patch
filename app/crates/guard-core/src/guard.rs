@@ -251,7 +251,7 @@ impl<R: Remote> Guard<R> {
                     continue;
                 }
                 // Asked for every file: the game may be opened while the first one is copied.
-                if path.is_file() && !self.host.replaceable(&path) {
+                if !self.host.replaceable(&path) {
                     errors.push(format!("{}: {}", path.display(), t!("guard.file_is_in_use")));
                     continue;
                 }
@@ -544,7 +544,7 @@ impl<R: Remote> Guard<R> {
     ) -> Result<(), Outcome> {
         // Held open by the game or the patcher: the final rename would fail anyway, so do not
         // copy 50-85 MB just to throw it away (that happened every 5 s while the game ran).
-        if path.is_file() && !self.host.replaceable(path) {
+        if !self.host.replaceable(path) {
             self.locked_now = true;
             // Shown only when this pass downloaded something: a reinstall that keeps waiting
             // for the game to close is not news every few seconds.
@@ -1395,6 +1395,10 @@ mod tests {
         r.guard.host = Box::new(No);
         let (events, errors) = r.guard.uninstall(&r.cfg.dirs);
         assert_eq!((events.len(), errors.len(), r.content()), (0, 1, b"patched-v1".to_vec()));
+        // Putting back a missing file needs the same permission.
+        fs::remove_file(&r.file).unwrap();
+        let (events, errors) = r.guard.uninstall(&r.cfg.dirs);
+        assert_eq!((events.len(), errors.len(), r.file.exists()), (0, 1, false));
         r.guard.host = Box::new(DesktopHost);
         assert_eq!(r.guard.uninstall(&r.cfg.dirs).0.len(), 1, "still restorable afterwards");
     }

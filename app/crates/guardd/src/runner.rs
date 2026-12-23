@@ -270,7 +270,7 @@ impl<R: Remote> Runner<R> {
         self.note(&events);
         self.incidents.drop_open();
         self.pass(false, None);
-        if !errors.is_empty() {
+        if !errors.is_empty() && events.is_empty() {
             let code = if opened { "game_running" } else { "restore_failed" };
             return Err(Refusal::new(code, errors.join("\n")));
         }
@@ -281,7 +281,12 @@ impl<R: Remote> Runner<R> {
                 name.as_str()
             })
             .collect();
-        Ok(json!({"restored": names, "restart_game": restart_game && !names.is_empty()}))
+        Ok(json!({
+            "restored": names,
+            // Only some: why the others were not.
+            "failed": errors,
+            "restart_game": restart_game && !names.is_empty(),
+        }))
     }
 
     fn close_game_and_install(&mut self) -> CmdResult {
@@ -833,7 +838,9 @@ mod tests {
         let mut d = r.patched();
         // Asked once by the command and once per file: open from the second file on.
         *r.device.then.lock().unwrap() = Some((2, GameState::Running));
-        assert_eq!(code(run(&mut d, Cmd::Restore)), "game_running");
+        let res = run(&mut d, Cmd::Restore).unwrap();
+        assert_eq!((res["restored"][0].as_str(), res["restored"].as_array().unwrap().len()), (Some(MAIN), 1));
+        assert_eq!((res["failed"].as_array().unwrap().len(), res["restart_game"].as_bool()), (1, Some(true)));
         assert_eq!((r.read(MAIN).as_str(), r.read(DIFF).as_str()), ("orig", "diff patched"));
         assert!(d.cfg.paused);
         // Opened only after both were written.
@@ -841,6 +848,13 @@ mod tests {
         *r.device.then.lock().unwrap() = Some((2, GameState::Running));
         let res = run(&mut d, Cmd::Restore).unwrap();
         assert_eq!((res["restart_game"].as_bool(), r.read(DIFF).as_str()), (Some(true), "diff orig"));
+        assert!(res["failed"].as_array().unwrap().is_empty());
+        // Opened before the first one: nothing was done.
+        let r = Rig::new();
+        let mut d = r.patched();
+        *r.device.then.lock().unwrap() = Some((1, GameState::Running));
+        assert_eq!(code(run(&mut d, Cmd::Restore)), "game_running");
+        assert_eq!((r.read(MAIN).as_str(), r.read(DIFF).as_str()), ("patched", "diff patched"));
     }
 
     #[test]

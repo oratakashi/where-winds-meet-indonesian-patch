@@ -113,6 +113,9 @@ pub struct Server {
     /// Oldest first.
     pending: Mutex<VecDeque<(u64, TcpStream)>>,
     handshakes: AtomicUsize,
+    /// The most handshakes there ever were at a time.
+    #[cfg(test)]
+    most: AtomicUsize,
     clients: AtomicUsize,
     next_conn: AtomicU64,
 }
@@ -143,6 +146,8 @@ impl Server {
             tx,
             pending: Mutex::new(VecDeque::new()),
             handshakes: AtomicUsize::new(0),
+            #[cfg(test)]
+            most: AtomicUsize::new(0),
             clients: AtomicUsize::new(0),
             next_conn: AtomicU64::new(1),
         }
@@ -171,7 +176,9 @@ impl Server {
             while self.handshakes.load(Ordering::SeqCst) >= MAX_HANDSHAKES {
                 std::thread::sleep(Duration::from_millis(1));
             }
-            self.handshakes.fetch_add(1, Ordering::SeqCst);
+            let _before = self.handshakes.fetch_add(1, Ordering::SeqCst);
+            #[cfg(test)]
+            self.most.fetch_max(_before + 1, Ordering::SeqCst);
             let me = self.clone();
             let started = std::thread::Builder::new().name("ipc".into()).spawn(move || {
                 // Errors only mean this connection is over.
@@ -482,29 +489,23 @@ mod tests {
     fn a_flood_of_connections_is_bounded() {
         let n = net();
         let begun = Instant::now();
-        let most = std::thread::scope(|s| {
-            let floods: Vec<_> = (0..4)
-                .map(|_| {
-                    s.spawn(|| {
-                        // Kept open, so only the daemon ends them.
-                        (0..30).filter_map(|_| TcpStream::connect(n.addr).ok()).collect::<Vec<_>>()
-                    })
-                })
+        // Kept open, so only the daemon ends them.
+        let flood: Vec<_> = std::thread::scope(|s| {
+            let threads: Vec<_> = (0..4)
+                .map(|_| s.spawn(|| (0..30).map(|_| TcpStream::connect(n.addr)).collect::<Vec<_>>()))
                 .collect();
-            let mut most = 0;
-            while floods.iter().any(|f| !f.is_finished()) {
-                most = most.max(n.server.handshakes.load(Ordering::SeqCst));
-                std::thread::yield_now();
-            }
-            most
+            threads.into_iter().map(|t| t.join().unwrap()).collect()
         });
-        assert!((1..=MAX_HANDSHAKES).contains(&most), "{most}");
         assert!(works(&mut n.connect()));
         // The app gets in without waiting for anybody's handshake time to run out: `shutdown`
         // wakes the thread of a dropped connection. (Not on Windows, where only tests run.)
         if cfg!(unix) {
             assert!(begun.elapsed() < HANDSHAKE, "{:?}", begun.elapsed());
         }
+        // All of the flood was accepted before the app was.
+        let most = n.server.most.load(Ordering::SeqCst);
+        assert!((1..=MAX_HANDSHAKES).contains(&most), "{most}");
+        drop(flood);
         let begun = Instant::now();
         while n.server.handshakes.load(Ordering::SeqCst) > 0 {
             assert!(begun.elapsed() < HANDSHAKE * 5, "threads are left over");

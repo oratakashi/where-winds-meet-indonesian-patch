@@ -312,7 +312,7 @@ membuktikan daemon ke app, padahal yang lebih penting adalah membuktikan app ke 
 | `verify` | – | Satu putaran cek biasa; dipakai worker terjadwal |
 | `set_config` | `paused`, `auto_update`, `lang` | Hanya tiga field ini |
 | `force_install` | `dir`: folder yang dilihat pengguna saat konfirmasi | UI wajib meminta konfirmasi. Ditolak (`folder_changed`) kalau folder game sudah berubah |
-| `restore` | – | Mengaktifkan jeda dulu, lalu memulihkan. Status game dicek untuk tiap file; `restart_game` di jawaban berarti game terbuka saat pemulihan. Hanya file yang isinya patch kita; file asli yang lebih baru dibiarkan |
+| `restore` | – | Mengaktifkan jeda dulu, lalu memulihkan. Status game dicek untuk tiap file; `restart_game` di jawaban berarti game terbuka saat pemulihan, dan `failed` berisi file yang tidak sempat dipulihkan. Hanya file yang isinya patch kita; file asli yang lebih baru dibiarkan |
 | `close_game_and_install` | – | Hanya dari ketukan pengguna |
 | `history` | – | Riwayat, dalam bahasa yang sedang dipakai. Rincian kegagalan tetap dalam bahasa saat kejadian |
 | `read_log` | – | Untuk laporan bug |
