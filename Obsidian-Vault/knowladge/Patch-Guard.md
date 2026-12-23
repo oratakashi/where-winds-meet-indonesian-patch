@@ -274,6 +274,10 @@ The guard runs from login until "Keluar", so it must stay out of the game's way:
   it) the folder stays guarded and the History says why (`Guard::remove_dir`,
   `Msg::RemoveFolder`). A file missing from a folder that still exists is put back from its
   backup too (also on **Kembalikan file asli**); a game folder that is gone is just forgotten.
+- Both restore actions replace a file only when it still is our patch (its sha256 is the build
+  recorded in `installed`, or the cached build when the path has no record). Anything else, such
+  as a newer original from a game update that is not patched yet, is left alone and is not an
+  error (`Guard::uninstall`; after v0.7.2). Before, the old original was put over it.
 - A `config.json` that exists but does not parse is copied to `config.json.bad` before the
   defaults are used, and the window shows an error (v0.6.3) — also when the copy cannot be
   written, which the error then says. Every JSON file in the data
