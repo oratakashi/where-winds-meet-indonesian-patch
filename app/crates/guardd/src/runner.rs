@@ -320,18 +320,25 @@ impl<R: Remote> Runner<R> {
         self.empty_since = None;
         let to = GuardDir { profile: Profile::Global, path: dirs[best].clone() };
         let old = std::mem::replace(&mut self.cfg.dirs, vec![to]);
-        if let Err(e) = self.set.store.save_config(&self.cfg) {
-            // Not moved until that is on disk; the next pass tries again.
-            log::line(&format!("config.json: {e}"));
+        let mut patched = Profile::Global.files().to_vec();
+        patched.retain(|n| old.first().is_some_and(|o| self.guard.record(&o.path.join(n)).installed.is_some()));
+        // Not moved until both files are on disk, and the config last: stopped in between, the
+        // next run still has the old folder and starts the move over.
+        self.incidents.set_moved(patched.iter().map(|n| n.to_string()));
+        let saved = self.save_incidents()
+            && match self.set.store.save_config(&self.cfg) {
+                Ok(()) => true,
+                Err(e) => {
+                    log::line(&format!("config.json: {e}"));
+                    false
+                }
+            };
+        if !saved {
             self.cfg.dirs = old;
+            patched.iter().for_each(|n| self.incidents.move_done(n));
             return;
         }
         log::line(&format!("guarding {}", self.cfg.dirs[0].path.display()));
-        if let Some(old) = old.first() {
-            let patched = |n: &&&str| self.guard.record(&old.path.join(n)).installed.is_some();
-            self.incidents.set_moved(Profile::Global.files().iter().filter(patched).map(|n| n.to_string()));
-            self.save_incidents();
-        }
     }
 
     /// Drop the records of a folder the game has left once its files are gone too. Until then
@@ -461,14 +468,21 @@ impl<R: Remote> Runner<R> {
         }
     }
 
-    fn save_incidents(&mut self) {
+    /// Whether everything is on disk now.
+    fn save_incidents(&mut self) -> bool {
         if !self.incidents.is_dirty() {
-            return;
+            return true;
         }
         match self.set.store.save_json(EVENTS_JSON, &self.incidents) {
-            Ok(()) => self.incidents.saved(),
-            // Still marked as changed: the next pass tries again.
-            Err(e) => log::line(&format!("{EVENTS_JSON}: {e}")),
+            Ok(()) => {
+                self.incidents.saved();
+                true
+            }
+            Err(e) => {
+                // Still marked as changed: the next pass tries again.
+                log::line(&format!("{EVENTS_JSON}: {e}"));
+                false
+            }
         }
     }
 
@@ -777,15 +791,21 @@ mod tests {
         let mut d = r.runner();
         d.pass(false, None);
         let old = r.dir(1).join(MAIN);
-        // The move is not made while it cannot be saved.
-        let blocker = r.tmp.path().join("data/config.json.tmp");
-        fs::create_dir(&blocker).unwrap();
+        // The move is not made while either half of it cannot be saved.
         r.write(0, MAIN, "orig");
-        d.pass(false, None);
-        assert_eq!((d.cfg.dirs[0].path.clone(), r.read(MAIN).as_str()), (r.dir(1), "orig"));
-        fs::remove_dir(&blocker).unwrap();
+        for file in ["config.json.tmp", "events.json.tmp"] {
+            let blocker = r.tmp.path().join("data").join(file);
+            fs::create_dir(&blocker).unwrap();
+            d.pass(false, None);
+            assert_eq!((d.cfg.dirs[0].path.clone(), r.read(MAIN).as_str()), (r.dir(1), "orig"), "{file}");
+            // A restart at that point starts the move over, without losing the notice.
+            drop(d);
+            d = r.runner();
+            fs::remove_dir(&blocker).unwrap();
+        }
         d.pass(false, None);
         assert_eq!((d.cfg.dirs[0].path.clone(), r.read(MAIN).as_str()), (r.dir(0), "patched"));
+        assert_eq!(incidents(&r), one("installed", 1));
         assert!(d.guard.record(&old).backup.is_some());
         fs::remove_file(&old).unwrap();
         d.pass(false, None);

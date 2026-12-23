@@ -334,13 +334,10 @@ pub fn temp_path(dest: &Path) -> PathBuf {
 
 /// Copy `src` over `dest` through a temp file in `dest`'s folder, so a reader never sees a
 /// half-written file. Fails (leaving `dest` untouched) while another process holds `dest`
-/// open without delete sharing — the caller retries later. Returns the metadata of the copy
-/// from before the rename, to tell it apart from what somebody else writes there afterwards.
-pub fn copy_atomic(src: &Path, dest: &Path) -> io::Result<fs::Metadata> {
+/// open without delete sharing — the caller retries later.
+pub fn copy_atomic(src: &Path, dest: &Path) -> io::Result<()> {
     let tmp = temp_path(dest);
-    let res = fs::copy(src, &tmp)
-        .and_then(|_| fs::metadata(&tmp))
-        .and_then(|copy| fs::rename(&tmp, dest).map(|()| copy));
+    let res = fs::copy(src, &tmp).and_then(|_| fs::rename(&tmp, dest));
     if res.is_err() {
         let _ = fs::remove_file(&tmp);
     }

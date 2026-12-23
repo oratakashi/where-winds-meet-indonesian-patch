@@ -76,9 +76,9 @@ pub struct Guard<R: Remote> {
     /// size and times did not change.
     hashes: HashCache,
     hashes_dirty: bool,
-    /// Path -> size and times right after the guard wrote the file: unchanged since means
-    /// nobody else is writing it, so it needs no time to settle.
-    wrote: HashMap<String, HashEntry>,
+    /// Path -> sha256 of what the guard last wrote there. A file with exactly that content is
+    /// complete, so it needs no time to settle.
+    wrote: HashMap<String, String>,
     /// The last manifest fetch per profile, when it happened, and the language a failure was
     /// phrased in (a failure is not reused after a language switch).
     manifests: HashMap<Profile, (Instant, Result<Manifest, String>, Lang)>,
@@ -256,8 +256,8 @@ impl<R: Remote> Guard<R> {
                     continue;
                 }
                 match copy_atomic(&src, &path) {
-                    Ok(copy) => {
-                        self.note_written(&path, &copy);
+                    Ok(()) => {
+                        self.note_written(&path, &backup);
                         self.state.installed.remove(&pkey);
                         self.dirty = true;
                         events.push(Event::Uninstalled { profile: d.profile, name: name.to_string() });
@@ -339,8 +339,7 @@ impl<R: Remote> Guard<R> {
             _ => return (Status::Missing, t!("guard.file_not_in_this").into(), None),
         };
         if let Ok(age) = meta.modified().and_then(|t| t.elapsed().map_err(io::Error::other)) {
-            let own = self.wrote.get(&path_key(&path)).is_some_and(|w| w.matches(&stamp(&meta)));
-            if age < self.settle && !own {
+            if age < self.settle && !self.is_own_write(&path, &meta) {
                 return (Status::Busy, t!("guard.being_written_checking_again").into(), None);
             }
         }
@@ -594,18 +593,15 @@ impl<R: Remote> Guard<R> {
             }
             self.dirty = false;
         }
-        let copy = match copy_atomic(&src, path) {
-            Ok(c) => c,
-            Err(e) => {
-                self.locked_now = true;
-                return Err(write_failure(e));
-            }
-        };
+        if let Err(e) = copy_atomic(&src, path) {
+            self.locked_now = true;
+            return Err(write_failure(e));
+        }
         // Forget the old digest; the next look re-reads what is really on disk. Recording the
         // patched hash here would pair it with metadata read after the rename, and another
         // writer could replace the file in between. An install is rare (once per game update),
         // so one extra read is the price.
-        self.note_written(path, &copy);
+        self.note_written(path, &entry.patched_sha256);
         self.state.installed.insert(pkey, entry.patched_sha256.clone());
         self.dirty = true;
         Ok(())
@@ -699,19 +695,17 @@ impl<R: Remote> Guard<R> {
         Ok(sha)
     }
 
-    /// The guard itself just put `copy` at `path`. If something else is there already, it has
-    /// to settle like any other write.
-    fn note_written(&mut self, path: &Path, copy: &fs::Metadata) {
+    /// The guard itself just put a file with this content at `path`.
+    fn note_written(&mut self, path: &Path, sha: &str) {
         self.forget_hash(path);
-        let key = path_key(path);
-        match fs::metadata(path) {
-            Ok(m) if m.len() == copy.len() && m.modified().ok() == copy.modified().ok() => {
-                self.wrote.insert(key, stamp(&m));
-            }
-            _ => {
-                self.wrote.remove(&key);
-            }
-        }
+        self.wrote.insert(path_key(path), sha.to_string());
+    }
+
+    /// Whether `path` still holds what the guard wrote there. Judged by content: size and times
+    /// cannot tell a write by somebody else apart for certain.
+    fn is_own_write(&mut self, path: &Path, meta: &fs::Metadata) -> bool {
+        let Some(sha) = self.wrote.get(&path_key(path)).cloned() else { return false };
+        self.hash(path, meta).is_ok_and(|now| now == sha)
     }
 
     fn forget_hash(&mut self, path: &Path) {
@@ -1363,15 +1357,14 @@ mod tests {
         let mut r = Rig::new(b"orig-v1");
         r.guard.remote.publish(b"orig-v1", b"patched-v1");
         r.guard.settle = Duration::from_secs(3600);
-        let src = r.file.with_file_name("src");
-        for (ours, theirs) in [("patched-v1", "orig-v"), ("orig-v1", "ORIG-V1")] {
-            fs::write(&src, ours).unwrap();
-            let copy = copy_atomic(&src, &r.file).unwrap();
-            // The updater writes before the guard has looked at its own file again.
+        // A patch and a restored original, each overwritten before the guard looked at its own
+        // file again: by something shorter, and by something of the same size and write time.
+        for (ours, theirs) in [("patched-v1", "patch"), ("patched-v1", "PATCHED-V1"), ("orig-v1", "ORIG-V1")] {
+            fs::write(&r.file, ours).unwrap();
+            let at = fs::metadata(&r.file).unwrap().modified().unwrap();
             fs::write(&r.file, theirs).unwrap();
-            let f = fs::File::options().write(true).open(&r.file).unwrap();
-            f.set_modified(SystemTime::now() - Duration::from_secs(5)).unwrap();
-            r.guard.note_written(&r.file, &copy);
+            fs::File::options().write(true).open(&r.file).unwrap().set_modified(at).unwrap();
+            r.guard.note_written(&r.file, &sha(ours.as_bytes()));
             assert_eq!(r.check().0, Status::Busy, "{theirs}");
         }
     }

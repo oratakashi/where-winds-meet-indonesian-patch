@@ -24,6 +24,8 @@ const WRITE: Duration = Duration::from_secs(5);
 /// are more, the oldest one goes: the app needs milliseconds to prove itself, so sockets that
 /// just sit there cannot keep it out.
 const MAX_PENDING: usize = 32;
+/// Threads in a handshake, with the dropped ones that have not ended yet.
+const MAX_HANDSHAKES: usize = MAX_PENDING * 2;
 const MAX_CLIENTS: usize = 4;
 /// Messages waiting for a slow client before it is dropped (it reconnects).
 const QUEUE: usize = 64;
@@ -110,11 +112,12 @@ pub struct Server {
     pub tx: Sender<Msg>,
     /// Oldest first.
     pending: Mutex<VecDeque<(u64, TcpStream)>>,
+    handshakes: AtomicUsize,
     clients: AtomicUsize,
     next_conn: AtomicU64,
 }
 
-/// A place among the app's connections, given back on drop.
+/// A place in one of the counters, given back on drop.
 struct Slot<'a>(&'a AtomicUsize);
 
 impl<'a> Slot<'a> {
@@ -139,6 +142,7 @@ impl Server {
             shared,
             tx,
             pending: Mutex::new(VecDeque::new()),
+            handshakes: AtomicUsize::new(0),
             clients: AtomicUsize::new(0),
             next_conn: AtomicU64::new(1),
         }
@@ -163,12 +167,18 @@ impl Server {
                     let _ = oldest.shutdown(Shutdown::Both);
                 }
             }
+            // A dropped connection's thread ends at once (on Unix), so this hardly ever waits.
+            while self.handshakes.load(Ordering::SeqCst) >= MAX_HANDSHAKES {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            self.handshakes.fetch_add(1, Ordering::SeqCst);
             let me = self.clone();
             let started = std::thread::Builder::new().name("ipc".into()).spawn(move || {
                 // Errors only mean this connection is over.
                 let _ = me.connection(conn, stream);
             });
             if started.is_err() {
+                self.handshakes.fetch_sub(1, Ordering::SeqCst);
                 self.pending().retain(|(c, _)| *c != conn);
             }
         }
@@ -179,9 +189,11 @@ impl Server {
     }
 
     fn connection(&self, conn: u64, stream: TcpStream) -> io::Result<()> {
+        let handshake = Slot(&self.handshakes);
         let _ = stream.set_nodelay(true);
         let proven = stream.set_write_timeout(Some(WRITE)).and_then(|()| self.handshake(&stream));
         self.pending().retain(|(c, _)| *c != conn);
+        drop(handshake);
         proven?;
         let Some(_slot) = Slot::take(&self.clients, MAX_CLIENTS) else { return Ok(()) };
         stream.set_read_timeout(None)?;
@@ -464,6 +476,40 @@ mod tests {
             std::thread::sleep(Duration::from_millis(50));
         }
         drop(idle);
+    }
+
+    #[test]
+    fn a_flood_of_connections_is_bounded() {
+        let n = net();
+        let begun = Instant::now();
+        let most = std::thread::scope(|s| {
+            let floods: Vec<_> = (0..4)
+                .map(|_| {
+                    s.spawn(|| {
+                        // Kept open, so only the daemon ends them.
+                        (0..30).filter_map(|_| TcpStream::connect(n.addr).ok()).collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+            let mut most = 0;
+            while floods.iter().any(|f| !f.is_finished()) {
+                most = most.max(n.server.handshakes.load(Ordering::SeqCst));
+                std::thread::yield_now();
+            }
+            most
+        });
+        assert!((1..=MAX_HANDSHAKES).contains(&most), "{most}");
+        assert!(works(&mut n.connect()));
+        // The app gets in without waiting for anybody's handshake time to run out: `shutdown`
+        // wakes the thread of a dropped connection. (Not on Windows, where only tests run.)
+        if cfg!(unix) {
+            assert!(begun.elapsed() < HANDSHAKE, "{:?}", begun.elapsed());
+        }
+        let begun = Instant::now();
+        while n.server.handshakes.load(Ordering::SeqCst) > 0 {
+            assert!(begun.elapsed() < HANDSHAKE * 5, "threads are left over");
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 
     #[test]
