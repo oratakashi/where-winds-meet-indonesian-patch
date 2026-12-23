@@ -252,7 +252,7 @@ impl<R: Remote> Guard<R> {
                 }
                 match copy_atomic(&src, &path) {
                     Ok(()) => {
-                        self.forget_hash(&path);
+                        self.note_written(&path);
                         self.state.installed.remove(&pkey);
                         self.dirty = true;
                         events.push(Event::Uninstalled { profile: d.profile, name: name.to_string() });
@@ -589,10 +589,7 @@ impl<R: Remote> Guard<R> {
         // patched hash here would pair it with metadata read after the rename, and another
         // writer could replace the file in between. An install is rare (once per game update),
         // so one extra read is the price.
-        self.forget_hash(path);
-        if let Ok(meta) = fs::metadata(path) {
-            self.wrote.insert(pkey.clone(), stamp(&meta));
-        }
+        self.note_written(path);
         self.state.installed.insert(pkey, entry.patched_sha256.clone());
         self.dirty = true;
         Ok(())
@@ -684,6 +681,14 @@ impl<R: Remote> Guard<R> {
         self.hashes.insert(key, HashEntry { sha256: sha.clone(), ..now });
         self.hashes_dirty = true;
         Ok(sha)
+    }
+
+    /// The guard itself just put a new file at `path`.
+    fn note_written(&mut self, path: &Path) {
+        self.forget_hash(path);
+        if let Ok(meta) = fs::metadata(path) {
+            self.wrote.insert(path_key(path), stamp(&meta));
+        }
     }
 
     fn forget_hash(&mut self, path: &Path) {
@@ -1324,6 +1329,9 @@ mod tests {
         r.check();
         r.guard.settle = Duration::from_secs(3600);
         assert_eq!(r.check().0, Status::Patched, "seconds old, but our own");
+        r.guard.uninstall(&r.cfg.dirs);
+        assert_eq!(fs::read(&r.file).unwrap(), b"orig-v1");
+        assert_eq!(r.check().0, Status::Patched, "so is a restored original");
         fs::write(&r.file, b"orig-v1 half writ").unwrap();
         assert_eq!(r.check().0, Status::Busy, "somebody else's write still settles");
     }

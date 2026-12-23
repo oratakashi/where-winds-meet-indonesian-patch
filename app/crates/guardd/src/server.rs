@@ -353,13 +353,15 @@ mod tests {
         n.rig.game(GameState::Running);
         n.rig.write(0, MAIN, "orig");
         ctl.send(&json!({"id": 1, "cmd": "verify"})).unwrap();
-        let s = watch.receive().unwrap();
-        assert_eq!(s["snapshot"]["incidents"][0]["state"], "waiting_for_game");
+        // The daemon's first pass may push something of its own in between; no push at all ends
+        // in a read timeout.
+        let mut sees = |state: &str| {
+            (0..20).any(|_| watch.receive().unwrap()["snapshot"]["incidents"][0]["state"] == state)
+        };
+        assert!(sees("waiting_for_game"));
         ctl.receive().unwrap();
         ctl.send(&json!({"id": 2, "cmd": "close_game_and_install"})).unwrap();
-        // Progress in between, then the result.
-        let done = (0..10).any(|_| watch.receive().unwrap()["snapshot"]["incidents"][0]["state"] == "installed");
-        assert!(done);
+        assert!(sees("installed"));
         assert_eq!(n.rig.read(MAIN), "patched");
     }
 
