@@ -1028,6 +1028,9 @@ mod tests {
         let mtime = fs::metadata(&cache).unwrap().modified().unwrap();
         fs::write(&cache, b"PATCHED-V1").unwrap();
         fs::File::options().write(true).open(&cache).unwrap().set_modified(mtime).unwrap();
+        // On Unix the change time gives it away, so the memo is made to match there too.
+        let now = stamp(&fs::metadata(&cache).unwrap());
+        r.guard.hashes.insert(path_key(&cache), HashEntry { sha256: sha(b"patched-v1"), ..now });
         r.overwrite(b"orig-v1");
         assert_eq!(r.check_with(Opts::default(), false).0, Status::Error);
         assert_eq!(r.content(), b"orig-v1", "the damaged copy is not installed");
