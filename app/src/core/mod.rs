@@ -1,8 +1,5 @@
-//! UI-free backend: the guard rules, the watcher thread and the on-disk state.
+//! UI-free backend of the desktop app: the watcher thread, game folder detection and the
+//! self-update. The guard rules and the on-disk state live in `crates/guard-core`.
 pub mod engine;
-pub mod guard;
 pub mod locations;
-pub mod model;
-pub mod remote;
-pub mod store;
 pub mod update;

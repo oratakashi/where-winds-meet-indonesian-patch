@@ -1,4 +1,4 @@
-//! On-disk state under `%LOCALAPPDATA%\com.oratakashi.wwm\` — never inside the game folder,
+//! On-disk state in one data folder (Windows: `%LOCALAPPDATA%\com.oratakashi.wwm\`) — never inside the game folder,
 //! because NetEase's patcher deletes files it does not know there.
 //!
 //! ```text
@@ -8,7 +8,7 @@
 //! hashes.json      sha256 per file + the size/times it was computed for (skip re-hashing)
 //! patched/<sha>    cached patched builds, content-addressed
 //! originals/<sha>  files the guard replaced, content-addressed (for "restore original")
-//! updates/         a downloaded, signed Patch Guard update (see `update.rs`)
+//! updates/         a downloaded, signed Patch Guard update (desktop only, see `update.rs`)
 //! ```
 use crate::i18n::Lang;
 use crate::model::{FileEntry, LogLine, Profile};
@@ -91,7 +91,18 @@ pub struct HashEntry {
     /// time stay the same.
     pub modified: Option<i128>,
     pub created: Option<i128>,
+    /// Inode change time, same unit. Only Unix has it; Windows leaves it out of the file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changed: Option<i128>,
     pub sha256: String,
+}
+
+impl HashEntry {
+    /// Whether `other` was computed for a file with the same size and times.
+    pub fn matches(&self, other: &HashEntry) -> bool {
+        (self.len, self.modified, self.created, self.changed)
+            == (other.len, other.modified, other.created, other.changed)
+    }
 }
 
 /// Full path -> [`HashEntry`].
@@ -370,5 +381,102 @@ mod tests {
         fs::create_dir(tmp.path().join("config.json.bad")).unwrap();
         let (_, bad) = s.load_config_checked();
         assert!(bad.expect("broken config reported").is_err());
+    }
+
+    fn entry(o: &str, p: &str) -> FileEntry {
+        FileEntry {
+            name: "f".into(),
+            original_sha256: o.into(),
+            original_size: 1,
+            patched_sha256: p.into(),
+            patched_size: 1,
+        }
+    }
+
+    #[test]
+    fn hashes_that_are_not_sha256_are_dropped_on_load() {
+        let tmp = tempfile::tempdir().unwrap();
+        let s = Store::new(tmp.path()).unwrap();
+        let (a, b) = ("a".repeat(64), "b".repeat(64));
+        let mut st = State::default();
+        st.entries.insert("good".into(), entry(&a, &b));
+        st.entries.insert("bad".into(), entry(&a, "../../config.json"));
+        st.backups.insert("good".into(), a.clone());
+        st.backups.insert("bad".into(), "..".into());
+        st.installed.insert("bad".into(), "A".repeat(64));
+        s.save_state(&st).unwrap();
+        let st = s.load_state();
+        assert_eq!(st.entries.keys().collect::<Vec<_>>(), ["good"]);
+        assert_eq!(st.backups.keys().collect::<Vec<_>>(), ["good"]);
+        assert!(st.installed.is_empty());
+    }
+
+    #[test]
+    fn pruning_keeps_only_what_the_state_names() {
+        let tmp = tempfile::tempdir().unwrap();
+        let s = Store::new(tmp.path()).unwrap();
+        let (a, b, old) = ("a".repeat(64), "b".repeat(64), "c".repeat(64));
+        for p in [s.patched_path(&b), s.patched_path(&old), s.original_path(&a), s.original_path(&old)] {
+            fs::write(p, b"x").unwrap();
+        }
+        let mut st = State::default();
+        st.entries.insert("e".into(), entry(&a, &b));
+        st.backups.insert("p".into(), a.clone());
+        s.prune(&st);
+        assert!(s.patched_path(&b).is_file() && s.original_path(&a).is_file());
+        assert!(!s.patched_path(&old).exists() && !s.original_path(&old).exists());
+    }
+
+    #[test]
+    fn a_failed_copy_leaves_the_file_and_no_temp() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dest = tmp.path().join("translate_words_map_en");
+        fs::write(&dest, b"game file").unwrap();
+        assert!(copy_atomic(&tmp.path().join("missing"), &dest).is_err());
+        assert_eq!(fs::read(&dest).unwrap(), b"game file");
+        assert_eq!(temp_path(&dest), tmp.path().join(".translate_words_map_en.wwmpg-tmp"));
+        assert!(!temp_path(&dest).exists());
+        let src = tmp.path().join("src");
+        fs::write(&src, b"patched").unwrap();
+        copy_atomic(&src, &dest).unwrap();
+        assert_eq!(fs::read(&dest).unwrap(), b"patched");
+        assert!(!temp_path(&dest).exists());
+    }
+
+    #[test]
+    fn hashes_agree_however_they_are_computed() {
+        const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        let tmp = tempfile::tempdir().unwrap();
+        let f = tmp.path().join("f");
+        let mut w = HashingWriter::new(fs::File::create(&f).unwrap());
+        w.write_all(b"a").unwrap();
+        w.write_all(b"bc").unwrap();
+        assert_eq!(w.finish(), ABC);
+        assert_eq!(sha256_file(&f).unwrap(), ABC);
+        assert_eq!(sha256_bytes(b"abc"), ABC);
+        assert!(is_sha256_hex(ABC));
+        assert!(!is_sha256_hex(&ABC.to_uppercase()) && !is_sha256_hex(&ABC[1..]) && !is_sha256_hex(""));
+    }
+
+    /// `hashes.json` of the PC app must stay as it is: no new field, old files still load.
+    #[test]
+    fn the_change_time_is_optional_in_the_saved_hashes() {
+        let old = r#"{"len":1,"modified":2,"created":3,"sha256":"x"}"#;
+        let e: HashEntry = serde_json::from_str(old).unwrap();
+        assert_eq!(e.changed, None);
+        assert_eq!(serde_json::to_string(&e).unwrap(), old);
+        let unix = HashEntry { created: None, changed: Some(4), ..e };
+        let back: HashEntry = serde_json::from_str(&serde_json::to_string(&unix).unwrap()).unwrap();
+        assert_eq!(back, unix);
+    }
+
+    #[test]
+    fn a_saved_hash_counts_only_for_the_same_size_and_times() {
+        let e = HashEntry { len: 1, modified: Some(2), created: Some(3), changed: Some(4), sha256: "x".into() };
+        assert!(e.matches(&HashEntry { sha256: String::new(), ..e.clone() }), "the hash is not compared");
+        assert!(!e.matches(&HashEntry { len: 9, ..e.clone() }));
+        assert!(!e.matches(&HashEntry { modified: Some(9), ..e.clone() }));
+        assert!(!e.matches(&HashEntry { created: None, ..e.clone() }));
+        assert!(!e.matches(&HashEntry { changed: Some(9), ..e.clone() }));
     }
 }

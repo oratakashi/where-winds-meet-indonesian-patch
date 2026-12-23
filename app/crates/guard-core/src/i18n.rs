@@ -8,14 +8,15 @@
 //! let line = tf!("common.version", v = version);    // String, `{v}` filled in
 //! ```
 //!
-//! Both files are embedded in the exe. `build.rs` fails the build when the two files have
+//! Both files are embedded in the exe. The build script (`build/`) fails the build when the two files have
 //! different keys or placeholders, when the code names a key that does not exist, or when a
 //! `tf!` passes other names than the text's `{placeholders}` — so a missing translation is
 //! still a build error.
 //!
 //! The language is process-wide (read by the guard thread too, so status details and history
 //! lines come out in the chosen language). Tests override it per thread, so tests that switch
-//! language never race the ones that assert on Indonesian text.
+//! language never race the ones that assert on Indonesian text. Other crates get the same
+//! in their tests through the feature `test-util`.
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fmt::Display;
@@ -34,12 +35,12 @@ impl Lang {
     pub const ALL: [Lang; 2] = [Lang::Id, Lang::En];
 }
 
-const ID_JSON: &str = include_str!("../locales/id.json");
-const EN_JSON: &str = include_str!("../locales/en.json");
+const ID_JSON: &str = include_str!("../../../locales/id.json");
+const EN_JSON: &str = include_str!("../../../locales/en.json");
 
 type Table = HashMap<String, String>;
 
-/// Indexed by `Lang as usize`. `build.rs` has already checked both files.
+/// Indexed by `Lang as usize`. The build script has already checked both files.
 static TABLES: LazyLock<[Table; 2]> = LazyLock::new(|| {
     let parse = |json: &str| serde_json::from_str::<Table>(json).unwrap_or_default();
     [parse(ID_JSON), parse(EN_JSON)]
@@ -47,13 +48,13 @@ static TABLES: LazyLock<[Table; 2]> = LazyLock::new(|| {
 
 static LANG: AtomicU8 = AtomicU8::new(0);
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-util"))]
 thread_local! {
     static TEST_LANG: std::cell::Cell<Option<Lang>> = const { std::cell::Cell::new(None) };
 }
 
 pub fn get() -> Lang {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-util"))]
     if let Some(l) = TEST_LANG.with(|c| c.get()) {
         return l;
     }
@@ -64,11 +65,11 @@ pub fn get() -> Lang {
 }
 
 pub fn set(lang: Lang) {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-util"))]
     {
         TEST_LANG.with(|c| c.set(Some(lang)));
     }
-    #[cfg(not(test))]
+    #[cfg(not(any(test, feature = "test-util")))]
     LANG.store(lang as u8, Ordering::Relaxed);
 }
 
@@ -153,5 +154,19 @@ mod tests {
     fn serde_names() {
         assert_eq!(serde_json::to_string(&Lang::En).unwrap(), "\"en\"");
         assert_eq!(serde_json::from_str::<Lang>("\"id\"").unwrap(), Lang::Id);
+    }
+
+    #[test]
+    fn values_are_put_in_as_they_are() {
+        // A value that looks like a placeholder stays.
+        assert_eq!(tf!("common.version", v = "{v}"), "Versi {v}");
+    }
+
+    #[test]
+    fn the_language_of_another_thread_is_left_alone() {
+        set(Lang::En);
+        assert_eq!(std::thread::spawn(get).join().unwrap(), Lang::Id);
+        assert_eq!(get(), Lang::En);
+        set(Lang::Id);
     }
 }

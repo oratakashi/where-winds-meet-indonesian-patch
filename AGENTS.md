@@ -283,8 +283,13 @@ context — only use one if the user explicitly asks for it by name.
   patcher restores the originals. Since v0.4 it is a native Rust app on **GPUI** (`gpui-pre`,
   pinned exactly — pre-1.0 API) with no WebView2; v0.3 and earlier were Tauri + Leptos
   (`docs/Patch-Guard-GPUI-Plan.md` has the migration). It needs no codec: it compares sha256
-  hashes against the release `manifest.json` and copies files. Rules live in
-  `app/src/core/guard.rs` (unit-tested: `cargo test -p wwm-patch-guard --lib` in `app/`);
+  hashes against the release `manifest.json` and copies files. `app/` is a Cargo
+  workspace: the rules shared with the planned Android version (`docs/Patch-Guard-Android-Plan.md`)
+  are in `app/crates/guard-core` (`guard.rs` rules, `host.rs` the per-platform "can this file be
+  replaced now?", `store.rs`, `remote.rs`, `signature.rs`, `model.rs`, `i18n.rs`; no UI or OS
+  integration, and it must keep building on Linux) and `app/src/lib.rs` re-exports them as
+  `crate::guard` etc. Unit tests of both crates: `cargo test -p wwm-guard-core -p wwm-patch-guard
+  --lib` in `app/` — **always name both**, or the guard rules go untested;
   `core/engine.rs` is the watcher/poll loop (disk writes of `config.json`/`history.json` go through its `persist` thread — never do I/O while holding the snapshot/config lock, the UI thread waits on them); `core/` has no UI code. `shell/` is the OS side
   (tray via `tray-icon`, single instance via a named mutex + event, autostart via `auto-launch`
   under the v0.3 Run-key name, accent colour/Mica/data folder in `system.rs`), `fluent/` a small
@@ -295,7 +300,8 @@ context — only use one if the user explicitly asks for it by name.
   **Aktivitas** card shows each download/install as text — `Mengunduh 25%`, `Memasang` — from
   `Snapshot::tasks`, fed by `Guard::on_progress` and `Updates::fetch`), `i18n.rs` the
   UI language (Indonesian default, English; all texts in `app/locales/{id,en}.json`, used by key
-  as `t!("home.restart_now")`, checked by `app/build.rs`). GPUI quits on
+  as `t!("home.restart_now")`, checked in every crate by the build
+  script `app/crates/guard-core/build/`). GPUI quits on
   the last window by default on Windows — `app.rs` sets `QuitMode::Explicit` so the guard keeps
   running in the tray. Data stays in `%LOCALAPPDATA%\com.oratakashi.wwm` (Tauri's folder) so
   config/history carry over.

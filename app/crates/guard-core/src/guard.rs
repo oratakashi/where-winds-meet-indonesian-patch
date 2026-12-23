@@ -10,6 +10,7 @@
 //! `original_sha256` in the release manifest is the only proof that a build belongs to a
 //! given game file, so nothing is ever installed over a file whose hash is unknown —
 //! except on an explicit, user-confirmed force install.
+use crate::host::Host;
 use crate::i18n::{self, Lang};
 use crate::model::{
     Client, DirReport, Event, FileEntry, FileReport, Manifest, Profile, Stage, Status, percent,
@@ -59,6 +60,7 @@ pub type OnProgress = Box<dyn FnMut(Profile, &Stage)>;
 pub struct Guard<R: Remote> {
     store: Store,
     pub(crate) remote: R,
+    host: Box<dyn Host>,
     state: State,
     dirty: bool,
     /// sha256 per path (`hashes.json`), so neither a poll nor a restart re-reads a file whose
@@ -82,12 +84,13 @@ pub struct Guard<R: Remote> {
 }
 
 impl<R: Remote> Guard<R> {
-    pub fn new(store: Store, remote: R) -> Guard<R> {
+    pub fn new(store: Store, remote: R, host: impl Host + 'static) -> Guard<R> {
         let state = store.load_state();
         let hashes = store.load_hashes();
         Guard {
             store,
             remote,
+            host: Box::new(host),
             state,
             dirty: false,
             hashes,
@@ -492,7 +495,7 @@ impl<R: Remote> Guard<R> {
     ) -> Result<(), Outcome> {
         // Held open by the game or the patcher: the final rename would fail anyway, so do not
         // copy 50-85 MB just to throw it away (that happened every 5 s while the game ran).
-        if path.is_file() && !replaceable(path) {
+        if path.is_file() && !self.host.replaceable(path) {
             self.locked_now = true;
             // Shown only when this pass downloaded something: a reinstall that keeps waiting
             // for the game to close is not news every few seconds.
@@ -616,21 +619,21 @@ impl<R: Remote> Guard<R> {
         }
     }
 
-    /// sha256 of `path`, recomputed only when its size, write time or creation time changed
+    /// sha256 of `path`, recomputed only when its size or one of its times changed
     /// (the files are 50-85 MB and this runs on every poll). A copy keeps the write time of
-    /// its source, so the creation time is what tells a replaced file apart.
+    /// its source, so the creation time (Android: the change time) tells a replaced file apart.
     fn hash(&mut self, path: &Path, meta: &fs::Metadata) -> io::Result<String> {
         let key = path_key(path);
-        let (len, modified, created) = stamp(meta);
+        let now = stamp(meta);
         // Without a write time there is nothing reliable to compare: always re-read.
         if let Some(e) = self.hashes.get(&key)
-            && modified.is_some()
-            && (e.len, e.modified, e.created) == (len, modified, created)
+            && now.modified.is_some()
+            && now.matches(e)
         {
             return Ok(e.sha256.clone());
         }
         let sha = sha256_file(path)?;
-        self.hashes.insert(key, HashEntry { len, modified, created, sha256: sha.clone() });
+        self.hashes.insert(key, HashEntry { sha256: sha.clone(), ..now });
         self.hashes_dirty = true;
         Ok(sha)
     }
@@ -643,8 +646,28 @@ impl<R: Remote> Guard<R> {
 
 }
 
-fn stamp(meta: &fs::Metadata) -> (u64, Option<i128>, Option<i128>) {
-    (meta.len(), meta.modified().ok().map(signed_nanos), meta.created().ok().map(signed_nanos))
+/// What `meta` says about a file's content, as an entry without its sha256.
+fn stamp(meta: &fs::Metadata) -> HashEntry {
+    HashEntry {
+        len: meta.len(),
+        modified: meta.modified().ok().map(signed_nanos),
+        created: meta.created().ok().map(signed_nanos),
+        changed: changed(meta),
+        sha256: String::new(),
+    }
+}
+
+/// The inode change time. Android has no creation time, and there this is what tells a file
+/// apart that was replaced by one of the same size and write time.
+#[cfg(unix)]
+fn changed(meta: &fs::Metadata) -> Option<i128> {
+    use std::os::unix::fs::MetadataExt;
+    Some(i128::from(meta.ctime()) * 1_000_000_000 + i128::from(meta.ctime_nsec()))
+}
+
+#[cfg(not(unix))]
+fn changed(_: &fs::Metadata) -> Option<i128> {
+    None
 }
 
 /// Nanoseconds since the Unix epoch, negative before it, so every distinct time stays distinct.
@@ -652,23 +675,6 @@ fn signed_nanos(t: SystemTime) -> i128 {
     match t.duration_since(UNIX_EPOCH) {
         Ok(d) => d.as_nanos() as i128,
         Err(e) => -(e.duration().as_nanos() as i128),
-    }
-}
-
-/// Whether `path` can be replaced right now: opened for delete access with full sharing, which
-/// fails while another process holds it open without delete sharing (the game, the patcher).
-fn replaceable(path: &Path) -> bool {
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::OpenOptionsExt;
-        const DELETE: u32 = 0x0001_0000;
-        const SHARE_ALL: u32 = 0x1 | 0x2 | 0x4;
-        fs::OpenOptions::new().access_mode(DELETE).share_mode(SHARE_ALL).open(path).is_ok()
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = path;
-        true
     }
 }
 
@@ -684,6 +690,7 @@ fn write_failure(e: io::Error) -> Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::host::DesktopHost;
     use crate::model::{Archive, MANIFEST_SCHEMA};
     use crate::remote::zip_of;
     use sha2::{Digest, Sha256};
@@ -773,7 +780,7 @@ mod tests {
             let file = game.join(NAME);
             fs::write(&file, installed).unwrap();
             let store = Store::new(tmp.path().join("data")).unwrap();
-            let mut guard = Guard::new(store, Fake::default());
+            let mut guard = Guard::new(store, Fake::default(), DesktopHost);
             guard.settle = Duration::ZERO;
             let cfg = Config {
                 dirs: vec![GuardDir { profile: Profile::Global, path: game }],
@@ -851,7 +858,7 @@ mod tests {
         assert_eq!(r.content(), b"patched-v1", "no rollback");
         // Even after a restart (the time is kept in state.json).
         let store = r.guard.store.clone();
-        let mut g = Guard::new(store, Fake::default());
+        let mut g = Guard::new(store, Fake::default(), DesktopHost);
         g.remote.signed_at.set(1000);
         g.remote.publish(b"orig-v1", b"patched-v0");
         assert!(g.remote_entry(Profile::Global, NAME, Duration::ZERO).is_err());
@@ -1021,6 +1028,9 @@ mod tests {
         let mtime = fs::metadata(&cache).unwrap().modified().unwrap();
         fs::write(&cache, b"PATCHED-V1").unwrap();
         fs::File::options().write(true).open(&cache).unwrap().set_modified(mtime).unwrap();
+        // On Unix the change time gives it away, so the memo is made to match there too.
+        let now = stamp(&fs::metadata(&cache).unwrap());
+        r.guard.hashes.insert(path_key(&cache), HashEntry { sha256: sha(b"patched-v1"), ..now });
         r.overwrite(b"orig-v1");
         assert_eq!(r.check_with(Opts::default(), false).0, Status::Error);
         assert_eq!(r.content(), b"orig-v1", "the damaged copy is not installed");
@@ -1194,7 +1204,7 @@ mod tests {
         r.guard.remote.publish(b"orig-v1", b"patched-v1");
         r.check();
         r.overwrite(b"orig-v1");
-        let mut again = Guard::new(r.guard.store.clone(), Fake::default());
+        let mut again = Guard::new(r.guard.store.clone(), Fake::default(), DesktopHost);
         again.settle = Duration::ZERO;
         let (reps, evs) = again.check_all(&r.cfg, Opts::default(), None);
         assert_eq!((reps[0].files[0].status, evs.len()), (Status::Patched, 1));
@@ -1260,7 +1270,7 @@ mod tests {
         let mut fake = saved.clone();
         fake.get_mut(&key).unwrap().sha256 = "0".repeat(64);
         r.guard.store.save_hashes(&fake).unwrap();
-        let mut g = Guard::new(r.guard.store.clone(), Fake::default());
+        let mut g = Guard::new(r.guard.store.clone(), Fake::default(), DesktopHost);
         let meta = fs::metadata(&r.file).unwrap();
         assert_eq!(g.hash(&r.file, &meta).unwrap(), "0".repeat(64));
         // Entries for files that are gone are dropped when saved.
@@ -1291,5 +1301,117 @@ mod tests {
         r.guard.manifests.get_mut(&Profile::Global).unwrap().0 = Instant::now() - Duration::from_secs(9 * 60);
         assert!(r.guard.remote_entry(Profile::Global, NAME, Duration::from_secs(3600)).is_ok());
         assert!(!r.guard.manifest_failures.contains_key(&Profile::Global));
+    }
+
+    /// A host that says what the test tells it to, e.g. "the game is running" on Android.
+    #[derive(Clone, Default)]
+    struct FakeHost {
+        busy: std::rc::Rc<Cell<bool>>,
+        asked: std::rc::Rc<RefCell<Vec<PathBuf>>>,
+    }
+
+    impl Host for FakeHost {
+        fn replaceable(&self, path: &Path) -> bool {
+            self.asked.borrow_mut().push(path.to_path_buf());
+            !self.busy.get()
+        }
+    }
+
+    fn with_host(installed: &[u8]) -> (Rig, FakeHost) {
+        let mut r = Rig::new(installed);
+        let host = FakeHost::default();
+        r.guard = Guard::new(r.guard.store.clone(), Fake::default(), host.clone());
+        r.guard.settle = Duration::ZERO;
+        (r, host)
+    }
+
+    #[test]
+    fn nothing_is_installed_while_the_host_says_no() {
+        let (mut r, host) = with_host(b"orig-v1");
+        let seen = record(&mut r);
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        host.busy.set(true);
+        assert_eq!(r.check(), (Status::Busy, vec![]));
+        assert_eq!(r.content(), b"orig-v1");
+        assert_eq!(seen.borrow().last(), Some(&Stage::Waiting));
+        assert!(!seen.borrow().contains(&Stage::Installing));
+        assert!(r.guard.locked_retry().is_some(), "looked at again soon");
+        // The game is closed: installed from the copy downloaded before.
+        host.busy.set(false);
+        assert_eq!(r.check(), (Status::Patched, vec![installed()]));
+        assert_eq!(r.content(), b"patched-v1");
+        assert_eq!(r.guard.remote.downloads.get(), 1);
+        assert_eq!(r.guard.locked_retry(), None);
+    }
+
+    #[test]
+    fn a_reverted_file_waits_for_the_host_too() {
+        let (mut r, host) = with_host(b"orig-v1");
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        r.check();
+        r.overwrite(b"orig-v1");
+        host.busy.set(true);
+        assert_eq!(r.check(), (Status::Busy, vec![]), "no event before it is really back");
+        assert_eq!(r.content(), b"orig-v1");
+        host.busy.set(false);
+        assert_eq!(r.check().1, vec![Event::Restored { profile: Profile::Global, name: NAME.into() }]);
+        assert_eq!(r.content(), b"patched-v1");
+    }
+
+    #[test]
+    fn the_host_is_asked_only_about_a_file_to_be_replaced() {
+        let (mut r, host) = with_host(b"orig-v1");
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        r.check();
+        assert_eq!(*host.asked.borrow(), [r.file.clone()]);
+        r.check();
+        assert_eq!(host.asked.borrow().len(), 1, "a patched file needs nothing");
+        r.overwrite(b"orig-v2");
+        r.check();
+        assert_eq!(host.asked.borrow().len(), 1, "an unknown file is not touched");
+    }
+
+    #[test]
+    fn the_locked_retry_never_waits_more_than_five_minutes() {
+        let (mut r, host) = with_host(b"orig-v1");
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        host.busy.set(true);
+        let mut last = Duration::ZERO;
+        for _ in 0..40 {
+            r.check();
+            let wait = r.guard.locked_retry().unwrap();
+            assert!(wait >= last && wait <= LOCKED_RETRY_MAX);
+            last = wait;
+        }
+        assert_eq!(last, LOCKED_RETRY_MAX);
+    }
+
+    #[test]
+    fn a_missing_file_is_reported_and_not_created() {
+        let mut r = Rig::new(b"orig-v1");
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        fs::remove_file(&r.file).unwrap();
+        assert_eq!(r.check(), (Status::Missing, vec![]));
+        assert!(!r.file.exists());
+        assert_eq!(r.guard.remote.downloads.get(), 0);
+    }
+
+    /// Android has no creation time: the change time must catch a file swapped for another of
+    /// the same size and write time.
+    #[cfg(unix)]
+    #[test]
+    fn a_swapped_file_with_the_same_size_and_mtime_is_noticed() {
+        let mut r = Rig::new(b"orig-v1");
+        let before = fs::metadata(&r.file).unwrap();
+        assert_eq!(r.guard.hash(&r.file.clone(), &before).unwrap(), sha(b"orig-v1"));
+        std::thread::sleep(Duration::from_millis(20));
+        let other = r.file.with_file_name("other");
+        fs::write(&other, b"ORIG-V1").unwrap();
+        let f = fs::File::options().write(true).open(&other).unwrap();
+        f.set_modified(before.modified().unwrap()).unwrap();
+        fs::rename(&other, &r.file).unwrap();
+        let after = fs::metadata(&r.file).unwrap();
+        assert_eq!((after.len(), after.modified().unwrap()), (before.len(), before.modified().unwrap()));
+        assert_eq!(r.guard.hash(&r.file.clone(), &after).unwrap(), sha(b"ORIG-V1"));
     }
 }

@@ -16,6 +16,8 @@ pub fn profile_title(p: Profile) -> &'static str {
 pub fn client_title(c: Client) -> &'static str {
     match c {
         Client::Steam => "Steam",
+        // Never seen on a PC; named only so the match is complete.
+        Client::Android => "Android",
         Client::Launcher => t!("pages.official_launcher"),
     }
 }

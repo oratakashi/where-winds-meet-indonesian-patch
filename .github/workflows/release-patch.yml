@@ -117,13 +117,13 @@ jobs:
         with:
           workspaces: app
 
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19 (unzip is gone from Windows runners)
         with:
           tool: ${{ env.CARGO_PACKAGER }}
 
       # The guard rules (what may be written over which file) are covered here.
       - name: Test
-        run: cargo test -p wwm-patch-guard --lib
+        run: cargo test -p wwm-guard-core -p wwm-patch-guard --lib
 
       # Native GPUI app (no WebView2): cargo-packager builds the release exe and wraps it in
       # an NSIS installer (config: [package.metadata.packager] in app/Cargo.toml).

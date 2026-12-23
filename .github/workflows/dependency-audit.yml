@@ -16,6 +16,7 @@ on:
     paths:
       - "app/Cargo.lock"
       - "app/Cargo.toml"
+      - "app/crates/*/Cargo.toml"
       - "rust/Cargo.lock"
       - "rust/Cargo.toml"
       - "rust/crates/*/Cargo.toml"

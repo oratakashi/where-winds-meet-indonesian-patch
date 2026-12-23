@@ -55,6 +55,8 @@ impl Profile {
             }
             (Profile::Cn, Client::Launcher) => &[r"LocalData\Patch\HD\v2\locale"],
             (Profile::Cn, Client::Steam) => &[],
+            (Profile::Global, Client::Android) => &[ANDROID_LOCALE_V2, ANDROID_LOCALE],
+            (Profile::Cn, Client::Android) => &[],
         }
     }
 }
@@ -69,17 +71,26 @@ pub const OVERLAY_LOCALE_V2: &str = r"LocalData\Patch\HD\oversea\v2\locale";
 /// on v2.5), so it only counts when it holds the files.
 pub const PACKAGE_LOCALE_V2: &str = r"Package\HD\oversea\v2\locale";
 
+/// The overlay on Android, relative to `Android/data/<package>/files` (same move as on the PC).
+pub const ANDROID_LOCALE: &str = "LocalData/Patch/HD/oversea/locale";
+pub const ANDROID_LOCALE_V2: &str = "LocalData/Patch/HD/oversea/v2/locale";
+
 /// Which client installed the game. It decides which locale folders are worth guarding.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "lowercase")]
 pub enum Client {
     Steam,
     Launcher,
+    Android,
 }
 
 impl Client {
     /// Steam games live under `<library>\steamapps\common\`; anything else is a launcher install.
+    /// An Android build only ever sees the Android game.
     pub fn of(path: &Path) -> Client {
+        if cfg!(target_os = "android") {
+            return Client::Android;
+        }
         let steam = path
             .components()
             .any(|c| c.as_os_str().to_string_lossy().eq_ignore_ascii_case("steamapps"));
@@ -333,5 +344,48 @@ mod tests {
         assert!(back.display().contains("reinstalled"), "{}", back.display());
         i18n::set(Lang::Id);
         assert!(back.display().contains("dipasang kembali"));
+    }
+
+    #[test]
+    fn each_client_has_its_own_folders() {
+        let dirs = |c| Profile::Global.locale_dirs(c);
+        // Steam re-downloads the overlay on every launch: only the package is guarded there.
+        assert!(dirs(Client::Steam).iter().all(|d| d.starts_with("Package")));
+        // The v2.5 folder is tried before the one it replaced.
+        assert_eq!(dirs(Client::Launcher)[..2], [OVERLAY_LOCALE_V2, OVERLAY_LOCALE]);
+        assert_eq!(dirs(Client::Android), [ANDROID_LOCALE_V2, ANDROID_LOCALE]);
+        assert!(Profile::Cn.locale_dirs(Client::Android).is_empty());
+    }
+
+    #[test]
+    fn android_folders_are_the_overlay_with_forward_slashes() {
+        assert_eq!(ANDROID_LOCALE, OVERLAY_LOCALE.replace('\\', "/"));
+        assert_eq!(ANDROID_LOCALE_V2, OVERLAY_LOCALE_V2.replace('\\', "/"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_steam_library_is_told_apart_by_its_folder() {
+        assert_eq!(Client::of(Path::new(r"D:\Games\SteamApps\common\wwm")), Client::Steam);
+        assert_eq!(Client::of(Path::new(r"D:\Games\wwm_lite")), Client::Launcher);
+        assert_eq!(Client::of(Path::new(r"D:\my steamapps backup\wwm")), Client::Launcher);
+    }
+
+    #[test]
+    fn names_in_saved_files_do_not_change() {
+        for (c, s) in [(Client::Steam, "steam"), (Client::Launcher, "launcher"), (Client::Android, "android")] {
+            assert_eq!(serde_json::to_value(c).unwrap(), s);
+        }
+        for p in Profile::ALL {
+            assert_eq!(serde_json::to_value(p).unwrap(), p.key());
+        }
+    }
+
+    #[test]
+    fn events_become_history_lines() {
+        let e = Event::Restored { profile: Profile::Global, name: "f".into() };
+        assert_eq!(LogMsg::from(&e), LogMsg::Restored { name: "f".into() });
+        let e = Event::Uninstalled { profile: Profile::Cn, name: "g".into() };
+        assert_eq!(LogMsg::from(&e), LogMsg::Uninstalled { name: "g".into() });
     }
 }

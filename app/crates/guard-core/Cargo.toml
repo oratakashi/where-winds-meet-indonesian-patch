@@ -1,0 +1,31 @@
+[package]
+name = "wwm-guard-core"
+version = "0.1.0"
+description = "Guard rules, release download and signature checks shared by Patch Guard for Windows and Android"
+authors = ["oratakashi"]
+license = "GPL-3.0-or-later"
+edition = "2024"
+publish = false
+build = "build/main.rs"
+
+[features]
+# For the tests of crates that use this one: a per-thread UI language (so tests that switch it
+# never race) and throwaway signing keys. Never enable it outside [dev-dependencies].
+test-util = ["dep:minisign"]
+
+[dependencies]
+base64 = "0.22"
+minisign = { version = "0.9", optional = true }
+minisign-verify = "0.2"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+sha2 = "0.10"
+ureq = "2"
+zip = { version = "9.6.0", default-features = false, features = ["deflate"] }
+
+[build-dependencies]
+serde_json = "1"
+
+[dev-dependencies]
+minisign = "0.9"
+tempfile = "3"

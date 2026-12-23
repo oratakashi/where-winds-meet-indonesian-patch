@@ -41,7 +41,7 @@ Game v2.5 (2026-12-10) moved the launcher's locale files from `oversea\locale` t
   a guess (Steam was not checked on v2.5 when 0.7.2 was written) and only used when it holds the
   files.
 
-Rules (`core/guard.rs`, unit-tested):
+Rules (`crates/guard-core/src/guard.rs`, unit-tested):
 
 - The file is the original the release was built from → reinstall the cached patched build.
 - The file is a **new** original (real game update) → wait for a release built for exactly that
@@ -59,16 +59,28 @@ app/src/
   app.rs         single instance → pending update? → engine → GPUI window + command loop (Cmd)
   state.rs       window state + actions (AppState)
   core/          no UI code
-    guard.rs     install/restore rules
     engine.rs    guard thread (watch + 30 s poll) and app-update thread (every 6 h)
-    remote.rs    release downloads: signed manifest.json, zip, small assets
-    update.rs    self-update: signature check, version compare, download, helper
-    store.rs     %LOCALAPPDATA%\com.oratakashi.wwm (config, history, state, caches, updates/)
+    update.rs    self-update: version compare, download, helper
     locations.rs installed-game discovery
   shell/         tray (tray-icon), single instance (named mutex + event), autostart, system
   fluent/        WinUI 3 look-alike controls (Button, Toggle, badge, error/info bar)
   pages/         Home, Settings, History
+app/crates/guard-core/   no UI, no OS integration; shared with the planned Android version
+  build/         build script: checks locales/*.json against the code of every crate
+  src/
+    guard.rs     install/restore rules
+    host.rs      trait Host: can this file be replaced now? (DesktopHost = opened for DELETE)
+    remote.rs    release downloads: signed manifest.json, zip, small assets
+    signature.rs minisign check, trusted KEYS
+    store.rs     the data folder, %LOCALAPPDATA%\com.oratakashi.wwm on Windows (config, history,
+                 state, hashes, caches)
+    model.rs     profiles, clients and their locale folders, manifest, events
+    i18n.rs      UI language, t! / tf!
 ```
+
+`app/src/lib.rs` re-exports the core modules, so desktop code still writes `crate::guard`,
+`crate::store`… The feature `test-util` (dev-dependencies only) gives other crates' tests a
+per-thread language and throwaway signing keys.
 
 v0.3 and earlier were Tauri 2 + Leptos; `docs/Patch-Guard-GPUI-Plan.md` records the port. The data
 folder name kept Tauri's identifier, so config and history carried over.
@@ -97,7 +109,7 @@ the installer, its `.sig` and `patch-guard-update.json(.sig)` from the previous 
 ## Signing (minisign)
 
 - Key pairs made with `cargo packager signer generate` (minisign format, base64-wrapped the
-  cargo-packager/Tauri way). Since v0.6.1 the app trusts a **list** (`KEYS` in `core/update.rs`,
+  cargo-packager/Tauri way). Since v0.6.1 the app trusts a **list** (`KEYS` in `guard-core`'s `signature.rs`,
   `include_str!`): `app/signing/patch-guard.pub` (**active**, CI signs with it) and
   `app/signing/patch-guard-backup.pub` (**backup**, generated 2026-11-24; its private key is only
   on the owner's PC in `~\.wwm-patch-guard\patch-guard-backup.key` and must be copied to offline
@@ -286,10 +298,10 @@ The UI is **Indonesian by default**, English on request: Settings → **Bahasa /
   `lang.name`). Placeholders are named: `"Versi {v} siap dipasang"`. Both files are embedded in
   the exe (`include_str!`), so players cannot break the app by editing them.
 - Code names keys only: `t!("home.restart_now")` (`&'static str`) and
-  `tf!("common.version", v = version)` (`String`, fills `{v}`). `app/src/i18n.rs` holds the
+  `tf!("common.version", v = version)` (`String`, fills `{v}`). `guard-core`'s `i18n.rs` holds the
   tables and macros; a key missing in the current language falls back to Indonesian, then to
   the key itself.
-- `app/build.rs` fails the build when the two files have different keys, a key's placeholders
+- The build script of `guard-core` (`app/crates/guard-core/build/`) scans every crate and fails the build when the two files have different keys, a key's placeholders
   differ between languages, the code uses a key that does not exist, `t!` is used for a text with
   placeholders, or `tf!` passes other names than the text has. It warns about unused keys.
 - **Adding a text:** add the key to both JSON files, use `t!`/`tf!` in the code, build.
@@ -310,7 +322,8 @@ from v0.5 releases carry signed manifests anyway.
 
 ```bash
 cd app
-cargo test -p wwm-patch-guard --lib   # guard rules, signatures, versions, pending/helper args
+# both crates: guard rules, signatures, texts (core) + engine, versions, pending/helper args
+cargo test -p wwm-guard-core -p wwm-patch-guard --lib
 cargo run                             # debug build with a console
 cargo packager --release --formats nsis
 ```

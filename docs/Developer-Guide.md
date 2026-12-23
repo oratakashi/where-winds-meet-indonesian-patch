@@ -270,7 +270,8 @@ A native Rust app on [GPUI](https://gpui.rs) since v0.4 (no WebView2, no JS/WASM
 cargo install cargo-packager --locked    # once, for the installer only
 
 cd app
-cargo test -p wwm-patch-guard --lib      # guard rules (core/guard.rs) + folder detection
+# guard rules (crates/guard-core) + engine, folder detection, self-update (desktop app)
+cargo test -p wwm-guard-core -p wwm-patch-guard --lib
 cargo run                                # debug build with a console
 cargo packager --release --formats nsis  # release exe + NSIS installer
 ```
@@ -278,8 +279,8 @@ cargo packager --release --formats nsis  # release exe + NSIS installer
 Installed games are found by `locations.rs`: Steam through the registry (`SteamPath`) →
 `steamapps\libraryfolders.vdf` → `appmanifest_3564740.acf`, the NetEase launchers through their
 uninstall entries (`wwm_launcher_uninstall`, `yysls_launcher_uninstall`). A Steam install is
-guarded in `Package\HD\oversea\locale` only. The guard itself lives in `app/src/core/` (no UI
-code); `shell/` is the tray, single instance and autostart; `fluent/` the WinUI-style controls;
+guarded in `Package\HD\oversea\locale` only. The guard rules live in `app/crates/guard-core` (shared with
+the planned Android version), the background engine in `app/src/core/` (no UI code); `shell/` is the tray, single instance and autostart; `fluent/` the WinUI-style controls;
 the window is a navigation pane plus one file per page in `pages/` (Home, Settings, History). The
 history is kept in `history.json`.
 

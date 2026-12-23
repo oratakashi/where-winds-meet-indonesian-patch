@@ -2,6 +2,7 @@
 //! whenever a file changes, on a slow poll (in case a change notification is lost), and on
 //! request; the update thread looks for a newer Patch Guard and downloads it (see `update.rs`).
 use crate::guard::{Guard, Opts};
+use crate::host::DesktopHost;
 use crate::locations::{self, Move};
 use crate::i18n::{self, Lang};
 use crate::model::{DirReport, Event, LogLine, LogMsg, Stage, Status, Task, TaskKind};
@@ -17,6 +18,8 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+/// Sent with every request to the release server.
+const USER_AGENT: &str = concat!("wwm-patch-guard/", env!("CARGO_PKG_VERSION"));
 /// Fallback poll. Costs one `metadata` call per file: hashes are cached by size + mtime.
 const POLL: Duration = Duration::from_secs(30);
 /// Re-check sooner while a file is still being written or is locked.
@@ -353,7 +356,7 @@ impl Worker {
         // user asked for runs at normal priority so it finishes quickly (switched per pass).
         background_priority(true);
         let mut bg = true;
-        let mut guard = Guard::new(self.store.clone(), HttpRemote::new());
+        let mut guard = Guard::new(self.store.clone(), HttpRemote::new(USER_AGENT), DesktopHost);
         {
             let shared = self.shared.clone();
             let change = on_change.clone();
@@ -575,7 +578,7 @@ struct Updater {
 impl Updater {
     fn run(self, on_change: &dyn Fn(&[Event])) {
         background_priority(true);
-        let remote = HttpRemote::new();
+        let remote = HttpRemote::new(USER_AGENT);
         // A download from an earlier run may still be waiting.
         self.shared.lock().unwrap().app_update = self.updates.pending().map(|p| p.info.version);
         // A version whose installer failed: not downloaded again automatically, only when
