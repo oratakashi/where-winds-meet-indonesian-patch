@@ -16,6 +16,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # guard-core is shared with the Android version: this proves it builds and works without
+  # Windows, and runs its Unix-only tests (change time of a replaced file).
+  core-linux:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: app
+
+      - name: Test guard-core
+        run: cargo test --locked -p wwm-guard-core --lib
+
   build:
     runs-on: windows-latest
     permissions:
@@ -40,7 +63,7 @@ jobs:
 
       # The guard rules (what may be written over which file) are covered here.
       - name: Test
-        run: cargo test -p wwm-patch-guard --lib
+        run: cargo test -p wwm-guard-core -p wwm-patch-guard --lib
 
       # Native GPUI app (no WebView2): cargo-packager builds the release exe and wraps it in
       # an NSIS installer (config: [package.metadata.packager] in app/Cargo.toml).

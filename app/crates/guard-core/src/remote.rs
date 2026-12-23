@@ -6,8 +6,8 @@
 //! (`Manifest::archive`) holding every patched file flat, by name. The zip is trusted through
 //! its sha256 in the signed manifest.
 use crate::model::{Archive, MANIFEST_SCHEMA, Manifest, Profile};
+use crate::signature::{self, Signed};
 use crate::store::{HashingWriter, is_sha256_hex};
-use crate::update;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -44,7 +44,9 @@ impl HttpRemote {
     /// testing, plain http allowed); it must serve `<base>/<tag>/manifest.json` and
     /// `<base>/<tag>/<archive name>`. Release builds always use GitHub, over https only,
     /// redirects included (GitHub sends downloads on to its asset host).
-    pub fn new() -> HttpRemote {
+    ///
+    /// `user_agent`: `<app>/<version>`, so the server side can tell the apps apart.
+    pub fn new(user_agent: &str) -> HttpRemote {
         #[cfg(debug_assertions)]
         let base = std::env::var("WWM_PATCH_GUARD_BASE_URL")
             .ok()
@@ -56,7 +58,7 @@ impl HttpRemote {
             .timeout_connect(Duration::from_secs(15))
             .timeout_read(Duration::from_secs(60))
             .https_only(!cfg!(debug_assertions))
-            .user_agent(concat!("wwm-patch-guard/", env!("CARGO_PKG_VERSION")))
+            .user_agent(user_agent)
             .build();
         HttpRemote { base: base.trim_end_matches('/').to_string(), agent }
     }
@@ -186,14 +188,14 @@ fn with_sig_retry(
     tries: u32,
     wait: Duration,
     mut fetch: impl FnMut() -> Result<(Vec<u8>, String), String>,
-) -> Result<(Vec<u8>, update::Signed), String> {
+) -> Result<(Vec<u8>, Signed), String> {
     let mut last = String::new();
     for i in 0..tries.max(1) {
         if i > 0 {
             std::thread::sleep(wait);
         }
         let (json, sig) = fetch()?;
-        match update::verify(&json, &sig, MANIFEST_JSON) {
+        match signature::verify(&json, &sig, MANIFEST_JSON) {
             Ok(signed) => return Ok((json, signed)),
             Err(e) => last = e,
         }
@@ -204,7 +206,7 @@ fn with_sig_retry(
 /// Only a manifest signed with the release key is read at all.
 #[cfg(test)]
 fn verified_manifest(json: &[u8], sig: &str, profile: Profile) -> Result<Manifest, String> {
-    update::verify(json, sig, MANIFEST_JSON).map_err(|e| tf!("remote.manifest_untrusted", e = e))?;
+    signature::verify(json, sig, MANIFEST_JSON).map_err(|e| tf!("remote.manifest_untrusted", e = e))?;
     parse_manifest_json(json, profile)
 }
 
@@ -328,7 +330,7 @@ mod tests {
         let e = verified_manifest(json, "", Profile::Global).unwrap_err();
         assert!(e.contains("tidak bisa dipercaya"), "{e}");
         // Signed by some other key: rejected too.
-        let (_, sign) = crate::update::tests::test_key();
+        let (_, sign) = crate::signature::test_util::test_key();
         assert!(verified_manifest(json, &sign(json, "manifest.json"), Profile::Global).is_err());
     }
 
@@ -385,5 +387,84 @@ mod tests {
         assert!(with(&|v| v["archive"]["name"] = json!("../p.zip")).is_err());
         assert!(with(&|v| v["files"][0]["patched_sha256"] = json!(r"..\config.json")).is_err());
         assert!(with(&|v| v["files"][0]["original_sha256"] = json!("o")).is_err());
+    }
+
+    #[test]
+    fn asset_names_are_plain_file_names() {
+        assert!(plain_asset_name("wwm-indonesian-patch.zip"));
+        for bad in ["", "..", "a/b", r"a\b", "a..zip", "a b", "a?x=1"] {
+            assert!(!plain_asset_name(bad), "{bad:?}");
+        }
+    }
+
+    /// A release server for one request on this machine: answers `response`, and hands back the
+    /// request it got.
+    fn serve_once(response: Vec<u8>) -> (HttpRemote, std::thread::JoinHandle<String>) {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut r = HttpRemote::new("wwm-test/1.2.3");
+        r.base = format!("http://{}", l.local_addr().unwrap());
+        let t = std::thread::spawn(move || {
+            let (mut s, _) = l.accept().unwrap();
+            let mut req = Vec::new();
+            let mut buf = [0u8; 1024];
+            while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                match s.read(&mut buf).unwrap() {
+                    0 => break,
+                    n => req.extend_from_slice(&buf[..n]),
+                }
+            }
+            // The client may hang up early (it stops at its size limit).
+            let _ = s.write_all(&response);
+            String::from_utf8_lossy(&req).into_owned()
+        });
+        (r, t)
+    }
+
+    fn ok(body: &[u8]) -> Vec<u8> {
+        let mut r = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len())
+            .into_bytes();
+        r.extend_from_slice(body);
+        r
+    }
+
+    #[test]
+    fn requests_name_the_asset_and_the_app() {
+        let (r, server) = serve_once(ok(b"hello"));
+        assert_eq!(r.get_bytes("latest", "manifest.json", 100).unwrap(), b"hello");
+        let req = server.join().unwrap();
+        assert!(req.starts_with("GET /latest/manifest.json "), "{req}");
+        assert!(req.to_ascii_lowercase().contains("user-agent: wwm-test/1.2.3\r\n"), "{req}");
+    }
+
+    #[test]
+    fn a_missing_asset_is_told_apart_from_an_error() {
+        let (r, _s) = serve_once(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec());
+        assert_eq!(r.get_bytes("latest", "x", 100), Err(None));
+        let (r, _s) = serve_once(b"HTTP/1.1 500 Oops\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec());
+        assert!(matches!(r.get_bytes("latest", "x", 100), Err(Some(_))));
+    }
+
+    #[test]
+    fn a_small_asset_over_its_limit_is_refused() {
+        let (r, _s) = serve_once(ok(&[7; 11]));
+        assert!(matches!(r.get_bytes("latest", "x", 10), Err(Some(_))));
+        let (r, _s) = serve_once(ok(&[7; 10]));
+        assert_eq!(r.get_bytes("latest", "x", 10).unwrap().len(), 10);
+    }
+
+    #[test]
+    fn a_download_returns_its_hash_and_stops_past_the_size() {
+        let tmp = tempfile::tempdir().unwrap();
+        let out = tmp.path().join("out");
+        let archive = |size| Archive { name: "p.zip".into(), sha256: String::new(), size };
+        let (r, _s) = serve_once(ok(b"bravo"));
+        let mut seen = 0;
+        let sha = r.download(Profile::Cn, &archive(5), &out, &mut |n| seen = n).unwrap();
+        assert_eq!((sha, seen), (crate::store::sha256_bytes(b"bravo"), 5));
+        // A server that sends more than the manifest said cannot fill the disk.
+        let (r, _s) = serve_once(ok(&[7; 1000]));
+        r.download(Profile::Cn, &archive(5), &out, &mut |_| {}).unwrap();
+        assert_eq!(fs::read(&out).unwrap().len(), 6);
     }
 }

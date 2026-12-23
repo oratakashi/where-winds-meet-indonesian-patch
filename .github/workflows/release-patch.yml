@@ -123,7 +123,7 @@ jobs:
 
       # The guard rules (what may be written over which file) are covered here.
       - name: Test
-        run: cargo test -p wwm-patch-guard --lib
+        run: cargo test -p wwm-guard-core -p wwm-patch-guard --lib
 
       # Native GPUI app (no WebView2): cargo-packager builds the release exe and wraps it in
       # an NSIS installer (config: [package.metadata.packager] in app/Cargo.toml).
