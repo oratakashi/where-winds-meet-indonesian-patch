@@ -2,11 +2,11 @@ package com.oratakashi.wwm.guard.presentation.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.oratakashi.wwm.guard.domain.model.AppRelease
-import com.oratakashi.wwm.guard.domain.model.DaemonLink
-import com.oratakashi.wwm.guard.domain.model.GuardError
-import com.oratakashi.wwm.guard.domain.model.LastSeen
-import com.oratakashi.wwm.guard.domain.model.ReportedIncident
+import com.oratakashi.wwm.guard.domain.models.AppRelease
+import com.oratakashi.wwm.guard.domain.models.DaemonLink
+import com.oratakashi.wwm.guard.domain.models.GuardError
+import com.oratakashi.wwm.guard.domain.models.LastSeen
+import com.oratakashi.wwm.guard.domain.models.ReportedIncident
 import com.oratakashi.wwm.guard.domain.repository.AppInfo
 import com.oratakashi.wwm.guard.domain.repository.DeviceStateRepository
 import com.oratakashi.wwm.guard.domain.repository.GuardRepository

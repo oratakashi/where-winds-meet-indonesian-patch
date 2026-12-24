@@ -1,7 +1,7 @@
 package com.oratakashi.wwm.guard.domain.usecase
 
-import com.oratakashi.wwm.guard.domain.model.Done
-import com.oratakashi.wwm.guard.domain.model.Outcome
+import com.oratakashi.wwm.guard.domain.models.Done
+import com.oratakashi.wwm.guard.domain.models.Outcome
 import com.oratakashi.wwm.guard.domain.repository.DaemonLauncher
 import com.oratakashi.wwm.guard.domain.repository.GuardRepository
 import kotlinx.coroutines.sync.Mutex

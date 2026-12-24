@@ -1,13 +1,18 @@
 package com.oratakashi.wwm.guard.data.daemon
 
+import com.oratakashi.wwm.guard.data.models.DaemonAddress
+import com.oratakashi.wwm.guard.data.models.HistoryDto
+import com.oratakashi.wwm.guard.data.models.Request
+import com.oratakashi.wwm.guard.data.models.RestoreDto
+import com.oratakashi.wwm.guard.data.models.SnapshotDto
 import com.oratakashi.wwm.guard.data.settings.SessionStore
-import com.oratakashi.wwm.guard.domain.model.DaemonLink
-import com.oratakashi.wwm.guard.domain.model.Done
-import com.oratakashi.wwm.guard.domain.model.GuardError
-import com.oratakashi.wwm.guard.domain.model.HistoryLine
-import com.oratakashi.wwm.guard.domain.model.Outcome
-import com.oratakashi.wwm.guard.domain.model.RestoreResult
-import com.oratakashi.wwm.guard.domain.model.then
+import com.oratakashi.wwm.guard.domain.models.DaemonLink
+import com.oratakashi.wwm.guard.domain.models.Done
+import com.oratakashi.wwm.guard.domain.models.GuardError
+import com.oratakashi.wwm.guard.domain.models.HistoryLine
+import com.oratakashi.wwm.guard.domain.models.Outcome
+import com.oratakashi.wwm.guard.domain.models.RestoreResult
+import com.oratakashi.wwm.guard.domain.models.then
 import com.oratakashi.wwm.guard.domain.repository.GuardRepository
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicReference
@@ -94,6 +99,8 @@ internal class DaemonGuardRepository(
     override suspend fun history() = ask(Request(ID, "history")) { all ->
         wireJson.decodeFromJsonElement<List<HistoryDto>>(all).map { HistoryLine(it.at, it.text) }
     }
+
+    override suspend fun clearHistory() = tell(Request(ID, "clear_history"))
 
     override suspend fun log() = ask(Request(ID, "read_log")) { it.jsonPrimitive.content }
 

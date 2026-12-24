@@ -1,8 +1,8 @@
 package com.oratakashi.wwm.guard.data
 
-import com.oratakashi.wwm.guard.data.daemon.SnapshotDto
 import com.oratakashi.wwm.guard.data.daemon.wireJson
-import com.oratakashi.wwm.guard.domain.model.AppRelease
+import com.oratakashi.wwm.guard.data.models.SnapshotDto
+import com.oratakashi.wwm.guard.domain.models.AppRelease
 import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

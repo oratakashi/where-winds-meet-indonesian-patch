@@ -210,6 +210,7 @@ impl<R: Remote + Clone + Send + 'static> Runner<R> {
                 .iter()
                 .map(|l| json!({"at": l.at, "text": l.display()}))
                 .collect::<Vec<_>>())),
+            Cmd::ClearHistory => self.clear_history(),
             Cmd::Reexec => match self.system.new_binary() {
                 Some(p) => {
                     reply(Ok(Value::Null));
@@ -489,6 +490,14 @@ impl<R: Remote + Clone + Send + 'static> Runner<R> {
         if let Err(e) = self.set.store.save_history(&self.history) {
             log::line(&format!("history.json: {e}"));
         }
+    }
+
+    fn clear_history(&mut self) -> CmdResult {
+        if let Err(e) = self.set.store.save_history(&[]) {
+            return Err(Refusal::new("save_failed", tf!("guard.cannot_save_state", e = e)));
+        }
+        self.history.clear();
+        Ok(Value::Null)
     }
 
     /// Whether everything is on disk now.
@@ -978,6 +987,30 @@ mod tests {
         run(&mut d, Cmd::AckEvents { up_to: 1 }).unwrap();
         assert!(incidents(&r).is_empty());
         assert_eq!(run(&mut d, Cmd::History).unwrap().as_array().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn clearing_the_history_keeps_open_incidents() {
+        let r = Rig::new();
+        let mut d = r.patched();
+        r.write(0, MAIN, "orig");
+        r.game(GameState::Running);
+        d.pass(false, None);
+        run(&mut d, Cmd::ClearHistory).unwrap();
+        assert_eq!(run(&mut d, Cmd::History).unwrap(), json!([]));
+        assert_eq!(incidents(&r), one("waiting_for_game", 1));
+        drop(d);
+        assert_eq!(run(&mut r.runner(), Cmd::History).unwrap(), json!([]), "also after a restart");
+    }
+
+    #[test]
+    fn a_history_that_cannot_be_cleared_stays() {
+        let r = Rig::new();
+        let mut d = r.patched();
+        // `history.json` is written through this name.
+        fs::create_dir(r.store().base().join("history.json.tmp")).unwrap();
+        assert_eq!(code(run(&mut d, Cmd::ClearHistory)), "save_failed");
+        assert_eq!(run(&mut d, Cmd::History).unwrap().as_array().unwrap().len(), 2);
     }
 
     #[test]

@@ -34,4 +34,17 @@ class ArchitectureTest {
         }
         assertEquals(emptyList<String>(), broken)
     }
+
+    @Test
+    fun dataClassesLiveInModels() {
+        val stray = listOf("domain", "data").flatMap { layer ->
+            val home = File("src/main/java/com/oratakashi/wwm/guard/$layer")
+            assertTrue("no models in $layer", File(home, "models").isDirectory)
+            home.walk().filter { it.extension == "kt" && it.parentFile != File(home, "models") }.flatMap { f ->
+                f.readLines().filter { it.contains(Regex("\\bdata class\\b")) && !it.contains(Regex("\\bprivate\\b")) }
+                    .map { "${f.name}: ${it.trim()}" }
+            }
+        }
+        assertEquals(emptyList<String>(), stray)
+    }
 }

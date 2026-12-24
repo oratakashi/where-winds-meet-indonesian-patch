@@ -1,20 +1,20 @@
 package com.oratakashi.wwm.guard
 
-import com.oratakashi.wwm.guard.domain.model.Change
-import com.oratakashi.wwm.guard.domain.model.DaemonLink
-import com.oratakashi.wwm.guard.domain.model.DeviceReadiness
-import com.oratakashi.wwm.guard.domain.model.Done
-import com.oratakashi.wwm.guard.domain.model.FileChange
-import com.oratakashi.wwm.guard.domain.model.GameState
-import com.oratakashi.wwm.guard.domain.model.GuardError
-import com.oratakashi.wwm.guard.domain.model.GuardStatus
-import com.oratakashi.wwm.guard.domain.model.GuardedFile
-import com.oratakashi.wwm.guard.domain.model.HistoryLine
-import com.oratakashi.wwm.guard.domain.model.Incident
-import com.oratakashi.wwm.guard.domain.model.LastSeen
-import com.oratakashi.wwm.guard.domain.model.Outcome
-import com.oratakashi.wwm.guard.domain.model.ReportedIncident
-import com.oratakashi.wwm.guard.domain.model.RestoreResult
+import com.oratakashi.wwm.guard.domain.models.Change
+import com.oratakashi.wwm.guard.domain.models.DaemonLink
+import com.oratakashi.wwm.guard.domain.models.DeviceReadiness
+import com.oratakashi.wwm.guard.domain.models.Done
+import com.oratakashi.wwm.guard.domain.models.FileChange
+import com.oratakashi.wwm.guard.domain.models.GameState
+import com.oratakashi.wwm.guard.domain.models.GuardError
+import com.oratakashi.wwm.guard.domain.models.GuardStatus
+import com.oratakashi.wwm.guard.domain.models.GuardedFile
+import com.oratakashi.wwm.guard.domain.models.HistoryLine
+import com.oratakashi.wwm.guard.domain.models.Incident
+import com.oratakashi.wwm.guard.domain.models.LastSeen
+import com.oratakashi.wwm.guard.domain.models.Outcome
+import com.oratakashi.wwm.guard.domain.models.ReportedIncident
+import com.oratakashi.wwm.guard.domain.models.RestoreResult
 import com.oratakashi.wwm.guard.domain.repository.AppInfo
 import com.oratakashi.wwm.guard.domain.repository.DaemonLauncher
 import com.oratakashi.wwm.guard.domain.repository.DeviceStateRepository
@@ -65,6 +65,7 @@ class FakeGuard : GuardRepository, DaemonLauncher {
         note("configure $paused $autoUpdate $language")
     override suspend fun acknowledge(upTo: Long) = note("ack $upTo")
     override suspend fun history() = Outcome.Ok(emptyList<HistoryLine>())
+    override suspend fun clearHistory() = note("clear history")
     override suspend fun log() = Outcome.Ok("")
     override suspend fun switchVersion() = note("switch")
     override suspend fun stop() = note("stop")

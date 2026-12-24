@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -99,6 +100,15 @@ fun FluentCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
     content = content,
 )
 
+/** One card for several rows, with a line between them. */
+@Composable
+fun <T> FluentListCard(items: List<T>, row: @Composable (T) -> Unit) = Column(Modifier.card()) {
+    items.forEachIndexed { i, item ->
+        if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(GuardTheme.colors.border))
+        row(item)
+    }
+}
+
 @Composable
 fun FluentButton(
     text: String,
@@ -107,6 +117,7 @@ fun FluentButton(
     modifier: Modifier = Modifier,
     /** As wide as [modifier] makes it (dialog footers). */
     wide: Boolean = false,
+    icon: ImageVector? = null,
     onClick: () -> Unit,
 ) {
     val colors = GuardTheme.colors
@@ -136,7 +147,11 @@ fun FluentButton(
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
-            FluentText(text, color = if (style == ButtonStyle.Accent) colors.accentForeground else colors.foreground)
+            val color = if (style == ButtonStyle.Accent) colors.accentForeground else colors.foreground
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                icon?.let { FluentIcon(it, color = color, size = 16.dp) }
+                FluentText(text, color = color)
+            }
         }
     }
 }

@@ -23,7 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oratakashi.wwm.guard.R
-import com.oratakashi.wwm.guard.domain.model.RestoreResult
+import com.oratakashi.wwm.guard.domain.models.RestoreResult
 import com.oratakashi.wwm.guard.presentation.common.EverySecondOnScreen
 import com.oratakashi.wwm.guard.presentation.common.Page
 import com.oratakashi.wwm.guard.presentation.common.message

@@ -1,24 +1,30 @@
 package com.oratakashi.wwm.guard
 
-import com.oratakashi.wwm.guard.domain.model.AppRelease
-import com.oratakashi.wwm.guard.domain.model.DaemonLink
-import com.oratakashi.wwm.guard.domain.model.GuardError
-import com.oratakashi.wwm.guard.domain.model.Outcome
-import com.oratakashi.wwm.guard.domain.model.RestoreResult
+import com.oratakashi.wwm.guard.domain.models.AppRelease
+import com.oratakashi.wwm.guard.domain.models.DaemonLink
+import com.oratakashi.wwm.guard.domain.models.Done
+import com.oratakashi.wwm.guard.domain.models.GuardError
+import com.oratakashi.wwm.guard.domain.models.HistoryLine
+import com.oratakashi.wwm.guard.domain.models.Outcome
+import com.oratakashi.wwm.guard.domain.models.RestoreResult
+import com.oratakashi.wwm.guard.domain.models.then
 import com.oratakashi.wwm.guard.domain.repository.GuardRepository
 import com.oratakashi.wwm.guard.domain.usecase.ConnectGuard
 import com.oratakashi.wwm.guard.domain.usecase.EnsureDaemonRunning
 import com.oratakashi.wwm.guard.domain.usecase.ReportStatus
 import com.oratakashi.wwm.guard.domain.usecase.SyncDaemon
+import com.oratakashi.wwm.guard.presentation.history.HistoryState
+import com.oratakashi.wwm.guard.presentation.history.HistoryViewModel
 import com.oratakashi.wwm.guard.presentation.home.HomeViewModel
 import com.oratakashi.wwm.guard.presentation.settings.SettingsViewModel
+import com.oratakashi.wwm.guard.theme.component.titleShrink
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -101,5 +107,39 @@ class ReleasePresentationTest {
         assertNull(model.state.value.restored)
         assertFalse(model.state.value.busy)
         assertEquals(GuardError.DaemonUnavailable, model.state.value.error)
+    }
+
+    @Test
+    fun theHistoryIsReadAgainOnceItIsCleared() = runTest {
+        val fake = FakeGuard().apply { running = true }
+        val links = MutableStateFlow<DaemonLink>(DaemonLink.Connected(status()))
+        var lines = listOf(HistoryLine(1, "old"), HistoryLine(2, "new"))
+        val guard = object : GuardRepository by fake {
+            override val link = links
+            override suspend fun history() = Outcome.Ok(lines)
+            override suspend fun clearHistory() = fake.clearHistory().then { lines = emptyList(); Done }
+        }
+        val model = HistoryViewModel(guard)
+        backgroundScope.launch { model.state.collect {} }
+        runCurrent()
+        val before = HistoryState.Content.Lines(lines.asReversed())
+        assertEquals(HistoryState(before, lastCheck = 50), model.state.value)
+
+        // It failed: nothing on the screen may look cleared.
+        fake.running = false
+        model.clear()
+        runCurrent()
+        assertEquals(HistoryState(before, 50, error = GuardError.DaemonUnavailable), model.state.value)
+
+        fake.running = true
+        model.clear()
+        runCurrent()
+        assertEquals(HistoryState(HistoryState.Content.Lines(emptyList()), 50), model.state.value)
+    }
+
+    @Test
+    fun theTitleShrinksWithTheScrollAndStops() {
+        assertEquals(listOf(0f, 0.5f, 1f, 1f), listOf(0, 20, 40, Int.MAX_VALUE).map { titleShrink(it, 40) })
+        assertEquals(0f, titleShrink(5, 0), 0f)
     }
 }

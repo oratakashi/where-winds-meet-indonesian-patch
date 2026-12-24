@@ -1,7 +1,7 @@
 package com.oratakashi.wwm.guard.domain.repository
 
-import com.oratakashi.wwm.guard.domain.model.LastSeen
-import com.oratakashi.wwm.guard.domain.model.ReportedIncident
+import com.oratakashi.wwm.guard.domain.models.LastSeen
+import com.oratakashi.wwm.guard.domain.models.ReportedIncident
 import kotlinx.coroutines.flow.Flow
 
 interface PreferencesRepository {

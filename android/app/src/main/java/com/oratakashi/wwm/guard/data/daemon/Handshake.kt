@@ -1,5 +1,8 @@
 package com.oratakashi.wwm.guard.data.daemon
 
+import com.oratakashi.wwm.guard.data.models.Challenge
+import com.oratakashi.wwm.guard.data.models.DaemonAddress
+import com.oratakashi.wwm.guard.data.models.Proof
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyFactory

@@ -113,6 +113,12 @@
     <string name="force_title">Pasang paksa?</string>
     <string name="force_text">Pasang rilis terbaru walau versi file game tidak dikenali? Lakukan ini hanya kalau game sudah versi terbaru, misalnya file itu patch lama yang dipasang manual. File yang ada sekarang disimpan sebagai cadangan.</string>
     <string name="history_empty">Belum ada kejadian.</string>
+    <string name="history_empty_hint">Setiap kali patch dipasang, dipulihkan, atau gagal, catatannya muncul di sini.</string>
+    <string name="history_not_checked">Belum diperiksa</string>
+    <string name="history_clear">Hapus riwayat</string>
+    <string name="history_clear_title">Hapus semua riwayat?</string>
+    <string name="history_clear_text">Riwayat yang dihapus tidak bisa dikembalikan.</string>
+    <string name="history_clear_button">Hapus</string>
     <string name="history_off">Riwayat disimpan oleh penjaga. Sambungkan dulu dari Beranda untuk melihatnya.</string>
     <string name="settings_guard">Penjaga</string>
     <string name="settings_pause">Jeda penjaga</string>

@@ -1,10 +1,10 @@
 package com.oratakashi.wwm.guard.data
 
 import com.oratakashi.wwm.guard.data.settings.PreferencesStore
-import com.oratakashi.wwm.guard.domain.model.Change
-import com.oratakashi.wwm.guard.domain.model.LastSeen
-import com.oratakashi.wwm.guard.domain.model.Notice
-import com.oratakashi.wwm.guard.domain.model.ReportedIncident
+import com.oratakashi.wwm.guard.domain.models.Change
+import com.oratakashi.wwm.guard.domain.models.LastSeen
+import com.oratakashi.wwm.guard.domain.models.Notice
+import com.oratakashi.wwm.guard.domain.models.ReportedIncident
 import com.oratakashi.wwm.guard.incident
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

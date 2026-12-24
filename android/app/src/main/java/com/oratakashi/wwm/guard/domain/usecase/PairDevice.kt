@@ -1,8 +1,8 @@
 package com.oratakashi.wwm.guard.domain.usecase
 
-import com.oratakashi.wwm.guard.domain.model.GuardError
-import com.oratakashi.wwm.guard.domain.model.Outcome
-import com.oratakashi.wwm.guard.domain.model.then
+import com.oratakashi.wwm.guard.domain.models.GuardError
+import com.oratakashi.wwm.guard.domain.models.Outcome
+import com.oratakashi.wwm.guard.domain.models.then
 import com.oratakashi.wwm.guard.domain.repository.PairingRepository
 
 /** Pairs with the code from the system dialog, then starts the daemon. */

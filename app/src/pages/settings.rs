@@ -1,6 +1,6 @@
 //! Settings: language, autostart, translation and app updates, pause, and putting the
 //! original files back. One card per setting, grouped as in Windows Settings.
-use crate::fluent::{Button, Radio, Toggle, caption, card, card_row, glyph, group, group_title, page_title};
+use crate::fluent::{Button, Radio, Toggle, caption, card, card_row, glyph, group, group_title};
 use crate::i18n::{self, Lang};
 use crate::model::TaskKind;
 use crate::state::{AppState, Confirm};
@@ -30,7 +30,6 @@ pub fn render(state: &Entity<AppState>, cx: &mut App) -> Vec<AnyElement> {
 
     let (restore, check) = (state.clone(), state.clone());
     vec![
-        page_title(t!("common.settings"), cx).into_any_element(),
         group(group_title(t!("settings.group.general")))
             .child(language(state, cx))
             .child(switch(

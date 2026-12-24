@@ -2,7 +2,7 @@ package com.oratakashi.wwm.guard.presentation.setup
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.oratakashi.wwm.guard.domain.model.DeviceReadiness
+import com.oratakashi.wwm.guard.domain.models.DeviceReadiness
 import com.oratakashi.wwm.guard.domain.repository.DeviceStateRepository
 import com.oratakashi.wwm.guard.domain.repository.PairingRepository
 import kotlinx.coroutines.flow.MutableStateFlow

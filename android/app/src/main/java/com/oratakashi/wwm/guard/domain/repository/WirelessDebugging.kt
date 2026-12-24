@@ -1,6 +1,6 @@
 package com.oratakashi.wwm.guard.domain.repository
 
-import com.oratakashi.wwm.guard.domain.model.Outcome
+import com.oratakashi.wwm.guard.domain.models.Outcome
 
 /** The switch of Wireless debugging. The app may only use it when the user allowed that. */
 interface WirelessDebugging {

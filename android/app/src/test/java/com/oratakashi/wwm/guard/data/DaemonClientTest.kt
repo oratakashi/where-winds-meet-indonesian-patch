@@ -1,28 +1,28 @@
 package com.oratakashi.wwm.guard.data
 
-import com.oratakashi.wwm.guard.data.daemon.DaemonAddress
 import com.oratakashi.wwm.guard.data.daemon.DaemonConnection
 import com.oratakashi.wwm.guard.data.daemon.DaemonGuardRepository
 import com.oratakashi.wwm.guard.data.daemon.Handshake
-import com.oratakashi.wwm.guard.data.daemon.Request
-import com.oratakashi.wwm.guard.data.daemon.SnapshotDto
-import com.oratakashi.wwm.guard.data.daemon.StartReply
 import com.oratakashi.wwm.guard.data.daemon.Transcript
 import com.oratakashi.wwm.guard.data.daemon.readFrame
 import com.oratakashi.wwm.guard.data.daemon.wireJson
-import com.oratakashi.wwm.guard.domain.model.AppRelease
-import com.oratakashi.wwm.guard.domain.model.Change
-import com.oratakashi.wwm.guard.domain.model.DaemonLink
-import com.oratakashi.wwm.guard.domain.model.Done
-import com.oratakashi.wwm.guard.domain.model.FileChange
-import com.oratakashi.wwm.guard.domain.model.GameState
-import com.oratakashi.wwm.guard.domain.model.GuardError
-import com.oratakashi.wwm.guard.domain.model.GuardTask
-import com.oratakashi.wwm.guard.domain.model.GuardedFile
-import com.oratakashi.wwm.guard.domain.model.HistoryLine
-import com.oratakashi.wwm.guard.domain.model.Incident
-import com.oratakashi.wwm.guard.domain.model.Outcome
-import com.oratakashi.wwm.guard.domain.model.RestoreResult
+import com.oratakashi.wwm.guard.data.models.DaemonAddress
+import com.oratakashi.wwm.guard.data.models.Request
+import com.oratakashi.wwm.guard.data.models.SnapshotDto
+import com.oratakashi.wwm.guard.data.models.StartReply
+import com.oratakashi.wwm.guard.domain.models.AppRelease
+import com.oratakashi.wwm.guard.domain.models.Change
+import com.oratakashi.wwm.guard.domain.models.DaemonLink
+import com.oratakashi.wwm.guard.domain.models.Done
+import com.oratakashi.wwm.guard.domain.models.FileChange
+import com.oratakashi.wwm.guard.domain.models.GameState
+import com.oratakashi.wwm.guard.domain.models.GuardError
+import com.oratakashi.wwm.guard.domain.models.GuardTask
+import com.oratakashi.wwm.guard.domain.models.GuardedFile
+import com.oratakashi.wwm.guard.domain.models.HistoryLine
+import com.oratakashi.wwm.guard.domain.models.Incident
+import com.oratakashi.wwm.guard.domain.models.Outcome
+import com.oratakashi.wwm.guard.domain.models.RestoreResult
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.util.Base64
@@ -97,8 +97,8 @@ class DaemonClientTest {
             Request(1, "ack_events", upTo = 3), Request(1, "set_config", paused = true),
             Request(1, "set_config", autoUpdate = false), Request(1, "set_config", lang = "en"),
             Request(1, "force_install", dir = "/storage/emulated/0/Android/data/x"), Request(1, "restore"),
-            Request(1, "close_game_and_install"), Request(1, "history"), Request(1, "read_log"),
-            Request(1, "reexec"), Request(1, "shutdown"),
+            Request(1, "close_game_and_install"), Request(1, "history"), Request(1, "clear_history"),
+            Request(1, "read_log"), Request(1, "reexec"), Request(1, "shutdown"),
         )
         assertEquals(contract.getValue("commands").jsonArray.toList(), ours.map(::json))
     }
@@ -142,7 +142,8 @@ class DaemonClientTest {
             assertEquals(Outcome.Ok(RestoreResult(listOf("a"), listOf("b: c"), restartGame = true)), repo.restore())
             assertEquals(Outcome.Ok("satu\ndua"), repo.log())
             assertEquals(Done, repo.acknowledge(3))
-            assertEquals(listOf("snapshot", "check_now", "history", "restore", "read_log", "ack_events"), d.requests)
+            assertEquals(Done, repo.clearHistory())
+            assertEquals(listOf("snapshot", "check_now", "history", "restore", "read_log", "ack_events", "clear_history"), d.requests)
         }
         assertEquals(off, repo.status())
         assertEquals(off, repo.checkNow())

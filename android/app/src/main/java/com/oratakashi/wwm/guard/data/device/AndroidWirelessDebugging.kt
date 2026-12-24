@@ -7,9 +7,9 @@ import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import com.oratakashi.wwm.guard.data.adb.AdbTransport
-import com.oratakashi.wwm.guard.domain.model.Done
-import com.oratakashi.wwm.guard.domain.model.GuardError
-import com.oratakashi.wwm.guard.domain.model.Outcome
+import com.oratakashi.wwm.guard.domain.models.Done
+import com.oratakashi.wwm.guard.domain.models.GuardError
+import com.oratakashi.wwm.guard.domain.models.Outcome
 import com.oratakashi.wwm.guard.domain.repository.WirelessDebugging
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers

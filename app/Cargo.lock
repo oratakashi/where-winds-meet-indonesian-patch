@@ -6840,7 +6840,7 @@ dependencies = [
 
 [[package]]
 name = "wwm-guardd"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "base64",
  "libc",
@@ -6855,7 +6855,7 @@ dependencies = [
 
 [[package]]
 name = "wwm-patch-guard"
-version = "0.7.3"
+version = "0.7.4"
 dependencies = [
  "async-channel",
  "auto-launch",
