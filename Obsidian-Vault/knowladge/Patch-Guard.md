@@ -65,7 +65,7 @@ app/src/
   shell/         tray (tray-icon), single instance (named mutex + event), autostart, system
   fluent/        WinUI 3 look-alike controls (Button, Toggle, Radio, status label, card rows, info bar)
   pages/         Home, Settings, History
-app/crates/guard-core/   no UI, no OS integration; shared with the planned Android version
+app/crates/guard-core/   no UI, no OS integration; shared with the Android version
   build/         build script: checks locales/*.json against the code of every crate
   src/
     guard.rs     install/restore rules
@@ -76,7 +76,7 @@ app/crates/guard-core/   no UI, no OS integration; shared with the planned Andro
                  state, hashes, caches)
     model.rs     profiles, clients and their locale folders, manifest, events
     i18n.rs      UI language, t! / tf!
-app/crates/guardd/       the Android daemon (phase 2, not released yet); design and protocol:
+app/crates/guardd/       the Android daemon; design and protocol:
                  docs/Patch-Guard-Android-Plan.md §5-7; build: sh tools/build_guardd.sh
 ```
 
@@ -100,8 +100,11 @@ Built by `.github/workflows/release-patch.yml` on every push to `main` (rolling 
 | `wwm-patch-guard-setup.exe` | `build-app` job (cargo-packager NSIS) | the installer, only rebuilt when `app/` changed or `build_app` is dispatched |
 | `wwm-patch-guard-setup.exe.sig` | `sign` job | installer signature |
 | `patch-guard-update.json` (+ `.sig`) | `sign` job | `{version, name, sha256, size, signature, notes, pub_date}` for the self-update |
+| `wwm-patch-guard.apk` | `build-android` (`android-ci.yml`), signed in `sign` | the Android app (beta); only rebuilt when it changed or `build_android` is dispatched |
+| `patch-guard-android.json` (+ `.sig`) | `sign` job | `{version_code, version}`: `guardd` reads it with the manifest, the app then offers the download |
 
-Jobs (since v0.6.1): `changes` → `build-app` (Windows, optional) and `build-patch` (Ubuntu) build
+Jobs (since v0.6.1): `changes` → `build-app` (Windows, optional), `build-android` (Ubuntu, optional,
+a failure does not stop the release) and `build-patch` (Ubuntu) build
 **without any secret** and upload unsigned artifacts → `sign` (environment `release`, no checkout,
 no cache, pinned `cargo-packager@0.11.8`) signs them → `publish` (`contents: write`) uploads.
 
@@ -152,6 +155,21 @@ the installer, its `.sig` and `patch-guard-update.json(.sig)` from the previous 
   installed copy must be reinstalled by hand from a build with new keys.
 - Why it is required, not optional: the manifest's hashes decide what gets written into the game
   folder, and the installer runs on the player's PC. A signature ties both to the owner's key.
+
+### APK signing key (Android)
+
+- Keystore made 2026-12-24 with `keytool` (RSA 4096, PKCS12, alias `patch-guard`, valid until 2076). It is only on
+  the owner's PC: `~\.wwm-patch-guard\android-release.p12` + `android-release.password`
+  (`android-release.p12.base64` is the same keystore as text for the secret). **Copy both to offline
+  storage**: without them no update can be installed over an existing app, every user has to
+  uninstall and pair again.
+- CI: secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` of the environment `release`, used
+  only by the `sign` job. Without them the release goes out without a new APK (a warning in the run).
+  The certificate's SHA-256 is pinned as `ANDROID_CERT` in `release-patch.yml`, so an APK signed with
+  another key is never published.
+- A debug build has another key: uninstall it before installing the released APK.
+- Google's developer verification does not cover APKs downloaded directly yet; the global rollout is
+  planned for 2027. Then: register ($25, identity check) or let users turn on Android's "advanced flow".
 
 ## Self-update (v0.5+)
 

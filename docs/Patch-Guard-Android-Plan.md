@@ -1,6 +1,6 @@
 # Plan: WWM Patch Guard untuk Android
 
-Status: **Fase 0–2 selesai, Fase 3 dan 4 sedang diuji** (2026-12-24). Status tiap fase ada di [bagian 12](#12-fase-pengerjaan).
+Status: **Fase 0–4 selesai dibuat, Fase 5 (rilis beta) berjalan** (2026-12-24). Status tiap fase ada di [bagian 12](#12-fase-pengerjaan).
 Hal yang masih berupa dugaan ditandai **[uji P0-x]** dan merujuk ke tabel di [Fase 0](#fase-0--uji-kelayakan-di-hp).
 
 ## 1. Tujuan
@@ -769,11 +769,11 @@ Risiko yang harus dijelaskan ke pengguna saat setup:
 
 ## 10. Build, CI, dan rilis
 
-**Build lokal:** Android SDK, NDK r28+, `cargo-ndk`, target Rust `aarch64-linux-android`. Task Gradle
-`buildGuardd` menjalankan `cargo ndk` lalu menyalin hasilnya ke `jniLibs`.
+**Build lokal:** Android SDK, NDK r28+, target Rust `aarch64-linux-android`. Task Gradle
+`buildGuardd` menjalankan `tools/build_guardd.sh` lalu menyalin hasilnya ke `jniLibs`.
 
 **CI PR (`android-ci.yml`, ubuntu):** test `guard-core` dan `guardd`, unit test Kotlin (termasuk
-`verify()` Koin), lint, dan `assembleDebug`. Action di-pin ke commit SHA seperti workflow lain.
+`verify()` Koin), lint, dan `assembleRelease`. Workflow yang sama dipanggil saat rilis. Action di-pin ke commit SHA seperti workflow lain.
 
 **Rilis (`release-patch.yml`):**
 1. Filter `android` baru: `android/**`, `app/crates/**`, `app/locales/**`, `app/signing/**`, `app/Cargo.*`.
@@ -791,9 +791,9 @@ Risiko yang harus dijelaskan ke pengguna saat setup:
 **Update app:** v1 hanya memberi tahu ada versi baru dan membuka halaman unduhan. Pemasangan dari dalam
 app lewat `PackageInstaller` menyusul. Daemon tidak akan memasang APK diam-diam, walaupun UID `shell` bisa.
 
-**Verifikasi developer Google:** aturannya dijadwalkan mulai bertahap di Indonesia pada 30 September 2026,
-tetapi [dokumentasinya](https://developer.android.com/developer-verification) belum konsisten soal APK
-dari luar toko. Akun gratis dibatasi 50 perangkat; distribusi penuh berbiaya $25. Tanpa registrasi,
+**Verifikasi developer Google:** berlaku di Indonesia sejak 30 September 2026, tetapi hanya untuk toko
+tertentu; APK yang diunduh langsung [belum terkena](https://developer.android.com/developer-verification/guides/faq)
+sampai perluasan global pada 2027 (dicek 2026-12-24). Akun gratis dibatasi 50 perangkat; distribusi penuh berbiaya $25. Tanpa registrasi,
 pengguna mungkin harus melewati "advanced flow" yang punya masa tunggu satu hari.
 
 ## 11. Pengujian
@@ -1024,6 +1024,10 @@ Catatan:
 CI, tanda tangan APK, beta terbatas, README, halaman vault, serta `CLAUDE.md` dan `AGENTS.md`
 bersamaan. **Selesai jika:** beta melewati minimal satu update game sungguhan.
 
+Keputusan 2026-12-24: tidak lewat Google Play; APK berlabel **beta** di rilis `latest` bersama app Windows.
+Registrasi developer Google ditunda sampai aturan globalnya mulai (2027). Build Android yang gagal tidak menahan
+rilis patch. Belum teruji: semalaman tanpa USB, update game sungguhan, dan merek selain Samsung.
+
 Fase 1 bisa berjalan tanpa menunggu Fase 0, tetapi manfaatnya kecil kalau Fase 0 gagal.
 
 ## 13. Risiko
@@ -1055,6 +1059,6 @@ Fase 1 bisa berjalan tanpa menunggu Fase 0, tetapi manfaatnya kecil kalau Fase 0
 ### Masih dibutuhkan dari pemilik repo
 
 1. **Registrasi developer Google:** daftar distribusi penuh ($25, identitas pemilik terverifikasi) atau
-   biarkan pengguna memakai advanced flow? Dibutuhkan sebelum Fase 5.
+   biarkan pengguna memakai advanced flow? Ditunda sampai 2027 (lihat Fase 5).
 2. **Penguji tambahan** dengan HP Xiaomi, Oppo/Realme, dan Android 11–13. Dibutuhkan sebelum Fase 3 selesai,
    karena syaratnya berhasil di minimal tiga merek.

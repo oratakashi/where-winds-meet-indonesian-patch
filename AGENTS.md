@@ -275,7 +275,7 @@ context — only use one if the user explicitly asks for it by name.
   `translate_words_map_*` files in one pass, in memory (no intermediate per-file JSONL needed).
 - `tools/make_manifest.py` — writes `manifest.json` (original + patched sha256 per file, plus the
   release zip's sha256/size under `archive`) next to `patch_all.py`'s output. Each release carries
-  only that zip (patched files, flat) + `manifest.json` (+ on `latest`, the Patch Guard installer);
+  only that zip (patched files, flat) + `manifest.json` (+ on `latest`, the Patch Guard installer and APK);
   the workflows delete any other asset. The
   Patch Guard app (`app/`) uses `original_sha256` as the only proof that a build matches the files
   installed in a game folder, so it must always be computed from the binary `patch_all.py` read.
@@ -284,7 +284,7 @@ context — only use one if the user explicitly asks for it by name.
   pinned exactly — pre-1.0 API) with no WebView2; v0.3 and earlier were Tauri + Leptos
   (`docs/Patch-Guard-GPUI-Plan.md` has the migration). It needs no codec: it compares sha256
   hashes against the release `manifest.json` and copies files. `app/` is a Cargo
-  workspace: the rules shared with the planned Android version (`docs/Patch-Guard-Android-Plan.md`)
+  workspace: the rules shared with the Android version (`android/`, below)
   are in `app/crates/guard-core` (`guard.rs` rules, `host.rs` the per-platform "can this file be
   replaced now?", `store.rs`, `remote.rs`, `signature.rs`, `model.rs`, `i18n.rs`; no UI or OS
   integration, and it must keep building on Linux) and `app/src/lib.rs` re-exports them as
@@ -342,6 +342,21 @@ context — only use one if the user explicitly asks for it by name.
   In **debug builds only**, `WWM_PATCH_GUARD_BASE_URL` / `WWM_PATCH_GUARD_DATA_DIR` /
   `WWM_PATCH_GUARD_PUBKEY` point it at a local release server / data folder / test key; release
   builds ignore them and download over https only.
+- `android/` — **Patch Guard for Android** (beta; Kotlin, Compose without Material, no Google Play;
+  design in `docs/Patch-Guard-Android-Plan.md`). One Gradle module, layers are packages under
+  `com.oratakashi.wwm.guard` (`domain`/`data`/`presentation`/`background`/`theme`/`text`/`di`; the
+  import rules are in `ArchitectureTest`), **one file per class** (a screen's state may stay with its
+  view model). The app only pairs, starts the daemon `app/crates/guardd` over ADB and shows its
+  state; the daemon does everything with files and downloads. Gradle builds the daemon itself and
+  needs JDK 21, the Android SDK and the NDK (r28+): `./gradlew testDebugUnitTest lintDebug
+  assembleDebug` in `android/`. Both sides test against `app/crates/guardd/testdata/contract.json`.
+  Release: raise `versionCode` + `versionName` in `android/app/build.gradle.kts` (and the version of
+  `guardd` when it changed, or a running daemon is not replaced). `android-ci.yml` tests and builds
+  PRs; `release-patch.yml` calls it, signs the APK in its `sign` job (environment secrets
+  `ANDROID_KEYSTORE_BASE64`/`ANDROID_KEYSTORE_PASSWORD`, certificate pinned as `ANDROID_CERT`) and
+  attaches `wwm-patch-guard.apk` + `patch-guard-android.json(.sig)` to `latest`. A failed Android
+  build does not hold back the patch. JitPack libraries are pinned by hash in
+  `android/gradle/verification-metadata.xml`.
 - `tools/profiles.json` — per-profile paths/variants/dumps/phases (`global`, `cn`), loaded by
   `tools/profiles.py` and by `wwm`; `--profile` on
   every tool. `tools/bridge.py` — the global→CN keyHash/text bridge.
@@ -443,8 +458,9 @@ survived; it is only replaced by a Steam depot update.
 
 **Game v2.5 moved the folder on the official launcher** (checked on `wwm_lite`, 2026-12-10): base and
 `_diff` are in `LocalData\Patch\HD\oversea\v2\locale\`, and `HD\oversea\locale\` only keeps
-`patch_version.json`. A repacked v2 file loads and stays patched across launches. Steam and Android
-have not been checked on v2.5 yet; the paths in this section are the v2.4 ones.
+`patch_version.json`. A repacked v2 file loads and stays patched across launches. Android moved to
+`.../HD/oversea/v2/locale/` too (checked 2026-12-23; same files as on PC). Steam has not been
+checked on v2.5 yet; the paths in this section are the v2.4 ones.
 
 **Practical implication**:
 

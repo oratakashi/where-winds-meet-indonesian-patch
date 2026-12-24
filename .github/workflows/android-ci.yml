@@ -1,0 +1,57 @@
+name: android-ci
+
+# Tests + builds the Android app of Patch Guard (android/). On pull requests, and called by
+# release-patch.yml, so what is released went through the same checks. The APK is not signed
+# here: only the `sign` job of release-patch.yml has the key.
+
+on:
+  pull_request:
+    paths:
+      - "android/**"
+      - "app/crates/**"
+      - "app/locales/**"
+      - "app/signing/**"
+      - "app/src/fluent/theme.rs"
+      - "app/Cargo.*"
+      - "tools/build_guardd.sh"
+      - ".github/workflows/android-ci.yml"
+  workflow_call: {}
+
+concurrency:
+  group: android-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: app
+          key: android
+
+      # Java, the Android SDK and the NDK come with the runner image. Its default NDK is too old
+      # for 16 KB pages. The JitPack libraries are checked against gradle/verification-metadata.xml.
+      - name: Test, lint and build
+        working-directory: android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64" ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          ./gradlew testDebugUnitTest lintDebug assembleRelease --console=plain
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-unsigned
+          path: |
+            android/app/build/outputs/apk/release/app-release-unsigned.apk
+            android/app/build/outputs/apk/release/output-metadata.json
+          if-no-files-found: error

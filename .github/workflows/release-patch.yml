@@ -18,9 +18,16 @@ name: release-patch
 #                                  installer yang sudah ada di release dibiarkan. Begitu juga:
 #   - wwm-patch-guard-setup.exe.sig, patch-guard-update.json(.sig)
 #                               -> auto-update Patch Guard (versi, sha256, ukuran, tanda tangan)
+#   - wwm-patch-guard.apk, patch-guard-android.json(.sig)
+#                               -> Patch Guard Android (beta) + versinya, dibaca daemon untuk memberi
+#                                  tahu ada versi baru. Hanya di-build ulang kalau android/ atau crate
+#                                  yang dipakainya berubah (atau dispatch dengan build_android).
+#                                  Kalau build atau tanda tangannya gagal, sisanya tetap dirilis dan
+#                                  APK lama di release dibiarkan.
 #
 # Alur job (kunci tanda tangan hanya ada di job `sign`):
 #   changes -> build-app (opsional, windows, TANPA secret) ─┐
+#           -> build-android (opsional, android-ci.yml, TANPA secret; gagal = tetap rilis) ─┤
 #           -> build-patch (ubuntu, hanya keystream) ───────┴-> sign (environment `release`)
 #                                                              -> publish (contents: write)
 # Job `sign` tidak checkout repo dan tidak memakai cache: ia hanya menerima artifact hasil
@@ -35,6 +42,9 @@ name: release-patch
 # release: deployment branch hanya `main`, opsional required reviewer), bukan secret repo.
 # Public key-nya (aktif + cadangan) ada di app/signing/. Lihat Obsidian-Vault/knowladge/Patch-Guard.md
 # (bagian "Signing keys") untuk rotasi dan pencabutan.
+# APK: secret environment `release` ANDROID_KEYSTORE_BASE64 (keystore PKCS12) dan
+# ANDROID_KEYSTORE_PASSWORD. Sidik jari sertifikatnya dikunci di env ANDROID_CERT: APK dengan
+# kunci lain tidak bisa dipasang di atas app yang sudah ada, jadi tidak boleh terbit.
 #
 # Tooling: binary Rust `wwm` (default, di-cache per hash source rust/) dengan script Python
 # sebagai failsafe — lihat .github/actions/wwm-toolchain dan docs/Rust-Toolchain.md.
@@ -49,14 +59,20 @@ on:
       - "rust/**"
       - "wwm_locmap.py"
       - "app/**"
+      - "android/**"
       - ".github/actions/wwm-toolchain/**"
       - ".github/actions/wwm-keystream/**"
       - "cn/keystream_v2.bin.gpg"
       - ".github/workflows/release-patch.yml"
+      - ".github/workflows/android-ci.yml"
   workflow_dispatch:
     inputs:
       build_app:
         description: "Build ulang installer Patch Guard"
+        type: boolean
+        default: false
+      build_android:
+        description: "Build ulang APK Patch Guard Android"
         type: boolean
         default: false
       toolchain:
@@ -77,6 +93,10 @@ env:
   ZIP: wwm-indonesian-patch.zip
   APP_EXE: wwm-patch-guard-setup.exe
   APP_UPDATE: patch-guard-update.json
+  APK: wwm-patch-guard.apk
+  APK_INFO: patch-guard-android.json
+  # SHA-256 sertifikat keystore APK (publik).
+  ANDROID_CERT: 12ebbbd6400ca0344cac76da096c663765784fddd3398dfccc74986a9527be2d
   # Versi pasti: binary ini yang memegang kunci tanda tangan. Naikkan dengan sengaja.
   CARGO_PACKAGER: cargo-packager@0.11.8
 
@@ -88,6 +108,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       app: ${{ steps.filter.outputs.app == 'true' || inputs.build_app == true }}
+      android: ${{ steps.filter.outputs.android == 'true' || inputs.build_android == true }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -96,6 +117,14 @@ jobs:
           filters: |
             app:
               - "app/**"
+            android:
+              - "android/**"
+              - "app/crates/**"
+              - "app/locales/**"
+              - "app/signing/**"
+              - "app/Cargo.*"
+              - "tools/build_guardd.sh"
+              - ".github/workflows/android-ci.yml"
 
   build-app:
     needs: changes
@@ -150,12 +179,18 @@ jobs:
           path: app/${{ env.APP_EXE }}
           if-no-files-found: error
 
+  build-android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    uses: ./.github/workflows/android-ci.yml
+
   build-patch:
     needs: changes
     runs-on: ubuntu-latest
     outputs:
       progress: ${{ steps.progress.outputs.line }}
       app_version: ${{ steps.app.outputs.version }}
+      android_version: ${{ steps.app.outputs.android }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -214,7 +249,11 @@ jobs:
 
       - name: Patch Guard version
         id: app
-        run: echo "version=$(sed -n 's/^version = "\(.*\)"/\1/p' app/Cargo.toml | head -n1)" >> "$GITHUB_OUTPUT"
+        run: |
+          {
+            echo "version=$(sed -n 's/^version = "\(.*\)"/\1/p' app/Cargo.toml | head -n1)"
+            echo "android=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' android/app/build.gradle.kts)"
+          } >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -226,8 +265,9 @@ jobs:
 
   # Satu-satunya job yang memegang kunci. Tanpa checkout, tanpa cache, tanpa kode repo.
   sign:
-    needs: [changes, build-app, build-patch]
+    needs: [changes, build-app, build-android, build-patch]
     # build-app dilewati (app tidak berubah) = tetap rilis; build-app gagal = jangan rilis.
+    # build-android (beta) yang gagal tidak menahan patch dan app Windows.
     if: always() && needs.build-patch.result == 'success' && (needs.build-app.result == 'success' || needs.build-app.result == 'skipped')
     runs-on: ubuntu-latest
     environment: release
@@ -279,6 +319,42 @@ jobs:
           PY
             cargo packager signer sign "$APP_UPDATE"
           fi
+
+      # Di luar out/: APK tanpa tanda tangan tidak boleh ikut terbit.
+      - name: Download Android app
+        if: needs.build-android.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned
+          path: android
+
+      - name: Sign Android app
+        if: needs.build-android.result == 'success'
+        continue-on-error: true
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          CARGO_PACKAGER_SIGN_PRIVATE_KEY: ${{ secrets.PATCH_GUARD_SIGN_KEY }}
+          CARGO_PACKAGER_SIGN_PRIVATE_KEY_PASSWORD: ${{ secrets.PATCH_GUARD_SIGN_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::warning::secret ANDROID_KEYSTORE_BASE64/ANDROID_KEYSTORE_PASSWORD belum di-set (environment release): APK tidak dirilis"
+            exit 0
+          fi
+          ks="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$ks"' EXIT
+          (umask 077; printf %s "$KEYSTORE_BASE64" | base64 -d > "$ks")
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)
+          "$apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-pass env:KEYSTORE_PASSWORD \
+            --out "$APK" app-release-unsigned.apk
+          "$apksigner" verify --print-certs "$APK" | tee certs.txt
+          grep -qi "certificate SHA-256 digest: $ANDROID_CERT" certs.txt \
+            || { echo "::error::APK ditandatangani dengan kunci lain dari ANDROID_CERT"; exit 1; }
+          jq '.elements[0] | {version_code: .versionCode, version: .versionName}' output-metadata.json > "$APK_INFO"
+          cargo packager signer sign "$APK_INFO"
+          # Terakhir dan bersamaan: langkah yang gagal di tengah tidak meninggalkan apa pun.
+          mv "$APK" "$APK_INFO" "$APK_INFO.sig" ../out/
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -337,6 +413,13 @@ jobs:
             tidak bisa membaca rilis ini — install ulang sekali dari sini**; setelah itu update
             berikutnya otomatis.
 
+            ### WWM Patch Guard untuk Android (beta) — v${{ needs.build-patch.outputs.android_version }}
+
+            **`wwm-patch-guard.apk`** memasang ulang patch ini secara otomatis di Android 11 ke atas
+            (64-bit), tanpa root. Perlu Wi-Fi dan Wireless debugging untuk pemasangan pertama; app
+            memandu langkahnya. Masih **beta**: sejauh ini baru diuji di satu tablet Samsung. Panduan:
+            [README — Patch Guard untuk Android](https://github.com/oratakashi/where-winds-meet-indonesian-patch#auto-reinstall--wwm-patch-guard-for-android-beta).
+
             ---
 
             ## Support & Donation
@@ -362,6 +445,9 @@ jobs:
             dist/${{ env.APP_EXE }}.sig
             dist/${{ env.APP_UPDATE }}
             dist/${{ env.APP_UPDATE }}.sig
+            dist/${{ env.APK }}
+            dist/${{ env.APK_INFO }}
+            dist/${{ env.APK_INFO }}.sig
 
       # softprops tidak menghapus asset lama: buang semua yang bukan zip/manifest/installer/
       # file auto-update (mis. file translate_words_map_* mentah dari rilis sebelumnya).
@@ -372,7 +458,7 @@ jobs:
         run: |
           gh release view latest --json assets --jq '.assets[].name' | while read -r name; do
             case "$name" in
-              "$ZIP"|manifest.json|manifest.json.sig|"$APP_EXE"|"$APP_EXE.sig"|"$APP_UPDATE"|"$APP_UPDATE.sig") ;;
+              "$ZIP"|manifest.json|manifest.json.sig|"$APP_EXE"|"$APP_EXE.sig"|"$APP_UPDATE"|"$APP_UPDATE.sig"|"$APK"|"$APK_INFO"|"$APK_INFO.sig") ;;
               *) echo "deleting $name"; gh release delete-asset latest "$name" --yes ;;
             esac
           done
