@@ -1,6 +1,6 @@
 # Plan: Patch Guard untuk Android 7–10 (tanpa ADB)
 
-Status: **rencana, belum ada kode** (2026-12-24). Melengkapi [plan utama](Patch-Guard-Android-Plan.md), yang
+Status: **Fase R selesai, L0–L3 belum ada kode** (2026-12-24). Melengkapi [plan utama](Patch-Guard-Android-Plan.md), yang
 berlaku untuk Android 11 ke atas. Memuat juga [refactor kecil](#fase-r--refactor-kecil-sebelum-l1) untuk semua versi dan desktop. Hal yang masih dugaan ditandai **[uji L0-x]**, lihat [Fase L0](#fase-l0--uji-kelayakan).
 
 ## 1. Kesimpulan
@@ -184,14 +184,14 @@ Murni pemindahan, tanpa perubahan perilaku. Nama field JSON tidak berubah, jadi 
 #### R-2 Judul halaman saat digulir
 
 **Android:** judul besar mengecil ke bar atas saat halaman digulir, seperti `LargeTopAppBar` di Material. App ini
-tidak memakai Material, jadi dibuat komponen `FluentLargeTitle` di `theme/component` dengan `NestedScrollConnection`:
+tidak memakai Material, jadi dibuat komponen sendiri: `FluentTitledPage` di `theme/component/LargeTitle.kt`, yang membaca posisi gulir:
 
 - Ukuran huruf berubah mengikuti gulir, dari gaya `title` ke `bodyStrong`; bar yang mengecil tetap menempel di atas
   dengan latar solid dan garis tipis di bawahnya.
 - Judul membesar lagi hanya saat halaman kembali ke paling atas.
 - Dipasang di `Page`, sehingga Beranda, Pengaturan, Setup, dan layar kejadian ikut sekaligus. Riwayat memakai
   `LazyColumn`, jadi memakai komponen yang sama secara langsung.
-- Halaman yang isinya pendek tidak ikut mengecil. Judul panjang di layar kejadian dipotong dengan elipsis saat kecil.
+- Halaman yang isinya pendek tidak ikut mengecil. Judul panjang di layar kejadian tetap utuh, dua baris bila perlu.
 - Tetap satu heading untuk TalkBack. Gulir otomatis ke atas saat ada jawaban baru juga harus membesarkan judul lagi.
 
 **Desktop:** judul menempel di atas, ukurannya tetap. Di `app/src/app.rs`, judul dikeluarkan dari area gulir `main`

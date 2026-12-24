@@ -35,6 +35,9 @@ interface GuardRepository {
 
     suspend fun history(): Outcome<List<HistoryLine>>
 
+    /** Open incidents stay. */
+    suspend fun clearHistory(): Outcome<Unit>
+
     suspend fun log(): Outcome<String>
 
     /** Continue as the daemon of the installed app version. */

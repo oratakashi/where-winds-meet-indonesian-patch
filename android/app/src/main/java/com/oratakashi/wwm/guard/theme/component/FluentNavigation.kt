@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -69,7 +70,9 @@ fun FluentNavigation(title: String, items: List<NavigationItem>, content: @Compo
                 }
                 val c = GuardTheme.colors
                 val page = RoundedCornerShape(topStart = 8.dp)
-                Box(Modifier.weight(1f).fillMaxHeight().background(c.layer, page).border(1.dp, c.border, page)) { body() }
+                Box(Modifier.weight(1f).fillMaxHeight().clip(page).background(c.layer).border(1.dp, c.border, page)) {
+                    CompositionLocalProvider(LocalPageLayer provides c.layer) { body() }
+                }
             }
         }
     }

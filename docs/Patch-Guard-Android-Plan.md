@@ -316,6 +316,7 @@ membuktikan daemon ke app, padahal yang lebih penting adalah membuktikan app ke 
 | `restore` | – | Mengaktifkan jeda dulu, lalu memulihkan. Status game dicek untuk tiap file; `restart_game` di jawaban berarti game terbuka saat pemulihan, dan `failed` berisi file yang tidak sempat dipulihkan. Hanya file yang isinya patch kita; file asli yang lebih baru dibiarkan |
 | `close_game_and_install` | – | Hanya dari ketukan pengguna |
 | `history` | – | Riwayat, dalam bahasa yang sedang dipakai. Rincian kegagalan tetap dalam bahasa saat kejadian |
+| `clear_history` | – | Mengosongkan riwayat. Kejadian yang masih terbuka tetap ada. Sejak `guardd` 0.4.0 |
 | `read_log` | – | Untuk laporan bug |
 | `reexec`, `shutdown` | – | Siklus hidup |
 
@@ -746,7 +747,7 @@ Isinya menjawab empat hal: file mana yang ditimpa, kapan, apakah pengguna harus 
 |---|---|
 | Setup | Langkah pairing, izin notifikasi, petunjuk khusus Xiaomi, Oppo, dan Samsung |
 | Beranda | Status daemon dan tiap file, progres, "Periksa sekarang", "Tutup game dan pasang" |
-| Riwayat | Log dari daemon |
+| Riwayat | Log dari daemon per hari, waktu cek terakhir, hapus riwayat |
 | Pengaturan | Jeda, update otomatis, mode setelah reboot, bahasa, pulihkan file asli, ekspor log |
 
 Teks status guard berasal dari `guard-core` sesuai bahasa yang dipilih. Teks UI memakai `strings.xml` (id, en).

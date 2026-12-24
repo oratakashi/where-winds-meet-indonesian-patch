@@ -1,5 +1,5 @@
-import org.gradle.process.ExecOperations
 import javax.inject.Inject
+import org.gradle.process.ExecOperations
 
 plugins {
     alias(libs.plugins.android.application)
@@ -22,8 +22,8 @@ android {
         minSdk = 30
         // 37 would need ACCESS_LOCAL_NETWORK to find the device's own ADB service.
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.3.0-beta"
+        versionCode = 5
+        versionName = "0.4.0-beta"
         // The only ABI the daemon is built for.
         ndk { abiFilters += "arm64-v8a" }
         buildConfigField("String", "DAEMON_VERSION", "\"$daemonVersion\"")

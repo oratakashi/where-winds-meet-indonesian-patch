@@ -97,8 +97,8 @@ class DaemonClientTest {
             Request(1, "ack_events", upTo = 3), Request(1, "set_config", paused = true),
             Request(1, "set_config", autoUpdate = false), Request(1, "set_config", lang = "en"),
             Request(1, "force_install", dir = "/storage/emulated/0/Android/data/x"), Request(1, "restore"),
-            Request(1, "close_game_and_install"), Request(1, "history"), Request(1, "read_log"),
-            Request(1, "reexec"), Request(1, "shutdown"),
+            Request(1, "close_game_and_install"), Request(1, "history"), Request(1, "clear_history"),
+            Request(1, "read_log"), Request(1, "reexec"), Request(1, "shutdown"),
         )
         assertEquals(contract.getValue("commands").jsonArray.toList(), ours.map(::json))
     }
@@ -142,7 +142,8 @@ class DaemonClientTest {
             assertEquals(Outcome.Ok(RestoreResult(listOf("a"), listOf("b: c"), restartGame = true)), repo.restore())
             assertEquals(Outcome.Ok("satu\ndua"), repo.log())
             assertEquals(Done, repo.acknowledge(3))
-            assertEquals(listOf("snapshot", "check_now", "history", "restore", "read_log", "ack_events"), d.requests)
+            assertEquals(Done, repo.clearHistory())
+            assertEquals(listOf("snapshot", "check_now", "history", "restore", "read_log", "ack_events", "clear_history"), d.requests)
         }
         assertEquals(off, repo.status())
         assertEquals(off, repo.checkNow())

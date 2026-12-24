@@ -106,6 +106,8 @@ pub enum Cmd {
     Restore,
     CloseGameAndInstall,
     History,
+    /// Open incidents stay.
+    ClearHistory,
     ReadLog,
     /// Continue as the binary of the installed app version.
     Reexec,

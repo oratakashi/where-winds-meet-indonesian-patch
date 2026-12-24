@@ -100,6 +100,8 @@ internal class DaemonGuardRepository(
         wireJson.decodeFromJsonElement<List<HistoryDto>>(all).map { HistoryLine(it.at, it.text) }
     }
 
+    override suspend fun clearHistory() = tell(Request(ID, "clear_history"))
+
     override suspend fun log() = ask(Request(ID, "read_log")) { it.jsonPrimitive.content }
 
     override suspend fun switchVersion() = tell(Request(ID, "reexec"))

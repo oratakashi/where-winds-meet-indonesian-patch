@@ -65,6 +65,7 @@ class FakeGuard : GuardRepository, DaemonLauncher {
         note("configure $paused $autoUpdate $language")
     override suspend fun acknowledge(upTo: Long) = note("ack $upTo")
     override suspend fun history() = Outcome.Ok(emptyList<HistoryLine>())
+    override suspend fun clearHistory() = note("clear history")
     override suspend fun log() = Outcome.Ok("")
     override suspend fun switchVersion() = note("switch")
     override suspend fun stop() = note("stop")

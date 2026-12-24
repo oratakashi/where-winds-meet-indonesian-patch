@@ -25,7 +25,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.oratakashi.wwm.guard.R
 import com.oratakashi.wwm.guard.domain.models.GuardError
 import com.oratakashi.wwm.guard.theme.component.FluentContentDialog
-import com.oratakashi.wwm.guard.theme.component.FluentHeading
+import com.oratakashi.wwm.guard.theme.component.FluentTitleSpace
+import com.oratakashi.wwm.guard.theme.component.FluentTitledPage
+import com.oratakashi.wwm.guard.theme.component.PageWidth
 import kotlinx.coroutines.delay
 
 /** Title and content, no wider than one can read. A new [answer] is shown at the top, so go there. */
@@ -33,12 +35,15 @@ import kotlinx.coroutines.delay
 fun Page(title: String, answer: Any? = null, content: @Composable ColumnScope.() -> Unit) {
     val scroll = rememberScrollState()
     LaunchedEffect(answer) { if (answer != null) scroll.animateScrollTo(0) }
-    Column(
-        Modifier.fillMaxHeight().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 20.dp).widthIn(max = 800.dp).fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        FluentHeading(title)
-        content()
+    FluentTitledPage(title, scroll, { scroll.value }) {
+        Column(
+            Modifier.fillMaxHeight().verticalScroll(scroll).widthIn(max = PageWidth).fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            FluentTitleSpace(title)
+            content()
+        }
     }
 }
 
