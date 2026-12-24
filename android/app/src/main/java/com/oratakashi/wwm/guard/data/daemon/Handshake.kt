@@ -3,49 +3,11 @@ package com.oratakashi.wwm.guard.data.daemon
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyFactory
-import java.security.MessageDigest
 import java.security.PublicKey
 import java.security.SecureRandom
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
-
-/** Where the daemon listens, and the key it proves itself with; both learned over ADB. */
-internal data class DaemonAddress(val port: Int, val publicKey: String) {
-    companion object {
-        fun of(reply: StartReply): DaemonAddress? {
-            val port = reply.port?.takeIf { it in 1..65535 } ?: return null
-            return DaemonAddress(port, reply.daemonPub ?: return null)
-        }
-    }
-}
-
-/** Signs for the app. The real one lives in the Android Keystore. */
-internal interface AppKey {
-    /** X.509 SubjectPublicKeyInfo, base64. */
-    val publicBase64: String
-
-    /** ECDSA over SHA-256, ASN.1 DER. */
-    fun sign(message: ByteArray): ByteArray
-}
-
-/** Both sides sign this, see `app/crates/guardd/src/auth.rs`. */
-internal class Transcript(
-    private val port: Int,
-    private val nonceApp: ByteArray,
-    private val nonceDaemon: ByteArray,
-    private val appPub: ByteArray,
-    private val daemonPub: ByteArray,
-) {
-    enum class Role { App, Daemon }
-
-    fun bytes(role: Role): ByteArray {
-        val sha = MessageDigest.getInstance("SHA-256")
-        return "wwm-guard-ipc-v1\u0000${role.name.lowercase()}\u0000".toByteArray() +
-            byteArrayOf((port shr 8).toByte(), port.toByte()) +
-            nonceApp + nonceDaemon + sha.digest(appPub) + sha.digest(daemonPub)
-    }
-}
 
 internal object Handshake {
     const val NONCE_BYTES = 32

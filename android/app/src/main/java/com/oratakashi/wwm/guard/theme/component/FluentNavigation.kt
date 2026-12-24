@@ -28,15 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.oratakashi.wwm.guard.theme.GuardTheme
-
-class NavigationItem(val label: String, val icon: ImageVector, val selected: Boolean, val onClick: () -> Unit)
-
-enum class NavigationShape { BottomBar, Rail, Pane }
 
 fun navigationShape(width: Dp) = when {
     width < 600.dp -> NavigationShape.BottomBar

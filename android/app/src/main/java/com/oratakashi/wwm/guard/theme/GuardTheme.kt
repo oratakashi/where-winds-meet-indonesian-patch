@@ -12,23 +12,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 
 /** WinUI 3 look, the same tokens as the desktop app. No Material. */
 object GuardTheme {
     val colors: FluentColors
         @Composable @ReadOnlyComposable get() = LocalColors.current
     val type = FluentType()
-}
-
-class FluentType {
-    val caption = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
-    val body = TextStyle(fontSize = 14.sp, lineHeight = 20.sp)
-    val bodyStrong = body.copy(fontWeight = FontWeight.SemiBold)
-    val subtitle = TextStyle(fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)
-    val title = TextStyle(fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold)
 }
 
 private val LocalColors = staticCompositionLocalOf { LightColors }

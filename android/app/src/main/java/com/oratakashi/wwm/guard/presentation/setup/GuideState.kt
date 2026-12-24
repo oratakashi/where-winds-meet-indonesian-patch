@@ -4,24 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.oratakashi.wwm.guard.domain.model.DeviceReadiness
-
-enum class GuideStep {
-    Developer, Debugging, Code, Reply, Done;
-
-    companion object {
-        /** Where the user really is. */
-        fun of(device: DeviceReadiness, dialogOpen: Boolean) = when {
-            !device.developerOptions -> Developer
-            !device.usbDebugging || !device.wirelessDebugging -> Debugging
-            !dialogOpen -> Code
-            else -> Reply
-        }
-    }
-}
-
-/** What can be tapped in the illustration. */
-enum class Spot { Build, Usb, AllowUsb, Wireless, AllowWireless, Pair, Reply, Send }
 
 /** A toy version of the Settings pages one has to go through. Touches nothing real. */
 class GuideState {

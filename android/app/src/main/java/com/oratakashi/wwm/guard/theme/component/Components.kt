@@ -45,6 +45,7 @@ import com.oratakashi.wwm.guard.theme.GuardIcons
 import com.oratakashi.wwm.guard.theme.GuardTheme
 
 internal val ControlShape = RoundedCornerShape(4.dp)
+
 /** Dialogs and the page layer. */
 internal val OverlayShape = RoundedCornerShape(8.dp)
 
@@ -97,8 +98,6 @@ fun FluentCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
     verticalArrangement = Arrangement.spacedBy(8.dp),
     content = content,
 )
-
-enum class ButtonStyle { Accent, Standard, Subtle }
 
 @Composable
 fun FluentButton(
@@ -213,8 +212,6 @@ fun FluentToggleRow(title: String, hint: String?, on: Boolean, enabled: Boolean 
 /** A card with one thing and something at its end. */
 @Composable
 fun FluentRow(title: String, hint: String?, end: @Composable () -> Unit) = CardRow(title, hint, Modifier.card(), end)
-
-enum class Severity { Info, Success, Warning, Error }
 
 @Composable
 private fun Severity?.color(): Color {

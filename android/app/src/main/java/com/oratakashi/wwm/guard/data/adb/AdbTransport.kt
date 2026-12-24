@@ -15,5 +15,3 @@ internal interface AdbTransport {
      */
     fun run(port: Int, command: String, input: String): String
 }
-
-internal class NotPairedException(cause: Throwable) : IOException(cause)

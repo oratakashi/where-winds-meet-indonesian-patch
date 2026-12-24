@@ -2,7 +2,6 @@ package com.oratakashi.wwm.guard.presentation.event
 
 import android.content.ActivityNotFoundException
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,22 +11,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.oratakashi.wwm.guard.R
 import com.oratakashi.wwm.guard.domain.model.Change
 import com.oratakashi.wwm.guard.domain.model.Notice
-import com.oratakashi.wwm.guard.domain.model.ReportedIncident
-import com.oratakashi.wwm.guard.domain.repository.GuardRepository
-import com.oratakashi.wwm.guard.domain.repository.PreferencesRepository
-import com.oratakashi.wwm.guard.presentation.common.Actions
 import com.oratakashi.wwm.guard.presentation.common.CloseGameDialog
 import com.oratakashi.wwm.guard.presentation.common.Page
 import com.oratakashi.wwm.guard.presentation.common.message
 import com.oratakashi.wwm.guard.text.AppLink
 import com.oratakashi.wwm.guard.text.IncidentText
-import com.oratakashi.wwm.guard.theme.GuardTheme
 import com.oratakashi.wwm.guard.theme.component.ButtonStyle
 import com.oratakashi.wwm.guard.theme.component.FluentGroup
 import com.oratakashi.wwm.guard.theme.component.FluentButton
@@ -36,25 +28,6 @@ import com.oratakashi.wwm.guard.theme.component.FluentRow
 import com.oratakashi.wwm.guard.theme.component.FluentStatus
 import com.oratakashi.wwm.guard.theme.component.FluentText
 import com.oratakashi.wwm.guard.theme.component.Severity
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-
-class EventViewModel(private val id: Long, private val guard: GuardRepository, prefs: PreferencesRepository) : ViewModel() {
-    data class State(val loaded: Boolean = false, val report: ReportedIncident? = null)
-
-    val state: StateFlow<State> = prefs.incidents
-        .map { all -> State(true, all.lastOrNull { it.incident.id == id }) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), State())
-    val actions = Actions(viewModelScope)
-
-    fun closeGameAndInstall() = actions.run({ guard.closeGameAndInstall() })
-
-    fun retry() = actions.run({ guard.checkNow() })
-
-    fun resume() = actions.run({ guard.configure(paused = false) })
-}
 
 /** @param askToClose come here from "close the game and install" in the notification */
 @Composable
