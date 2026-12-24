@@ -337,7 +337,13 @@ pub fn temp_path(dest: &Path) -> PathBuf {
 /// open without delete sharing — the caller retries later.
 pub fn copy_atomic(src: &Path, dest: &Path) -> io::Result<()> {
     let tmp = temp_path(dest);
-    let res = fs::copy(src, &tmp).and_then(|_| fs::rename(&tmp, dest));
+    let res = fs::copy(src, &tmp).and_then(|_| {
+        // On Android the game runs as another user, and our own files are private to us. The
+        // folder decides who gets here.
+        #[cfg(unix)]
+        fs::set_permissions(&tmp, std::os::unix::fs::PermissionsExt::from_mode(0o666))?;
+        fs::rename(&tmp, dest)
+    });
     if res.is_err() {
         let _ = fs::remove_file(&tmp);
     }
@@ -443,7 +449,11 @@ mod tests {
         assert!(!temp_path(&dest).exists());
         let src = tmp.path().join("src");
         fs::write(&src, b"patched").unwrap();
+        #[cfg(unix)]
+        fs::set_permissions(&src, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
         copy_atomic(&src, &dest).unwrap();
+        #[cfg(unix)]
+        assert_eq!(std::os::unix::fs::PermissionsExt::mode(&fs::metadata(&dest).unwrap().permissions()) & 0o777, 0o666);
         assert_eq!(fs::read(&dest).unwrap(), b"patched");
         assert!(!temp_path(&dest).exists());
     }
