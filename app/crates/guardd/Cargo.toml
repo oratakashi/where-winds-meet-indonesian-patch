@@ -1,6 +1,6 @@
 [package]
 name = "wwm-guardd"
-version = "0.3.1"
+version = "0.3.2"
 description = "Patch Guard's Android daemon: runs as the shell user and reinstalls the patch when the game restores its files"
 authors = ["oratakashi"]
 license = "GPL-3.0-or-later"

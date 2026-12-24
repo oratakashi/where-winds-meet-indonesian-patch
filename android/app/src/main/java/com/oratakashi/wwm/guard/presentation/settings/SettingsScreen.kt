@@ -59,7 +59,7 @@ fun SettingsScreen(model: SettingsViewModel) {
     val status = state.status
     val ready = status != null && !state.busy
 
-    Page(stringResource(R.string.nav_settings)) {
+    Page(stringResource(R.string.nav_settings), state.error ?: state.restored) {
         state.error?.let { FluentInfoBar(Severity.Error, stringResource(R.string.error_title), message(it)) }
         state.restored?.let { Restored(it) }
 

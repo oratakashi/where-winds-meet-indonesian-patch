@@ -45,7 +45,7 @@ import com.oratakashi.wwm.guard.theme.component.Severity
 fun HomeScreen(model: HomeViewModel, openEvent: (Long) -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    Page(stringResource(R.string.nav_home)) {
+    Page(stringResource(R.string.nav_home), state.error) {
         state.error?.let { FluentInfoBar(Severity.Error, stringResource(R.string.error_title), message(it)) }
         when (val link = state.link) {
             DaemonLink.Checking -> Working(stringResource(R.string.link_checking))

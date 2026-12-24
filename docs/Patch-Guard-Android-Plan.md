@@ -1026,7 +1026,19 @@ bersamaan. **Selesai jika:** beta melewati minimal satu update game sungguhan.
 
 Keputusan 2026-12-24: tidak lewat Google Play; APK berlabel **beta** di rilis `latest` bersama app Windows.
 Registrasi developer Google ditunda sampai aturan globalnya mulai (2027). Build Android yang gagal tidak menahan
-rilis patch. Belum teruji: semalaman tanpa USB, update game sungguhan, dan merek selain Samsung.
+rilis patch. Belum teruji: semalaman tanpa USB, dan HP merek selain Samsung.
+
+Update game sungguhan (12,41 GB, v3.9 ke v4.01) diuji 2026-12-24 di emulator MuMu (Android 15): daemon pindah
+sendiri ke folder `v2/locale`, dan patch yang ditimpa game terpasang lagi setelah game ditutup. Temuannya:
+
+- **File yang dipasang harus bisa dibaca game** (`copy_atomic`, mode 0666). Daemon berjalan dengan umask 077;
+  di tablet Samsung mode itu tidak terlihat, di emulator filenya benar-benar hanya milik `shell`.
+- **Riwayat rotasi layar di `dumpsys activity activities` menyebut layar game yang sudah ditutup** (`source=…`),
+  jadi baris itu dilewati saat memeriksa apakah game terbuka.
+- Di emulator, proses latar belakang game memakai 320 MB, di atas batas 200 MB, jadi tetap dianggap terbuka.
+  Patch menunggu sampai proses itu hilang atau pengguna memilih "Tutup game dan pasang".
+- MuMu melarang app bangun sendiri. Setelah app diperbarui, daemon baru berganti saat app dibuka.
+  Setelah reboot pun daemon menyala lagi saat app dibuka, tanpa pairing ulang.
 
 Fase 1 bisa berjalan tanpa menunggu Fase 0, tetapi manfaatnya kecil kalau Fase 0 gagal.
 

@@ -150,9 +150,9 @@ tablets there is an Android version:
 ### Auto-reinstall — WWM Patch Guard for Android (beta)
 
 > [!WARNING]
-> **Beta.** So far it has been tested on one device (Samsung Galaxy Tab A11+, Android 17). Phones of
-> other brands may stop it in the background. Whether the game looks for debugging or changed files
-> is not known; use it at your own risk (see the [Disclaimer](#disclaimer)).
+> **Beta.** So far it has been tested on one tablet (Samsung Galaxy Tab A11+, Android 17) and one
+> emulator (MuMu Player, Android 15). Phones of other brands may stop it in the background. Whether the game
+> looks for debugging or changed files is not known; use it at your own risk (see the [Disclaimer](#disclaimer)).
 
 The same guard for Android 11 and newer (64-bit), **without root**. It is not on Google Play.
 

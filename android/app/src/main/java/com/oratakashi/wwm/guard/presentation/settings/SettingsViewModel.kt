@@ -74,7 +74,10 @@ class SettingsViewModel(
 
     fun stopAutoConnect() = actions.run({ Done }) { prefs.setAutoConnect(false) }
 
-    fun restore() = actions.run({ guard.restore() }) { restored.value = it }
+    fun restore() = actions.run({
+        restored.value = null
+        guard.restore()
+    }) { restored.value = it }
 
     fun exportLog(save: suspend (String) -> Unit) = actions.run({ guard.log() }) { save(it) }
 

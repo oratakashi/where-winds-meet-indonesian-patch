@@ -417,7 +417,8 @@ jobs:
 
             **`wwm-patch-guard.apk`** memasang ulang patch ini secara otomatis di Android 11 ke atas
             (64-bit), tanpa root. Perlu Wi-Fi dan Wireless debugging untuk pemasangan pertama; app
-            memandu langkahnya. Masih **beta**: sejauh ini baru diuji di satu tablet Samsung. Panduan:
+            memandu langkahnya. Masih **beta**: sejauh ini baru diuji di satu tablet Samsung dan
+            satu emulator. Panduan:
             [README — Patch Guard untuk Android](https://github.com/oratakashi/where-winds-meet-indonesian-patch#auto-reinstall--wwm-patch-guard-for-android-beta).
 
             ---

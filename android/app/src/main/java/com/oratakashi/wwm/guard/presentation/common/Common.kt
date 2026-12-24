@@ -28,14 +28,18 @@ import com.oratakashi.wwm.guard.theme.component.FluentContentDialog
 import com.oratakashi.wwm.guard.theme.component.FluentHeading
 import kotlinx.coroutines.delay
 
-/** Title and content, no wider than one can read. */
+/** Title and content, no wider than one can read. A new [answer] is shown at the top, so go there. */
 @Composable
-fun Page(title: String, content: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp).widthIn(max = 800.dp).fillMaxWidth(),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
-) {
-    FluentHeading(title)
-    content()
+fun Page(title: String, answer: Any? = null, content: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(answer) { if (answer != null) scroll.animateScrollTo(0) }
+    Column(
+        Modifier.fillMaxHeight().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 20.dp).widthIn(max = 800.dp).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        FluentHeading(title)
+        content()
+    }
 }
 
 /** For what Android does not announce. Settings may be open right next to the app. */
