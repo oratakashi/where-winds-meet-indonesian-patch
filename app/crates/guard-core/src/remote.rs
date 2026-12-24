@@ -61,6 +61,9 @@ impl HttpRemote {
         let agent = ureq::AgentBuilder::new()
             .timeout_connect(Duration::from_secs(15))
             .timeout_read(Duration::from_secs(60))
+            // Never reuse a connection: checks are minutes apart, and one that died while the
+            // device slept would hold up the guard until the read times out.
+            .max_idle_connections(0)
             .https_only(https_only)
             .user_agent(user_agent)
             .build();
@@ -440,6 +443,31 @@ mod tests {
         let req = server.join().unwrap();
         assert!(req.starts_with("GET /latest/manifest.json "), "{req}");
         assert!(req.to_ascii_lowercase().contains("user-agent: wwm-test/1.2.3\r\n"), "{req}");
+    }
+
+    #[test]
+    fn a_connection_that_died_meanwhile_is_not_reused() {
+        use std::io::{BufRead, BufReader, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let r = HttpRemote::with_base(&format!("http://{}", l.local_addr().unwrap()), "test", false);
+        std::thread::spawn(move || {
+            // One answer per connection, which then stays open but silent.
+            let mut open = Vec::new();
+            for s in l.incoming() {
+                let mut s = BufReader::new(s.unwrap());
+                let mut line = String::new();
+                while s.read_line(&mut line).unwrap() > 2 {
+                    line.clear();
+                }
+                s.get_mut().write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok").unwrap();
+                open.push(s);
+            }
+        });
+        let start = std::time::Instant::now();
+        for _ in 0..3 {
+            assert_eq!(r.get_bytes("latest", "x", 100).unwrap(), b"ok");
+        }
+        assert!(start.elapsed() < Duration::from_secs(20));
     }
 
     #[test]

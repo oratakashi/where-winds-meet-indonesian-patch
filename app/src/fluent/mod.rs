@@ -1,14 +1,17 @@
 //! A small WinUI 3 (Fluent) look-alike on top of plain GPUI: just the controls the window
 //! needs. Colours come from [`Theme`]; text uses Segoe UI Variable and icons are glyphs of the
 //! system icon font (Segoe Fluent Icons / Segoe MDL2 Assets), so no assets are bundled.
+//!
+//! Text follows the WinUI type ramp: Caption 12/16, Body 14/20, Body Strong (semibold),
+//! Subtitle 20/28, Title 28/36. No other size, weight or typeface.
 pub mod theme;
 
 pub use theme::{Theme, theme};
 
 use gpui::prelude::*;
 use gpui::{
-    App, ClickEvent, Div, ElementId, FontWeight, Hsla, Role, SharedString, Stateful, Toggled,
-    Window, div, px,
+    App, ClickEvent, Div, ElementId, FocusHandle, FontWeight, Hsla, Role, SharedString, Stateful,
+    Toggled, Window, div, px,
 };
 use std::rc::Rc;
 
@@ -19,23 +22,25 @@ pub mod glyph {
     pub const HISTORY: &str = "\u{E81C}";
     pub const ADD: &str = "\u{E710}";
     pub const PAUSE: &str = "\u{E769}";
-    pub const ERROR: &str = "\u{EA39}";
     pub const SYNC: &str = "\u{E895}";
-    pub const WARNING: &str = "\u{E7BA}";
-    pub const ACCEPT: &str = "\u{E73E}";
     pub const REFRESH: &str = "\u{E72C}";
-    pub const FOLDER_OPEN: &str = "\u{E8B7}";
+    pub const FOLDER: &str = "\u{E8B7}";
     pub const DELETE: &str = "\u{E74D}";
-    pub const ERROR_BADGE: &str = "\u{EA39}";
     pub const CANCEL: &str = "\u{E711}";
     pub const INFO: &str = "\u{E946}";
+    pub const GLOBE: &str = "\u{E774}";
+    pub const POWER: &str = "\u{E7E8}";
+    pub const DOWNLOAD: &str = "\u{E896}";
+    pub const UNDO: &str = "\u{E7A7}";
+    pub const PACKAGE: &str = "\u{E7B8}";
+    /// Marks made to sit inside a filled circle, drawn at the circle's size.
+    pub const STATUS_WARNING: &str = "\u{F13C}";
+    pub const STATUS_ERROR: &str = "\u{F13D}";
+    pub const STATUS_SUCCESS: &str = "\u{F13E}";
+    pub const STATUS_INFO: &str = "\u{F13F}";
 }
 
 pub type Handler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
-
-/// Body text: 14/20. Caption: 12/16.
-pub const BODY: f32 = 14.;
-pub const CAPTION: f32 = 12.;
 
 pub fn icon(glyph: &'static str, size: f32, color: Hsla, cx: &App) -> Div {
     div()
@@ -49,7 +54,7 @@ pub fn icon(glyph: &'static str, size: f32, color: Hsla, cx: &App) -> Div {
 
 pub fn caption(text: impl Into<SharedString>, cx: &App) -> Div {
     div()
-        .text_size(px(CAPTION))
+        .text_size(px(12.))
         .line_height(px(16.))
         .text_color(theme(cx).muted_fg)
         .child(text.into())
@@ -58,38 +63,100 @@ pub fn caption(text: impl Into<SharedString>, cx: &App) -> Div {
 pub fn page_title(text: &'static str, cx: &App) -> Stateful<Div> {
     div()
         .id(text)
-        .mb(px(4.))
         .font_family(theme(cx).display_font.clone())
         .text_size(px(28.))
         .line_height(px(36.))
         .font_weight(FontWeight::SEMIBOLD)
         .role(Role::Heading)
+        .aria_level(1)
         .child(text)
 }
 
-pub fn subtitle(text: impl Into<SharedString>) -> Div {
+pub fn body_strong(text: impl Into<SharedString>) -> Div {
+    div().font_weight(FontWeight::SEMIBOLD).child(text.into())
+}
+
+pub fn subtitle(text: impl Into<SharedString>, cx: &App) -> Div {
     div()
-        .text_size(px(BODY))
-        .line_height(px(20.))
+        .font_family(theme(cx).display_font.clone())
+        .text_size(px(20.))
+        .line_height(px(28.))
         .font_weight(FontWeight::SEMIBOLD)
         .child(text.into())
+}
+
+/// Heading of a group of cards.
+pub fn group_title(text: impl Into<SharedString>) -> Stateful<Div> {
+    let text = text.into();
+    body_strong(text.clone()).id(text).role(Role::Heading).aria_level(2)
+}
+
+/// A group of cards under one heading, stacked like the cards of Windows Settings.
+pub fn group(header: impl IntoElement) -> Div {
+    div().flex().flex_col().gap(px(4.)).pt(px(16.)).child(div().pb(px(4.)).child(header))
 }
 
 /// A layer card (`CardBackgroundFillColorDefault` + `CardStrokeColorDefault`).
 pub fn card(cx: &App) -> Div {
     let t = theme(cx);
+    div().flex().flex_col().bg(t.card).border_1().border_color(t.border).rounded(px(4.)).overflow_hidden()
+}
+
+/// Icon, title and description of a card, with room for a control at the end: the
+/// `SettingsCard` of the Windows Community Toolkit.
+pub fn card_row(
+    g: &'static str,
+    title: impl Into<SharedString>,
+    hint: impl Into<SharedString>,
+    cx: &App,
+) -> Div {
     div()
         .flex()
-        .flex_col()
-        .bg(t.card)
-        .border_1()
-        .border_color(t.border)
-        .rounded(px(8.))
-        .overflow_hidden()
+        .items_center()
+        .gap(px(16.))
+        .min_h(px(68.))
+        .px(px(16.))
+        .py(px(12.))
+        .child(icon(g, 20., theme(cx).foreground, cx))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .child(div().child(title.into()))
+                .child(caption(hint, cx)),
+        )
 }
 
 pub fn divider(cx: &App) -> Div {
     div().h(px(1.)).w_full().flex_none().bg(theme(cx).border)
+}
+
+/// The focus handle a control keeps between frames, and whether to draw its focus ring
+/// (keyboard only, like `UseSystemFocusVisuals`).
+pub fn focus_state(id: &ElementId, window: &mut Window, cx: &mut App) -> (FocusHandle, bool) {
+    let state = window.use_keyed_state(
+        ElementId::from((id.clone(), "focus")),
+        cx,
+        |_, cx| cx.focus_handle().tab_stop(true),
+    );
+    let handle = state.read(cx).clone();
+    let ring = handle.is_focused(window) && window.last_input_was_keyboard();
+    (handle, ring)
+}
+
+/// Drawn around the control, so it shows on any fill and nothing moves.
+pub fn focus_ring(radius: f32, cx: &App) -> Div {
+    div()
+        .absolute()
+        .top(px(-4.))
+        .left(px(-4.))
+        .right(px(-4.))
+        .bottom(px(-4.))
+        .rounded(px(radius + 3.))
+        .border_2()
+        .border_color(theme(cx).foreground)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -104,8 +171,8 @@ pub struct Button {
     id: ElementId,
     label: SharedString,
     glyph: Option<&'static str>,
+    icon_only: bool,
     style: ButtonStyle,
-    small: bool,
     wide: bool,
     disabled: bool,
     on_click: Option<Handler>,
@@ -117,8 +184,8 @@ impl Button {
             id: id.into(),
             label: label.into(),
             glyph: None,
+            icon_only: false,
             style: ButtonStyle::Standard,
-            small: false,
             wide: false,
             disabled: false,
             on_click: None,
@@ -128,12 +195,13 @@ impl Button {
         self.glyph = Some(glyph);
         self
     }
-    pub fn style(mut self, style: ButtonStyle) -> Self {
-        self.style = style;
+    /// The label is only read out.
+    pub fn icon_only(mut self) -> Self {
+        self.icon_only = true;
         self
     }
-    pub fn small(mut self) -> Self {
-        self.small = true;
+    pub fn style(mut self, style: ButtonStyle) -> Self {
+        self.style = style;
         self
     }
     /// Share the row's width with the other wide buttons (dialog footers).
@@ -152,53 +220,58 @@ impl Button {
 }
 
 impl RenderOnce for Button {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = theme(cx).clone();
         let transparent = gpui::transparent_black();
-        let (bg, hover, pressed, fg, border) = match self.style {
-            ButtonStyle::Accent => (t.accent, t.accent_hover, t.accent_pressed, t.accent_fg, None),
+        let (mut bg, hover, pressed, mut fg, border) = match self.style {
+            ButtonStyle::Accent => (t.accent, t.accent_hover, t.accent_pressed, t.accent_fg, transparent),
             ButtonStyle::Standard => {
-                (t.control, t.control_hover, t.control_pressed, t.foreground, Some(t.control_border))
+                (t.control, t.control_hover, t.control_pressed, t.foreground, t.control_border)
             }
             ButtonStyle::Subtle => {
-                (transparent, t.subtle_hover, t.subtle_pressed, t.foreground, None)
+                (transparent, t.subtle_hover, t.subtle_pressed, t.foreground, transparent)
             }
         };
-        let label = self.label.clone();
+        if self.disabled {
+            fg = t.disabled_fg;
+            if self.style == ButtonStyle::Accent {
+                bg = t.control_pressed;
+            }
+        }
+        let (focus, ring) = focus_state(&self.id, window, cx);
         let mut el = div()
             .id(self.id)
+            .relative()
             .flex()
             .when(self.wide, |el| el.flex_1())
             .when(!self.wide, |el| el.flex_none())
             .items_center()
             .justify_center()
             .gap(px(8.))
-            .h(px(if self.small { 28. } else { 32. }))
-            .px(px(if self.small { 10. } else { 14. }))
+            .h(px(32.))
+            .px(px(if self.icon_only { 7. } else { 11. }))
             .rounded(px(4.))
             .border_1()
-            .border_color(border.unwrap_or(transparent))
+            .border_color(border)
             .bg(bg)
-            .text_size(px(BODY))
-            .line_height(px(20.))
             .text_color(fg)
             .whitespace_nowrap()
             .role(Role::Button)
-            .aria_label(label.clone());
+            .aria_label(self.label.clone());
         if let Some(g) = self.glyph {
-            el = el.child(icon(g, 14., fg, cx));
+            el = el.child(icon(g, 16., fg, cx));
         }
-        el = el.child(label);
+        if !self.icon_only {
+            el = el.child(self.label);
+        }
         if self.disabled {
-            return el.opacity(0.45);
+            return el;
         }
-        let focus = t.focus;
         el = el
-            .focusable()
-            .tab_stop(true)
+            .track_focus(&focus)
             .hover(move |s| s.bg(hover))
             .active(move |s| s.bg(pressed))
-            .focus_visible(move |s| s.border_color(focus));
+            .when(ring, |el| el.child(focus_ring(4., cx)));
         if let Some(f) = self.on_click {
             el = el.on_click(move |e, w, cx| f(e, w, cx));
         }
@@ -206,7 +279,7 @@ impl RenderOnce for Button {
     }
 }
 
-/// WinUI `ToggleSwitch` (without its label; the setting row carries the text).
+/// WinUI `ToggleSwitch`, with its state in words before it as in Windows Settings.
 #[derive(IntoElement)]
 pub struct Toggle {
     id: ElementId,
@@ -226,41 +299,109 @@ impl Toggle {
 }
 
 impl RenderOnce for Toggle {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = theme(cx).clone();
         let on = self.on;
-        let focus = t.focus;
         let hover = if on { t.accent_hover } else { t.subtle_hover };
+        let (focus, ring) = focus_state(&self.id, window, cx);
         let mut el = div()
             .id(self.id)
+            .group("toggle")
             .flex()
             .flex_none()
             .items_center()
-            .w(px(40.))
-            .h(px(20.))
-            .px(px(3.))
-            .rounded_full()
-            .border_1()
-            .border_color(if on { t.accent } else { t.switch_border })
-            .bg(if on { t.accent } else { gpui::transparent_black() })
-            .when(on, |el| el.justify_end())
-            .focusable()
-            .tab_stop(true)
+            .gap(px(12.))
+            .track_focus(&focus)
             .role(Role::Switch)
             .aria_label(self.label)
             .aria_toggled(if on { Toggled::True } else { Toggled::False })
-            .hover(move |s| s.bg(hover))
-            .focus_visible(move |s| s.border_2().border_color(focus))
+            .child(if on { t!("settings.on") } else { t!("settings.off") })
             .child(
                 div()
-                    .size(px(12.))
+                    .relative()
+                    .flex()
+                    .items_center()
+                    .w(px(40.))
+                    .h(px(20.))
+                    .px(px(3.))
                     .rounded_full()
-                    .bg(if on { t.accent_fg } else { t.switch_knob }),
+                    .border_1()
+                    .border_color(if on { t.accent } else { t.switch_border })
+                    .bg(if on { t.accent } else { gpui::transparent_black() })
+                    .group_hover("toggle", move |s| s.bg(hover))
+                    .when(on, |el| el.justify_end())
+                    .child(
+                        div()
+                            .size(px(12.))
+                            .rounded_full()
+                            .bg(if on { t.accent_fg } else { t.switch_knob }),
+                    )
+                    .when(ring, |el| el.child(focus_ring(10., cx))),
             );
         if let Some(f) = self.on_change {
             el = el.on_click(move |_, w, cx| f(!on, w, cx));
         }
         el
+    }
+}
+
+/// WinUI `RadioButton`: one of a few choices that all fit on screen.
+#[derive(IntoElement)]
+pub struct Radio {
+    id: ElementId,
+    label: SharedString,
+    selected: bool,
+    on_click: Handler,
+}
+
+impl Radio {
+    pub fn new(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        selected: bool,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Radio { id: id.into(), label: label.into(), selected, on_click: Rc::new(on_click) }
+    }
+}
+
+impl RenderOnce for Radio {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = theme(cx).clone();
+        let on = self.selected;
+        let hover = if on { t.accent_hover } else { t.subtle_hover };
+        let (focus, ring) = focus_state(&self.id, window, cx);
+        let f = self.on_click;
+        div()
+            .id(self.id)
+            .group("radio")
+            .relative()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(8.))
+            .h(px(32.))
+            .track_focus(&focus)
+            .role(Role::RadioButton)
+            .aria_label(self.label.clone())
+            .aria_toggled(if on { Toggled::True } else { Toggled::False })
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .size(px(20.))
+                    .rounded_full()
+                    .border_1()
+                    .border_color(if on { t.accent } else { t.switch_border })
+                    .bg(if on { t.accent } else { gpui::transparent_black() })
+                    .group_hover("radio", move |s| s.bg(hover))
+                    .when(on, |el| el.child(div().size(px(10.)).rounded_full().bg(t.accent_fg))),
+            )
+            .child(self.label)
+            .when(ring, |el| el.child(focus_ring(4., cx)))
+            .on_click(move |e, w, cx| f(e, w, cx))
     }
 }
 
@@ -273,100 +414,82 @@ pub enum Tone {
     Error,
 }
 
-/// Status pill (WinUI `InfoBadge`-like, with text).
-pub fn badge(label: impl Into<SharedString>, tone: Tone, cx: &App) -> Div {
+impl Tone {
+    fn color(self, t: &Theme) -> Hsla {
+        match self {
+            Tone::Success => t.success,
+            Tone::Warning => t.warning,
+            Tone::Info => t.info,
+            Tone::Muted => t.muted_fg,
+            Tone::Error => t.destructive,
+        }
+    }
+}
+
+/// A filled circle with a mark in it, as in `InfoBar` and Windows Update.
+pub fn status_icon(g: &'static str, tone: Tone, size: f32, cx: &App) -> Div {
     let t = theme(cx);
-    let (bg, fg) = match tone {
-        Tone::Success => (t.success_bg, t.success_fg),
-        Tone::Warning => (t.warning_bg, t.warning_fg),
-        Tone::Info => (t.info_bg, t.info_fg),
-        Tone::Muted => (t.muted_bg, t.muted_fg),
-        Tone::Error => (t.destructive, if t.dark { gpui::black() } else { gpui::white() }),
-    };
+    // The status marks bring their own margin; any other glyph needs one.
+    let mark = if ("\u{F13C}"..="\u{F13F}").contains(&g) { size } else { size / 2. };
     div()
+        .flex()
         .flex_none()
-        .px(px(8.))
-        .py(px(1.))
+        .items_center()
+        .justify_center()
+        .size(px(size))
         .rounded_full()
-        .bg(bg)
-        .text_color(fg)
-        .text_size(px(CAPTION))
-        .line_height(px(16.))
-        .font_weight(FontWeight::MEDIUM)
+        .bg(tone.color(t))
+        .child(icon(g, mark, t.accent_fg, cx))
+}
+
+/// The state of one thing: mark and word.
+pub fn status_label(g: &'static str, tone: Tone, label: impl Into<SharedString>, cx: &App) -> Div {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(8.))
+        .child(status_icon(g, tone, 16., cx))
         .child(label.into())
 }
 
-/// WinUI `InfoBar`, error severity.
-pub fn error_bar(title: &'static str, message: SharedString, on_close: Handler, cx: &App) -> Stateful<Div> {
-    let t = theme(cx).clone();
+/// WinUI `InfoBar`; `end` is its action or close button.
+pub fn info_bar(
+    id: &'static str,
+    error: bool,
+    title: impl Into<SharedString>,
+    message: SharedString,
+    end: Button,
+    cx: &App,
+) -> Stateful<Div> {
+    let t = theme(cx);
+    let (g, tone, bg, role) = if error {
+        (glyph::STATUS_ERROR, Tone::Error, t.destructive_bg, Role::Alert)
+    } else {
+        (glyph::STATUS_INFO, Tone::Info, t.info_bg, Role::Status)
+    };
     div()
-        .id("error-bar")
+        .id(id)
         .flex()
         .items_start()
         .gap(px(12.))
         .px(px(16.))
-        .py(px(12.))
+        .py(px(8.))
         .rounded(px(4.))
         .border_1()
         .border_color(t.border)
-        .bg(t.destructive_bg)
-        .role(Role::Alert)
-        .child(div().pt(px(2.)).child(icon(glyph::ERROR_BADGE, 16., t.destructive, cx)))
+        .bg(bg)
+        .role(role)
+        .child(status_icon(g, tone, 16., cx).mt(px(8.)))
         .child(
             div()
                 .flex()
                 .flex_col()
                 .flex_1()
                 .min_w_0()
-                .gap(px(2.))
-                .child(subtitle(title))
-                .child(div().text_size(px(BODY)).line_height(px(20.)).child(message)),
+                .py(px(6.))
+                .child(body_strong(title))
+                .child(message),
         )
-        .child(
-            Button::new("error-bar-close", "")
-                .icon(glyph::CANCEL)
-                .style(ButtonStyle::Subtle)
-                .small()
-                .on_click(move |e, w, cx| on_close(e, w, cx)),
-        )
-}
-
-/// WinUI `InfoBar`, informational severity, with one action button.
-pub fn info_bar(
-    id: &'static str,
-    title: SharedString,
-    message: SharedString,
-    action: SharedString,
-    on_action: Handler,
-    cx: &App,
-) -> Stateful<Div> {
-    let t = theme(cx).clone();
-    div()
-        .id(id)
-        .flex()
-        .items_center()
-        .gap(px(12.))
-        .px(px(16.))
-        .py(px(12.))
-        .rounded(px(4.))
-        .border_1()
-        .border_color(t.border)
-        .bg(t.info_bg)
-        .role(Role::Status)
-        .child(icon(glyph::INFO, 16., t.info, cx))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_w_0()
-                .gap(px(2.))
-                .child(subtitle(title))
-                .child(div().text_size(px(BODY)).line_height(px(20.)).child(message)),
-        )
-        .child(
-            Button::new((id, 1usize), action)
-                .style(ButtonStyle::Accent)
-                .on_click(move |e, w, cx| on_action(e, w, cx)),
-        )
+        .child(end)
 }

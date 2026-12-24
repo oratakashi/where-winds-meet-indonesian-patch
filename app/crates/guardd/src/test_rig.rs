@@ -25,6 +25,8 @@ pub struct Device {
     pub then: Mutex<Option<(u32, GameState)>>,
     pub free: Mutex<Option<u64>>,
     pub binary: Mutex<Option<PathBuf>>,
+    /// How often the app was woken.
+    pub told: Mutex<u32>,
 }
 
 impl System for Device {
@@ -51,6 +53,10 @@ impl System for Device {
 
     fn new_binary(&self) -> Option<PathBuf> {
         self.binary.lock().unwrap().clone()
+    }
+
+    fn tell_app(&self) {
+        *self.told.lock().unwrap() += 1;
     }
 
     fn free_space(&self) -> Option<u64> {
@@ -129,6 +135,7 @@ impl Rig {
             then: Mutex::new(None),
             free: Mutex::new(None),
             binary: Mutex::new(None),
+            told: Mutex::new(0),
         };
         let shared = Arc::new(Shared::new(first_snapshot(&store.load_config())));
         Rig { tmp, device: Arc::new(device), release: Release::default(), shared }

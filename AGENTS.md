@@ -297,7 +297,7 @@ context — only use one if the user explicitly asks for it by name.
   `core/engine.rs` is the watcher/poll loop (disk writes of `config.json`/`history.json` go through its `persist` thread — never do I/O while holding the snapshot/config lock, the UI thread waits on them); `core/` has no UI code. `shell/` is the OS side
   (tray via `tray-icon`, single instance via a named mutex + event, autostart via `auto-launch`
   under the v0.3 Run-key name, accent colour/Mica/data folder in `system.rs`), `fluent/` a small
-  WinUI 3 look-alike (theme tokens, Button, Toggle, badge, InfoBar; Segoe UI Variable + Segoe
+  WinUI 3 look-alike (theme tokens, Button, Toggle, Radio, status label, SettingsCard rows, InfoBar; Segoe UI Variable + Segoe
   Fluent Icons glyphs, Segoe UI / MDL2 Assets on Windows 10, Mica only from build 22621),
   `state.rs` the window state + actions, `app.rs` the window/NavigationView/ContentDialog and the
   main-thread command loop, `pages/` one file per page (Home, Settings, History; Home's

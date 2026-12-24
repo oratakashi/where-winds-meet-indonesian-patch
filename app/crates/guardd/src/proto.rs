@@ -223,4 +223,47 @@ mod tests {
         let big = answer(7, &Ok(json!("x".repeat(MAX_FRAME))));
         assert!(big.len() < 200 && String::from_utf8(big).unwrap().contains("too_large"));
     }
+
+    /// The same file is read by the Android app's tests.
+    #[test]
+    fn a_snapshot_looks_the_way_the_app_reads_it() {
+        use crate::events::{FileState, IncidentFile};
+        use wwm_guard_core::model::{Stage, Status};
+        let all: Value = serde_json::from_str(include_str!("../testdata/contract.json")).unwrap();
+        let file = |name: &str, status, detail: &str| FileReport { name: name.into(), status, detail: detail.into() };
+        let s = Snapshot {
+            proto: PROTO,
+            version: "0.1.0".into(),
+            game: GameState::Running,
+            dir: Some("/storage/emulated/0/Android/data/x".into()),
+            files: vec![
+                file("translate_words_map_en", Status::Patched, ""),
+                file("translate_words_map_en_diff", Status::Busy, "why"),
+            ],
+            paused: false,
+            auto_update: true,
+            lang: Lang::Id,
+            task: Some(TaskView { stage: Stage::Downloading { percent: 40 }, text: "Mengunduh 40%".into() }),
+            incidents: vec![Incident {
+                id: 3,
+                rev: 2,
+                at: 1798073700,
+                updated_at: 1798073774,
+                state: FileState::WaitingForGame,
+                files: [
+                    ("translate_words_map_en", FileState::NoMatch, "why"),
+                    ("translate_words_map_en_diff", FileState::WaitingForGame, ""),
+                ]
+                .map(|(n, state, d)| (n.to_string(), IncidentFile { state, detail: d.into() }))
+                .into(),
+            }],
+            last_check: 1798073774,
+        };
+        assert_eq!(json!(s), all["snapshot"]);
+        for name in all["commands"].as_array().unwrap() {
+            let mut request = json!({"id": 1});
+            request.as_object_mut().unwrap().extend(name.as_object().unwrap().clone());
+            assert!(cmd(&request.to_string()).is_ok(), "{name}");
+        }
+    }
 }

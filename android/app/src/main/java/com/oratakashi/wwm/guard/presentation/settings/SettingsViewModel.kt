@@ -1,0 +1,92 @@
+package com.oratakashi.wwm.guard.presentation.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.oratakashi.wwm.guard.domain.model.DaemonLink
+import com.oratakashi.wwm.guard.domain.model.Done
+import com.oratakashi.wwm.guard.domain.model.GuardError
+import com.oratakashi.wwm.guard.domain.model.GuardStatus
+import com.oratakashi.wwm.guard.domain.model.RestoreResult
+import com.oratakashi.wwm.guard.domain.repository.DeviceStateRepository
+import com.oratakashi.wwm.guard.domain.repository.GuardRepository
+import com.oratakashi.wwm.guard.domain.repository.PairingRepository
+import com.oratakashi.wwm.guard.domain.repository.PreferencesRepository
+import com.oratakashi.wwm.guard.domain.repository.WirelessDebugging
+import com.oratakashi.wwm.guard.presentation.common.Actions
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class SettingsState(
+    /** `null` while the guard is off: its settings live in the daemon. */
+    val status: GuardStatus? = null,
+    val autoConnect: Boolean = false,
+    val autoConnectSupported: Boolean = true,
+    val notifications: Boolean = true,
+    val busy: Boolean = false,
+    val error: GuardError? = null,
+    val restored: RestoreResult? = null,
+)
+
+class SettingsViewModel(
+    private val guard: GuardRepository,
+    private val pairing: PairingRepository,
+    private val prefs: PreferencesRepository,
+    private val debugging: WirelessDebugging,
+    private val device: DeviceStateRepository,
+) : ViewModel() {
+    private val actions = Actions(viewModelScope)
+    private val restored = MutableStateFlow<RestoreResult?>(null)
+    private val notifications = MutableStateFlow(device.read().notifications)
+
+    val state: StateFlow<SettingsState> =
+        combine(guard.link, prefs.autoConnect, actions.state, restored, notifications) { link, auto, a, r, n ->
+            SettingsState(
+                status = (link as? DaemonLink.Connected)?.status,
+                autoConnect = auto,
+                autoConnectSupported = debugging.supported,
+                notifications = n,
+                busy = a.busy,
+                error = a.error,
+                restored = r,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsState())
+
+    fun refresh() {
+        notifications.value = device.read().notifications
+    }
+
+    fun setPaused(on: Boolean) = actions.run({ guard.configure(paused = on) }) { restored.value = null }
+
+    fun setAutoUpdate(on: Boolean) = actions.run({ guard.configure(autoUpdate = on) })
+
+    /** The daemon writes its own texts. If it is off, it hears of it when it is back. */
+    fun setLanguage(code: String) {
+        viewModelScope.launch { guard.configure(language = code) }
+    }
+
+    fun allowAutoConnect() = actions.run({ debugging.allow() }) { prefs.setAutoConnect(true) }
+
+    fun stopAutoConnect() = actions.run({ Done }) { prefs.setAutoConnect(false) }
+
+    fun restore() = actions.run({ guard.restore() }) { restored.value = it }
+
+    fun exportLog(save: suspend (String) -> Unit) = actions.run({ guard.log() }) { save(it) }
+
+    /** @param done the app has to end: the library behind ADB keeps the old key until then */
+    fun forget(done: () -> Unit) = actions.run({
+        // Without a pairing this page, and with it our scope, is gone at once.
+        withContext(NonCancellable) {
+            guard.stop() // May be off already.
+            prefs.setAutoConnect(false)
+            pairing.forget()
+            done()
+        }
+        Done
+    })
+}

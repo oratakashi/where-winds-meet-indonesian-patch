@@ -1,6 +1,6 @@
 # Plan: WWM Patch Guard untuk Android
 
-Status: **rancangan, belum diimplementasikan** (2026-12-23). Belum ada bagian yang diuji di HP.
+Status: **Fase 0–2 selesai, Fase 3 dan 4 sedang diuji** (2026-12-24). Status tiap fase ada di [bagian 12](#12-fase-pengerjaan).
 Hal yang masih berupa dugaan ditandai **[uji P0-x]** dan merujuk ke tabel di [Fase 0](#fase-0--uji-kelayakan-di-hp).
 
 ## 1. Tujuan
@@ -411,6 +411,7 @@ flowchart TD
 | `presentation` | Layar Compose, ViewModel, navigasi | `data` |
 | `background` | Worker, receiver, service, notifikasi | `data` |
 | `theme` | Token, tema, komponen WinUI 3 | Semua package lain di app |
+| `text` | Teks kejadian dan tautan ke layar, dipakai bersama oleh layar dan notifikasi | Semua package lain di app, kecuali `domain` |
 | `di` | Definisi Koin; satu-satunya yang mengenal semua lapisan | – |
 
 Dalam satu modul, compiler **tidak** mencegah import yang salah arah. Sebagai gantinya, satu unit test
@@ -523,9 +524,11 @@ Bentuk dan teks: sudut 4 dp untuk kontrol dan 8 dp untuk card; teks 12/16, 14/20
 |---|---|---|
 | `FluentButton` (Accent, Standard, Subtle) | `Button` | Tinggi visual 32 dp, area sentuh minimal 48 dp |
 | `FluentToggle` | `Toggle` | Ukuran 40×20 dp, seluruh baris bisa disentuh |
-| `FluentCard`, `SettingsCard` | `card` | Lebar penuh |
-| `FluentInfoBar` | `info_bar`, `error_bar` | Tombol aksi turun ke baris baru jika sempit |
-| `FluentBadge` | `badge` | – |
+| `FluentCard`, `FluentRow`, `FluentGroup` | `card`, `card_row`, `group` | Satu card per pengaturan, judul grup di luar card |
+| `FluentStatusCard` | `hero` di Beranda | Status utama, satu per halaman |
+| `FluentRadio` | `Radio` | Pilihan bahasa |
+| `FluentInfoBar` | `info_bar` | Tombol aksi turun ke baris baru jika sempit |
+| `FluentStatus` | `status_label` | Ikon bulat berisi tanda + teks, bukan pil berwarna |
 | `FluentContentDialog` | ContentDialog di `app.rs` | Tombol penuh selebar dialog |
 | `FluentProgressBar`, `FluentProgressRing` | Teks di card Aktivitas | Baru |
 | `FluentNavigation` | NavigationView 208 px | Lihat di bawah |
@@ -640,8 +643,8 @@ Shizuku tidak boleh dipakai.
 | Manual (default) | Notifikasi "Patch Guard nonaktif", ketuk untuk menyambung | Wi-Fi, Wireless debugging aktif |
 | Otomatis (opt-in) | App menyalakan Wireless debugging, menyambung, menyalakan daemon | Android 13+, Wi-Fi tepercaya, izin `WRITE_SECURE_SETTINGS` |
 
-Izin `WRITE_SECURE_SETTINGS` diberikan lewat ADB saat daemon pertama dinyalakan, **hanya** kalau
-pengguna memilih mode otomatis dan sudah membaca penjelasannya. Kalau app yang menyalakan Wireless
+Izin `WRITE_SECURE_SETTINGS` diberikan lewat ADB saat pengguna menyalakan "Sambungkan otomatis" di
+Pengaturan dan menyetujui penjelasannya, jadi Wireless debugging harus aktif saat itu. Kalau app yang menyalakan Wireless
 debugging, app mematikannya lagi setelah daemon aktif, asalkan USB debugging tetap aktif (terbukti di P0-9).
 
 Kalau penyambungan **gagal**, Wireless debugging juga harus dimatikan lagi. App mencatat "dinyalakan oleh
@@ -857,7 +860,8 @@ memunculkan dialog "Choose a device to connect" setiap menyambung di Samsung And
 | P0-4 | **Lolos selama debugging aktif.** Proses `setsid` bertahan setelah sesi ADB ditutup dan kabel dicabut, lalu mati saat USB debugging dimatikan (detail di bawah) |
 | P0-9 | **Lolos.** Dengan USB debugging aktif, proses dan `adbd` tetap sama saat Wireless debugging dimatikan maupun saat Wi-Fi diputus 67 detik |
 | P0-6 | Belum |
-| P0-7, P0-8 | Belum, karena perlu APK uji |
+| P0-7 | **Lolos** (24 Desember 2026). `shell` bisa menjalankan `libwwmguardd.so` dari `lib/arm64` milik APK |
+| P0-8 | **Lolos** di Tab A11+ (24 Desember 2026). App bertarget SDK 36 menemukan ADB lokal saat pairing dan saat menyambung ulang; tidak ada dialog pilihan perangkat di layar yang direkam |
 
 Update server hari itu ikut terekam: log updater menunjukkan `pkg_en` berubah, 272.058 file dicek, dan
 125 diunduh ulang. Kedua file `en` ditulis ulang pukul 20.08, sedangkan bahasa lain tetap bertanggal
@@ -948,11 +952,72 @@ cargo run -q -p wwm-guardd --example ctl -- app.key <daemon_pub> 47999 <port> '{
 Kerangka package dan Koin, lalu app minimal: pairing, menyalakan daemon, menampilkan status. **Selesai jika:** berhasil tanpa PC di
 minimal tiga merek HP. Kalau gagal di sebagian besar merek, berhenti dan evaluasi ulang di sini.
 
+**Status 24 Desember 2026:** app minimal ada di `android/` (branch `feat/android-app`) dan terpasang di Tab A11+,
+dengan 18 unit test. **Alur lengkap berhasil di Tab A11+ (Android 17)**, baru satu dari tiga merek:
+
+| Uji | Hasil |
+|---|---|
+| Pairing dengan kode lewat notifikasi | Berhasil; daemon menyala sekitar 1 detik kemudian dan menggantikan daemon uji lama |
+| File asli dikembalikan | Dipasang ulang dalam 27 detik |
+| App diperbarui (`adb install -r`) | Daemon tetap hidup |
+| App dihentikan paksa | Daemon tetap hidup; app tersambung lagi saat dibuka |
+| Daemon dimatikan | App menampilkan "tidak aktif"; tombol Sambungkan menyalakannya lagi dalam kurang dari 1 detik |
+
+Belum diuji: merek lain, setelah restart HP, dan pesan saat Wireless debugging mati. Kabel USB terpasang selama uji.
+
+Catatan:
+
+- `libadb-android` 3.1.1 bisa menunggu selamanya saat membaca stream sampai habis, jadi app hanya membaca
+  satu baris jawaban daemon dan membatasi waktunya. Bukti bahwa daemon berdiri sendiri adalah handshake IPC.
+- Sertifikat ADB dibuat dengan `bcprov`, yang memang dibawa `libadb-android`; tidak perlu library sertifikat lain.
+- `app/crates/guardd/testdata/contract.json` dibaca test Rust dan Kotlin, supaya protokolnya tidak menyimpang.
+- Compose BOM ditahan di 2026.09.00, karena versi lebih baru meminta `compileSdk` 37.1.
+
+Build: `cd android && ./gradlew assembleDebug testDebugUnitTest`, dengan `JAVA_HOME` (JDK 21), `ANDROID_HOME`, dan NDK
+seperti di `tools/build_guardd.sh`. Daemon ikut dibangun oleh task `buildGuardd`.
+
 ### Fase 4 — App lengkap
 
 Package `theme` lengkap dan semua layar, `InstallCheckWorker`, notifikasi, mode setelah reboot, serta update
 daemon lewat `Reexec`. **Selesai jika:**
 semua skenario wajib lulus.
+
+**Status 24 Desember 2026:** semua kode sudah ditulis dan terpasang di Tab A11+ (app dan daemon 0.2.1), dengan
+43 unit test Kotlin dan 191 test Rust yang lulus. **Belum selesai**: reboot dan beberapa skenario lain belum diuji.
+
+| Skenario | Hasil |
+|---|---|
+| Update app | Lulus. Daemon 0.1.0 pindah ke 0.2.0 lewat `Reexec` beberapa detik setelah pemasangan, dengan PID yang sama dan tanpa ADB |
+| File asli dikembalikan, game tertutup, app mati, layar mati | Lulus. Dipasang ulang dan diberitahukan dalam sekitar 15 detik |
+| Game terbuka saat file dikembalikan | Lulus. Muncul "Tutup game untuk memasang patch"; setelah game ditutup, dipasang dalam 5 detik dan notifikasi yang sama menjadi "Buka game". Tombol "Tutup game dan pasang" juga dicoba, lengkap dengan konfirmasinya. Heads-up tidak dipastikan muncul: Mode Game Samsung menyalakan Jangan ganggu |
+| Worker saat daemon mati | Lulus lewat worker sekali jalan. Notifikasi "Patch Guard tidak aktif" muncul, lalu hilang setelah app menyalakan daemon. Jadwal 15 menit belum diamati |
+| App ditutup dari recents | Lulus. Daemon tetap hidup, dan file yang dikembalikan dipasang ulang serta diberitahukan dalam sekitar 12 detik |
+| Pairing dari awal | Lulus oleh pemilik repo, setelah app kembali ke layar Setup. Pasang pertama setelah uninstall belum |
+| Layar mati sekitar 25 menit | **Gagal di 0.2.0**, lihat catatan soal koneksi mati. Sudah diperbaiki di 0.2.1, tetapi belum diuji ulang dengan layar mati lama |
+| Tampilan: Beranda, Riwayat, Pengaturan, detail kejadian, panduan pairing | Baik. Yang dicoba: tema gelap, font 200%, tablet mendatar dan tegak, serta lebar HP; tidak semua kombinasi di semua layar |
+| Reboot dengan sambungan otomatis, 24 Desember 2026 | Lulus pada percobaan kedua. Daemon menyala sendiri sekitar 2 menit setelah tablet hidup, walaupun app sempat dimatikan sistem; Wireless debugging hanya aktif 1,5 detik. Percobaan pertama gagal, lihat catatan soal reboot |
+| Reboot tanpa sambungan otomatis (harus dibuka manual) | Belum |
+| Wi-Fi berganti, layar mati semalaman, uninstall | Belum |
+| Update game sungguhan | Belum; menunggu NetEase |
+
+Catatan:
+
+- Koin hanya memberi `WorkerParameters` ke worker; `Context` diambil dari `androidContext()`. `verify()` milik
+  Koin tidak menangkap kesalahan ini.
+- **Koneksi HTTP tidak dipakai ulang lagi** (`guard-core/src/remote.rs`, jadi desktop ikut). Koneksi yang mati selama
+  layar mati membuat daemon menunggu lebih dari 4 menit tanpa menjaga file, karena batas waktu baca `ureq`
+  tidak berlaku untuk koneksi dari pool.
+- **Pengecekan setelah reboot memakai `JobService` sendiri** (`BootCheckService`), bukan WorkManager. WorkManager
+  menjalankan pekerjaan tertunda di dalam proses app sebelum job Android menahan proses itu; Samsung
+  membekukannya 0,3 detik kemudian, lalu mematikannya.
+- **Wi-Fi harus ditandai "Selalu izinkan di jaringan ini"** supaya sambungan otomatis jalan. Tanpa itu Android
+  menampilkan dialog setiap kali app menyalakan Wireless debugging. App menunggu jawaban 90 detik, lalu
+  memberi tahu apa yang harus dicentang dan tidak memunculkan dialog lagi di latar belakang.
+- Panduan memakai nama menu Android berbahasa Indonesia, dengan nama Inggrisnya di teks penjelasan.
+- Android menghapus notifikasi app setiap kali app diperbarui, jadi setelah update "tidak aktif" boleh muncul lagi.
+- Ikon digambar sendiri dan font memakai font sistem. Selawik dan Fluent UI System Icons belum diunduh.
+- Pilihan bahasa di dalam app hanya ada di Android 13+; versi lebih lama mengikuti bahasa sistem.
+- Menghapus pairing menutup app, karena `libadb-android` menyimpan kunci lama selama prosesnya hidup.
 
 ### Fase 5 — Rilis
 

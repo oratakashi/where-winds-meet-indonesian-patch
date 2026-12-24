@@ -421,6 +421,23 @@ impl System for Device {
         binary_of(&self.apk(APP_PACKAGE).ok()??).filter(|p| p.is_file())
     }
 
+    fn tell_app(&self) {
+        // Takes about a second, which the guard loop should not wait for.
+        let _ = spawn("tell", || {
+            let res = Command::new("/system/bin/am")
+                .args(["broadcast", "--user", "0", "--receiver-foreground", "--include-stopped-packages"])
+                .args(["-a", &format!("{APP_PACKAGE}.EVENT")])
+                .args(["-n", &format!("{APP_PACKAGE}/.background.DaemonEventReceiver")])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+            if let Err(e) = res {
+                log::line(&format!("am: {e}"));
+            }
+        });
+    }
+
     fn free_space(&self) -> Option<u64> {
         let path = std::ffi::CString::new(self.data.as_os_str().as_bytes()).ok()?;
         let mut s = unsafe { std::mem::zeroed::<libc::statvfs>() };

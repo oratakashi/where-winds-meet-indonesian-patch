@@ -63,7 +63,7 @@ app/src/
     update.rs    self-update: version compare, download, helper
     locations.rs installed-game discovery
   shell/         tray (tray-icon), single instance (named mutex + event), autostart, system
-  fluent/        WinUI 3 look-alike controls (Button, Toggle, badge, error/info bar)
+  fluent/        WinUI 3 look-alike controls (Button, Toggle, Radio, status label, card rows, info bar)
   pages/         Home, Settings, History
 app/crates/guard-core/   no UI, no OS integration; shared with the planned Android version
   build/         build script: checks locales/*.json against the code of every crate
@@ -277,7 +277,7 @@ The guard runs from login until "Keluar", so it must stay out of the game's way:
 - Both restore actions replace a file only when it still is our patch (its sha256 is the build
   recorded in `installed`, or the cached build when the path has no record). Anything else, such
   as a newer original from a game update that is not patched yet, is left alone and is not an
-  error (`Guard::uninstall`; after v0.7.2). Before, the old original was put over it.
+  error (`Guard::uninstall`; 0.7.3). Before, the old original was put over it.
 - A `config.json` that exists but does not parse is copied to `config.json.bad` before the
   defaults are used, and the window shows an error (v0.6.3) — also when the copy cannot be
   written, which the error then says. Every JSON file in the data
@@ -392,3 +392,4 @@ UI thread blocked on a mutex the guard thread held across a slow disk write. Rul
 | 0.7.0 | Download / install progress: Home **Aktivitas** card with a status line per patch and app update (`Mengunduh 25%`, `Memverifikasi`, `Memasang`, `Selesai`) |
 | 0.7.1 | Responsiveness while patching: disk writes off the locks (persist thread), rationed progress refreshes, hashes computed while downloading/extracting, normal I/O priority for user-requested passes |
 | 0.7.2 | Game v2.5: follows the locale folder to `oversea\v2\locale`, also while running; the old folder is forgotten without writing into it |
+| 0.7.3 | UI closer to WinUI 3; dead connections after sleep no longer stall the guard; uninstalling does not put an old original over a newer game file |

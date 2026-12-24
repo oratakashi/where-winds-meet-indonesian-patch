@@ -1,7 +1,9 @@
 //! History: everything the guard did, newest first, grouped by day. Kept across restarts
 //! (`history.json` in the app's data folder).
 use super::{clock, day};
-use crate::fluent::{BODY, Button, ButtonStyle, caption, card, divider, glyph, page_title, subtitle, theme};
+use crate::fluent::{
+    Button, ButtonStyle, caption, card, card_row, divider, glyph, group, group_title, page_title, theme,
+};
 use crate::model::LogLine;
 use crate::state::{AppState, Confirm};
 use gpui::prelude::*;
@@ -44,7 +46,6 @@ pub fn render(state: &Entity<AppState>, cx: &mut App) -> Vec<AnyElement> {
                 Button::new("clear", t!("history.clear_history"))
                     .icon(glyph::DELETE)
                     .style(ButtonStyle::Subtle)
-                    .small()
                     .disabled(days.is_empty())
                     .on_click(move |_, _, cx| {
                         st.update(cx, |s, cx| {
@@ -66,15 +67,18 @@ pub fn render(state: &Entity<AppState>, cx: &mut App) -> Vec<AnyElement> {
     if days.is_empty() {
         out.push(
             card(cx)
-                .p(px(16.))
-                .child(div().text_color(theme(cx).muted_fg).child(t!("history.nothing_has_happened_yet")))
+                .child(card_row(
+                    glyph::HISTORY,
+                    t!("history.nothing_has_happened_yet"),
+                    t!("history.empty_hint"),
+                    cx,
+                ))
                 .into_any_element(),
         );
         return out;
     }
     let muted = theme(cx).muted_fg;
     for (d, lines) in days {
-        out.push(subtitle(d).mt(px(8.)).into_any_element());
         let mut c = card(cx);
         for (i, l) in lines.into_iter().enumerate() {
             if i > 0 {
@@ -83,16 +87,14 @@ pub fn render(state: &Entity<AppState>, cx: &mut App) -> Vec<AnyElement> {
             c = c.child(
                 div()
                     .flex()
-                    .gap(px(12.))
+                    .gap(px(16.))
                     .px(px(16.))
-                    .py(px(8.))
-                    .text_size(px(BODY - 1.))
-                    .line_height(px(18.))
-                    .child(div().flex_none().font_family("Consolas").text_color(muted).child(clock(l.at)))
+                    .py(px(12.))
+                    .child(div().flex_none().w(px(40.)).text_color(muted).child(clock(l.at)))
                     .child(div().flex_1().min_w_0().child(l.display())),
             );
         }
-        out.push(c.into_any_element());
+        out.push(group(group_title(d)).child(c).into_any_element());
     }
     out
 }

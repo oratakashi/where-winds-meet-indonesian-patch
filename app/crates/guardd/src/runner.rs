@@ -94,6 +94,8 @@ pub struct Runner<R: Remote> {
     busy: bool,
     app_checked: Instant,
     app_misses: u32,
+    /// Incidents (id, rev) the app was woken for.
+    told: Vec<(u64, u32)>,
 }
 
 /// The snapshot before the first pass.
@@ -143,6 +145,7 @@ impl<R: Remote> Runner<R> {
             busy: false,
             app_checked: Instant::now(),
             app_misses: 0,
+            told: Vec::new(),
         }
     }
 
@@ -404,6 +407,7 @@ impl<R: Remote> Runner<R> {
             s.incidents = list;
             s.last_check = now;
         });
+        self.tell_app();
     }
 
     /// Turn what the pass found for one file into an incident, if the user has to know: only
@@ -491,6 +495,16 @@ impl<R: Remote> Runner<R> {
         }
     }
 
+    /// Wake the app for every incident that is new or changed. After the snapshot was updated,
+    /// so the app finds what it is woken for.
+    fn tell_app(&mut self) {
+        let now: Vec<(u64, u32)> = self.incidents.list().iter().map(|i| (i.id, i.rev)).collect();
+        if now.iter().any(|i| !self.told.contains(i)) {
+            self.system.tell_app();
+        }
+        self.told = now;
+    }
+
     fn publish_incidents(&mut self) {
         self.save_incidents();
         let list = self.incidents.list().to_vec();
@@ -569,6 +583,25 @@ mod tests {
         r.write(0, MAIN, "orig");
         d.pass(false, None);
         assert_eq!(incidents(&r).len(), 2);
+    }
+
+    #[test]
+    fn the_app_is_woken_once_per_change() {
+        let r = Rig::new();
+        let mut d = r.patched();
+        let calls = || *r.device.told.lock().unwrap();
+        assert_eq!(calls(), 0, "a first install is no news");
+        r.write(0, MAIN, "orig");
+        r.game(GameState::Running);
+        d.pass(false, None);
+        d.pass(false, None);
+        assert_eq!(calls(), 1, "still waiting for the same game");
+        r.game(GameState::Closed);
+        d.pass(false, None);
+        assert_eq!(calls(), 2);
+        run(&mut d, Cmd::AckEvents { up_to: 99 }).unwrap();
+        d.pass(false, None);
+        assert_eq!(calls(), 2, "an acknowledged incident is no news either");
     }
 
     #[test]
