@@ -25,7 +25,8 @@ wwm-guard-core = { path = "crates/guard-core" }
 # pre-1.0, so the version is pinned exactly and only bumped on purpose.
 gpui = { package = "gpui-pre", version = "=0.3.13" }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.13" }
-tray-icon = "0.26"
+# The default feature is only the Linux tray backend: GTK3, with the unsound glib 0.18 (GHSA-wrw7-89jp-8q8g).
+tray-icon = { version = "0.26", default-features = false }
 auto-launch = "0.6"
 async-channel = "2"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
