@@ -246,6 +246,11 @@ impl Store {
         self.save_with(name, v, true)
     }
 
+    /// Another file of the data folder, written like the state.
+    pub fn save_json<T: Serialize>(&self, name: &str, v: &T) -> io::Result<()> {
+        self.save_with(name, v, true)
+    }
+
     /// `durable`: flush to disk before the rename. History skips it: losing the last lines in
     /// a power cut is fine, and an fsync can stall for seconds on a disk busy with game files.
     fn save_with<T: Serialize>(&self, name: &str, v: &T, durable: bool) -> io::Result<()> {
@@ -336,7 +341,7 @@ pub fn copy_atomic(src: &Path, dest: &Path) -> io::Result<()> {
     if res.is_err() {
         let _ = fs::remove_file(&tmp);
     }
-    res.map(|_| ())
+    res
 }
 
 #[cfg(test)]

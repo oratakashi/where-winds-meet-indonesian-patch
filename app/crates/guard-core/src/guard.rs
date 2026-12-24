@@ -52,6 +52,15 @@ pub struct Opts {
     pub force_remote: bool,
 }
 
+/// See [`Guard::record`]. Both are sha256.
+#[derive(Clone, PartialEq, Eq, Default, Debug)]
+pub struct FileRecord {
+    /// The patched build last put (or found) there.
+    pub installed: Option<String>,
+    /// The original it replaced.
+    pub backup: Option<String>,
+}
+
 type Outcome = (Status, String, Option<Event>);
 
 /// Gets every stage of a download / install as it happens (the "Aktivitas" card).
@@ -67,6 +76,9 @@ pub struct Guard<R: Remote> {
     /// size and times did not change.
     hashes: HashCache,
     hashes_dirty: bool,
+    /// Path -> sha256 of what the guard last wrote there. A file with exactly that content is
+    /// complete, so it needs no time to settle.
+    wrote: HashMap<String, String>,
     /// The last manifest fetch per profile, when it happened, and the language a failure was
     /// phrased in (a failure is not reused after a language switch).
     manifests: HashMap<Profile, (Instant, Result<Manifest, String>, Lang)>,
@@ -95,6 +107,7 @@ impl<R: Remote> Guard<R> {
             dirty: false,
             hashes,
             hashes_dirty: false,
+            wrote: HashMap::new(),
             manifests: HashMap::new(),
             manifest_failures: HashMap::new(),
             locked_now: false,
@@ -111,6 +124,20 @@ impl<R: Remote> Guard<R> {
     /// looks at files reports nothing.
     pub fn on_progress(&mut self, f: impl FnMut(Profile, &Stage) + 'static) {
         self.progress = Some(Box::new(f));
+    }
+
+    /// Leave a file alone for this long after it was last written (default 2 s).
+    pub fn set_settle(&mut self, settle: Duration) {
+        self.settle = settle;
+    }
+
+    /// What the guard remembers about the game file at `path`.
+    pub fn record(&self, path: &Path) -> FileRecord {
+        let key = path_key(path);
+        FileRecord {
+            installed: self.state.installed.get(&key).cloned(),
+            backup: self.state.backups.get(&key).cloned(),
+        }
     }
 
     fn report(&mut self, profile: Profile, stage: Stage) {
@@ -223,9 +250,14 @@ impl<R: Remote> Guard<R> {
                 } else if !d.path.is_dir() {
                     continue;
                 }
+                // Asked for every file: the game may be opened while the first one is copied.
+                if !self.host.replaceable(&path) {
+                    errors.push(format!("{}: {}", path.display(), t!("guard.file_is_in_use")));
+                    continue;
+                }
                 match copy_atomic(&src, &path) {
                     Ok(()) => {
-                        self.forget_hash(&path);
+                        self.note_written(&path, &backup);
                         self.state.installed.remove(&pkey);
                         self.dirty = true;
                         events.push(Event::Uninstalled { profile: d.profile, name: name.to_string() });
@@ -307,7 +339,7 @@ impl<R: Remote> Guard<R> {
             _ => return (Status::Missing, t!("guard.file_not_in_this").into(), None),
         };
         if let Ok(age) = meta.modified().and_then(|t| t.elapsed().map_err(io::Error::other)) {
-            if age < self.settle {
+            if age < self.settle && !self.is_own_write(&path, &meta) {
                 return (Status::Busy, t!("guard.being_written_checking_again").into(), None);
             }
         }
@@ -512,7 +544,7 @@ impl<R: Remote> Guard<R> {
     ) -> Result<(), Outcome> {
         // Held open by the game or the patcher: the final rename would fail anyway, so do not
         // copy 50-85 MB just to throw it away (that happened every 5 s while the game ran).
-        if path.is_file() && !self.host.replaceable(path) {
+        if !self.host.replaceable(path) {
             self.locked_now = true;
             // Shown only when this pass downloaded something: a reinstall that keeps waiting
             // for the game to close is not news every few seconds.
@@ -553,6 +585,14 @@ impl<R: Remote> Guard<R> {
                 None,
             ));
         };
+        // Which original belongs here must be on disk before the patch is: killed in between,
+        // the next run would find the patch without knowing what to restore.
+        if self.dirty {
+            if let Err(e) = self.store.save_state(&self.state) {
+                return Err((Status::Error, tf!("guard.cannot_save_state", e = e), None));
+            }
+            self.dirty = false;
+        }
         if let Err(e) = copy_atomic(&src, path) {
             self.locked_now = true;
             return Err(write_failure(e));
@@ -561,7 +601,7 @@ impl<R: Remote> Guard<R> {
         // patched hash here would pair it with metadata read after the rename, and another
         // writer could replace the file in between. An install is rare (once per game update),
         // so one extra read is the price.
-        self.forget_hash(path);
+        self.note_written(path, &entry.patched_sha256);
         self.state.installed.insert(pkey, entry.patched_sha256.clone());
         self.dirty = true;
         Ok(())
@@ -655,12 +695,24 @@ impl<R: Remote> Guard<R> {
         Ok(sha)
     }
 
+    /// The guard itself just put a file with this content at `path`.
+    fn note_written(&mut self, path: &Path, sha: &str) {
+        self.forget_hash(path);
+        self.wrote.insert(path_key(path), sha.to_string());
+    }
+
+    /// Whether `path` still holds what the guard wrote there. Judged by content: size and times
+    /// cannot tell a write by somebody else apart for certain.
+    fn is_own_write(&mut self, path: &Path, meta: &fs::Metadata) -> bool {
+        let Some(sha) = self.wrote.get(&path_key(path)).cloned() else { return false };
+        self.hash(path, meta).is_ok_and(|now| now == sha)
+    }
+
     fn forget_hash(&mut self, path: &Path) {
         if self.hashes.remove(&path_key(path)).is_some() {
             self.hashes_dirty = true;
         }
     }
-
 }
 
 /// What `meta` says about a file's content, as an entry without its sha256.
@@ -1183,6 +1235,19 @@ mod tests {
     }
 
     #[test]
+    fn the_record_follows_installs_and_removal() {
+        let mut r = Rig::new(b"orig-v1");
+        let file = r.file.clone();
+        assert_eq!(r.guard.record(&file), FileRecord::default());
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        r.check();
+        let want = FileRecord { installed: Some(sha(b"patched-v1")), backup: Some(sha(b"orig-v1")) };
+        assert_eq!(r.guard.record(&file), want);
+        r.guard.uninstall(&r.cfg.dirs);
+        assert_eq!(r.guard.record(&file).installed, None);
+    }
+
+    #[test]
     fn a_leftover_temp_copy_is_removed_on_the_next_pass() {
         let mut r = Rig::new(b"orig-v1");
         let tmp = temp_path(&r.file);
@@ -1271,6 +1336,71 @@ mod tests {
         r.guard.settle = Duration::from_secs(3600);
         assert_eq!(r.check(), (Status::Busy, vec![]));
         assert_eq!(r.content(), b"orig-v1");
+    }
+
+    #[test]
+    fn a_file_the_guard_just_wrote_needs_no_settling() {
+        let mut r = Rig::new(b"orig-v1");
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        r.check();
+        r.guard.settle = Duration::from_secs(3600);
+        assert_eq!(r.check().0, Status::Patched, "seconds old, but our own");
+        r.guard.uninstall(&r.cfg.dirs);
+        assert_eq!(fs::read(&r.file).unwrap(), b"orig-v1");
+        assert_eq!(r.check().0, Status::Patched, "so is a restored original");
+        fs::write(&r.file, b"orig-v1 half writ").unwrap();
+        assert_eq!(r.check().0, Status::Busy, "somebody else's write still settles");
+    }
+
+    #[test]
+    fn a_write_right_after_the_guards_own_still_settles() {
+        let mut r = Rig::new(b"orig-v1");
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        r.guard.settle = Duration::from_secs(3600);
+        // A patch and a restored original, each overwritten before the guard looked at its own
+        // file again: by something shorter, and by something of the same size and write time.
+        for (ours, theirs) in [("patched-v1", "patch"), ("patched-v1", "PATCHED-V1"), ("orig-v1", "ORIG-V1")] {
+            fs::write(&r.file, ours).unwrap();
+            let at = fs::metadata(&r.file).unwrap().modified().unwrap();
+            fs::write(&r.file, theirs).unwrap();
+            fs::File::options().write(true).open(&r.file).unwrap().set_modified(at).unwrap();
+            r.guard.note_written(&r.file, &sha(ours.as_bytes()));
+            assert_eq!(r.check().0, Status::Busy, "{theirs}");
+        }
+    }
+
+    #[test]
+    fn nothing_is_installed_while_its_backup_cannot_be_recorded() {
+        let mut r = Rig::new(b"orig-v1");
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        // A folder where the temp file of state.json goes: saving fails.
+        let blocker = r.guard.store.base().join("state.json.tmp");
+        fs::create_dir(&blocker).unwrap();
+        assert_eq!((r.check().0, r.content()), (Status::Error, b"orig-v1".to_vec()));
+        fs::remove_dir(&blocker).unwrap();
+        assert_eq!((r.check().0, r.content()), (Status::Patched, b"patched-v1".to_vec()));
+    }
+
+    #[test]
+    fn restoring_asks_for_every_file() {
+        struct No;
+        impl Host for No {
+            fn replaceable(&self, _: &Path) -> bool {
+                false
+            }
+        }
+        let mut r = Rig::new(b"orig-v1");
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        r.check();
+        r.guard.host = Box::new(No);
+        let (events, errors) = r.guard.uninstall(&r.cfg.dirs);
+        assert_eq!((events.len(), errors.len(), r.content()), (0, 1, b"patched-v1".to_vec()));
+        // Putting back a missing file needs the same permission.
+        fs::remove_file(&r.file).unwrap();
+        let (events, errors) = r.guard.uninstall(&r.cfg.dirs);
+        assert_eq!((events.len(), errors.len(), r.file.exists()), (0, 1, false));
+        r.guard.host = Box::new(DesktopHost);
+        assert_eq!(r.guard.uninstall(&r.cfg.dirs).0.len(), 1, "still restorable afterwards");
     }
 
     #[cfg(windows)]

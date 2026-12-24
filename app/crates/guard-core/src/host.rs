@@ -2,7 +2,7 @@
 use std::path::Path;
 
 pub trait Host {
-    /// Whether the game file at `path` can be replaced right now. While it cannot, the guard
+    /// Whether the game file at `path` can be replaced (or put back, if it is missing) right now. While it cannot, the guard
     /// copies nothing, reports the file as busy and tries again later.
     fn replaceable(&self, path: &Path) -> bool;
 }
@@ -21,7 +21,10 @@ impl Host for DesktopHost {
             use std::os::windows::fs::OpenOptionsExt;
             const DELETE: u32 = 0x0001_0000;
             const SHARE_ALL: u32 = 0x1 | 0x2 | 0x4;
-            std::fs::OpenOptions::new().access_mode(DELETE).share_mode(SHARE_ALL).open(path).is_ok()
+            match std::fs::OpenOptions::new().access_mode(DELETE).share_mode(SHARE_ALL).open(path) {
+                Ok(_) => true,
+                Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+            }
         }
         #[cfg(not(windows))]
         {

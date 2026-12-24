@@ -198,9 +198,10 @@ sequenceDiagram
     A->>B: exec:<nativeLibraryDir>/libwwmguardd.so start
     B->>G: jalankan sebagai UID 2000
     A->>G: stdin: {"app_pub": kunci publik app, "lang": "id"}
-    G->>G: cek UID, kunci instance, bind 127.0.0.1:0, buat pasangan kunci
+    G->>G: cek UID, fork, setsid
+    G->>G: kunci instance, bind 127.0.0.1:0, buat pasangan kunci
     G-->>A: stdout: {"proto":1,"port":N,"daemon_pub":"...","version":"..."}
-    G->>G: fork, setsid, fd ke /dev/null
+    G->>G: fd ke /dev/null (stdout tertutup = daemon sudah lepas)
     A->>B: tutup koneksi ADB
     A->>G: TCP loopback, saling membuktikan tanda tangan
 ```
@@ -208,8 +209,11 @@ sequenceDiagram
 - Dipakai service `exec:`, bukan `shell:`, supaya tidak ada PTY yang mengubah data.
 - Yang bertukar lewat ADB hanya **kunci publik**. Koneksi ADB sudah terenkripsi dan terautentikasi, jadi
   tidak ada pihak lain yang bisa menukar kuncinya di tengah jalan.
-- `fork` dilakukan sebelum thread apa pun dibuat.
-- Satu instance dijaga dengan `flock`. Start baru menghentikan yang lama setelah operasi filenya selesai.
+- `fork` dilakukan sebelum thread apa pun dibuat. Kalau gagal, stdout berisi `{"error": "..."}`.
+- App baru menutup koneksi ADB setelah stdout tertutup. Itu tandanya daemon sudah berdiri sendiri.
+- Satu instance dijaga dengan `flock` pada `/data/local/tmp/wwm-patch-guard.lock`. Letaknya di luar folder
+  data, karena folder itu dihapus saat app di-uninstall. Start baru menghentikan yang lama setelah operasi filenya selesai,
+  atau mematikannya setelah 20 detik. Itu aman, karena file game hanya diganti lewat rename.
 - Daemon menolak berjalan jika UID bukan 2000.
 
 ### Thread
@@ -229,8 +233,9 @@ Lokasi: `/data/local/tmp/wwm-patch-guard/`, mode `0700`.
 
 ```text
 config.json  state.json  hashes.json  history.json   # format sama dengan PC
+events.json                                          # kejadian untuk notifikasi (8.9)
 patched/<sha256>  originals/<sha256>                 # cache dan backup
-daemon.lock  daemon.log                              # log dibatasi 1 MB
+daemon.log                                           # log dibatasi 1 MB
 ```
 
 Dengan rilis saat ini, cache dan backup memakai sekitar 103 MB, dengan puncak sekitar 200 MB saat
@@ -267,7 +272,7 @@ app    -> daemon : nonce_app (32 byte acak)
 daemon -> app    : nonce_daemon, sign(daemon, T("daemon"))
 app    -> daemon : sign(app, T("app"))
 
-T(peran) = "wwm-guard-ipc-v1" | peran | port | nonce_app | nonce_daemon
+T(peran) = "wwm-guard-ipc-v1" 0x00 | peran 0x00 | port (u16 big-endian) | nonce_app | nonce_daemon
            | sha256(pub_app) | sha256(pub_daemon)
 ```
 
@@ -276,8 +281,15 @@ T(peran) = "wwm-guard-ipc-v1" | peran | port | nonce_app | nonce_daemon
 - `port` mencegah app lain di port lama meneruskan handshake ke daemon di port baru. App mencocokkannya
   dengan port yang benar-benar ia hubungi.
 - App memeriksa daemon lebih dulu dan tidak mengirim perintah sebelum handshake selesai.
-- Handshake dibatasi 3 detik dan kegagalan beruntun diberi jeda.
+- Kunci publik dikirim sebagai X.509 SubjectPublicKeyInfo dan tanda tangan sebagai ASN.1 DER, keduanya
+  base64. Itu format bawaan `KeyFactory` dan `SHA256withECDSA` di Android.
+- Handshake dibatasi 3 detik. Koneksi yang belum terbukti dibatasi 32 dan dihitung terpisah
+  dari koneksi app. Kalau penuh, yang paling lama menunggu diputus, jadi socket yang diam saja tidak
+  menghalangi app. App lain yang terus membanjiri koneksi baru masih bisa mengganggu app saat menyambung;
+  app cukup mencoba lagi, dan guard serta koneksi yang sudah terbukti tidak terpengaruh. Kegagalan tidak diberi jeda: jeda justru bisa dipakai app lain
+  untuk mengunci app kita, sedangkan tanda tangan P-256 tidak bisa ditebak.
 - Saat `Reexec`, kunci daemon diteruskan ke proses baru lewat pipe yang diwariskan, tidak ditulis ke disk.
+  Port dan `flock` ikut diwariskan, jadi app tetap memakai port dan kunci yang sama.
 - Kalau data app dihapus, kunci app ikut hilang dan daemon harus dinyalakan ulang lewat ADB.
 
 Di Rust dipakai `ring`, yang sudah ada di `Cargo.lock` lewat `rustls`. Tanda tangan membuktikan
@@ -296,12 +308,13 @@ membuktikan daemon ke app, padahal yang lebih penting adalah membuktikan app ke 
 | `snapshot` | – | Status sekarang |
 | `subscribe` | – | Snapshot dikirim setiap ada perubahan |
 | `check_now` | – | Mengabaikan cache manifest |
-| `ack_events` | ID kejadian terakhir | Kejadian yang sudah ditampilkan boleh dihapus |
+| `ack_events` | `up_to`: ID kejadian terakhir | Kejadian yang sudah ditampilkan boleh dihapus |
 | `verify` | – | Satu putaran cek biasa; dipakai worker terjadwal |
 | `set_config` | `paused`, `auto_update`, `lang` | Hanya tiga field ini |
-| `force_install` | – | UI wajib meminta konfirmasi |
-| `restore` | – | Mengaktifkan jeda dulu, lalu memulihkan. Hanya file yang isinya patch kita; file asli yang lebih baru dibiarkan |
+| `force_install` | `dir`: folder yang dilihat pengguna saat konfirmasi | UI wajib meminta konfirmasi. Ditolak (`folder_changed`) kalau folder game sudah berubah |
+| `restore` | – | Mengaktifkan jeda dulu, lalu memulihkan. Status game dicek untuk tiap file; `restart_game` di jawaban berarti game terbuka saat pemulihan, dan `failed` berisi file yang tidak sempat dipulihkan. Hanya file yang isinya patch kita; file asli yang lebih baru dibiarkan |
 | `close_game_and_install` | – | Hanya dari ketukan pengguna |
+| `history` | – | Riwayat, dalam bahasa yang sedang dipakai. Rincian kegagalan tetap dalam bahasa saat kejadian |
 | `read_log` | – | Untuk laporan bug |
 | `reexec`, `shutdown` | – | Siklus hidup |
 
@@ -894,6 +907,41 @@ Belum dicek: job Linux tersebut dan installer Windows, keduanya baru berjalan di
 
 Daemon lengkap, dinyalakan manual lewat `adb shell`. **Selesai jika:** file asli yang dikembalikan
 manual terpasang ulang sendiri setelah game ditutup, dan daemon bertahan semalaman di satu HP.
+
+**Status 23 Desember 2026:** kode dan unit test selesai di branch `feat/guardd`, dan binary Android bisa
+dibangun dengan `sh tools/build_guardd.sh`. Hasil uji di Tab A11+ (Android 17, dinyalakan lewat ADB):
+
+- File asli yang dikembalikan manual terpasang ulang sendiri dalam 14 detik saat game tertutup.
+- Saat game terbuka tidak ada yang ditulis. Setelah `close_game_and_install`, kedua file terpasang.
+- `restore`, pergantian daemon oleh start baru, dan penolakan kunci yang salah berjalan benar.
+- Memori daemon sekitar 3,6 MB.
+- **Temuan:** Android menjalankan proses latar bernama persis `com.netease.yysls` untuk pekerjaan
+  terjadwal, juga sesaat setelah game ditutup paksa. Proses seperti itu dianggap "game tertutup" hanya
+  kalau puncak memorinya di bawah 200 MB (terukur 129 MB; game 380 MB) **dan** `dumpsys activity
+  activities` memastikan game tidak punya activity. Selain itu tetap dianggap berjalan.
+- **Bertahan semalaman (24 Desember 2026):** proses yang sama hidup 9 jam 40 menit dengan CPU sekitar
+  0,2%, dan setelahnya masih memasang ulang file asli dalam 18 detik. Tablet tersambung ke USB saat
+  diperiksa dan baterainya tetap 80%, jadi bertahan dengan baterai saja (Doze penuh) belum terbukti.
+- Build setelah review PR 53 diuji ulang di tablet yang sama dengan hasil sama (pasang ulang 28 detik).
+- Belum diuji: semalaman tanpa USB, dan `reexec` di perangkat (butuh app terpasang; di CI Linux sudah
+  ada test-nya).
+
+Menguji tanpa app, dari folder `app/` di Git Bash (`export MSYS_NO_PATHCONV=1` dulu):
+
+```bash
+sh ../tools/build_guardd.sh --release
+adb push target/aarch64-linux-android/release/wwm-guardd /data/local/tmp/wwm-guardd
+adb shell chmod 700 /data/local/tmp/wwm-guardd
+# 1. kunci app: dicetak kunci publiknya, kunci privatnya disimpan di app.key
+PUB=$(cargo run -q -p wwm-guardd --example ctl -- key app.key)
+# 2. nyalakan; jawabannya berisi "port" dan "daemon_pub"
+echo "{\"app_pub\":\"$PUB\",\"lang\":\"id\"}" | adb shell -T '/data/local/tmp/wwm-guardd start --standalone'
+# 3. kirim perintah: <kunci> <daemon_pub> <port lokal> <port daemon> <perintah> [detik mendengarkan]
+adb forward tcp:47999 tcp:<port>
+cargo run -q -p wwm-guardd --example ctl -- app.key <daemon_pub> 47999 <port> '{"id":1,"cmd":"subscribe"}' 60
+```
+
+`app.key` hanya untuk uji; jangan di-commit.
 
 ### Fase 3 — Pairing dan bootstrap
 
