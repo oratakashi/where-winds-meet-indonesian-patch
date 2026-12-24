@@ -122,6 +122,8 @@ dependencies {
 
 // Read by ContractTest, ThemeTokensTest and ArchitectureTest, outside the usual inputs.
 tasks.withType<Test>().configureEach {
+    // The report stays on the CI machine: say in the log which check failed.
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     inputs.file(rootDir.parentFile.resolve("app/crates/guardd/testdata/contract.json"))
     inputs.file(rootDir.parentFile.resolve("app/src/fluent/theme.rs"))
     inputs.dir("src/main")
