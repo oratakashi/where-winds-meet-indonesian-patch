@@ -1,6 +1,6 @@
 # Plan: Patch Guard untuk Android 7–10 (tanpa ADB)
 
-Status: **Fase R, L0, dan L1 selesai; kode L2 selesai, tinggal uji mode ADB di Android 17; L3 belum dimulai** (2026-12-24). Melengkapi [plan utama](Patch-Guard-Android-Plan.md), yang
+Status: **Fase R, L0, L1, dan L2 selesai; L3 belum dimulai** (2026-12-24). Melengkapi [plan utama](Patch-Guard-Android-Plan.md), yang
 berlaku untuk Android 11 ke atas. Memuat juga [refactor kecil](#fase-r--refactor-kecil-sebelum-l1) untuk semua versi dan desktop. Hal yang masih dugaan ditandai **[uji L0-x]**, lihat [Fase L0](#fase-l0--uji-kelayakan).
 
 ## 1. Kesimpulan
@@ -287,9 +287,11 @@ App 0.5.0-beta, game tiruan dengan file asli v2.5, `guardd` `x86_64` sementara (
 - Tanpa akses penggunaan (Android 10): status game tidak diketahui, dan "Tutup game dan pasang" memasang patch.
 - Izin penyimpanan dicabut (Android 10): penjaga berhenti dan setup muncul lagi dengan penjelasan.
 - Mode ADB di Android 15 (MuMu): app tersambung sendiri, `guardd` diganti ke 0.5.0, file yang ditimpa terpasang lagi.
+- Mode ADB di Android 17 (Galaxy Tab A11+): app diperbarui dari 0.3.0-beta tanpa pairing ulang, `guardd` berganti ke 0.5.0,
+  file yang ditimpa terpasang lagi dalam sekitar satu menit.
 - Izin `READ_PHONE_STATE`, yang ditambahkan Android karena library ADB tidak menyebut versi target, dibuang.
 
-Belum diuji: mode ADB di Android 17, HP asli, game asli di Android 10 ke bawah, dan Android 7.0 (API 24) persis.
+Belum diuji: HP asli dan game asli di Android 10 ke bawah, serta Android 7.0 (API 24) persis.
 
 ### Fase L3 — Beta
 
