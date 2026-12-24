@@ -2,7 +2,7 @@
 //! (`history.json` in the app's data folder).
 use super::{clock, day};
 use crate::fluent::{
-    Button, ButtonStyle, caption, card, card_row, divider, glyph, group, group_title, page_title, theme,
+    Button, ButtonStyle, caption, card, card_row, divider, glyph, group, group_title, theme,
 };
 use crate::model::LogLine;
 use crate::state::{AppState, Confirm};
@@ -36,7 +36,6 @@ pub fn render(state: &Entity<AppState>, cx: &mut App) -> Vec<AnyElement> {
     let st = state.clone();
 
     let mut out = vec![
-        page_title(t!("common.history"), cx).into_any_element(),
         div()
             .flex()
             .items_center()

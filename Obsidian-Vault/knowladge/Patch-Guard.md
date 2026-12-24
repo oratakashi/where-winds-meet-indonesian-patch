@@ -411,3 +411,4 @@ UI thread blocked on a mutex the guard thread held across a slow disk write. Rul
 | 0.7.1 | Responsiveness while patching: disk writes off the locks (persist thread), rationed progress refreshes, hashes computed while downloading/extracting, normal I/O priority for user-requested passes |
 | 0.7.2 | Game v2.5: follows the locale folder to `oversea\v2\locale`, also while running; the old folder is forgotten without writing into it |
 | 0.7.3 | UI closer to WinUI 3; dead connections after sleep no longer stall the guard; uninstalling does not put an old original over a newer game file |
+| 0.7.4 | The page title stays in place while the page scrolls |

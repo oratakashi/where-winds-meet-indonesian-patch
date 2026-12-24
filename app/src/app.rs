@@ -2,7 +2,7 @@
 //! pane on the left (WinUI `NavigationView` style), the selected page on the right.
 use crate::engine::Engine;
 use crate::fluent::{
-    Button, ButtonStyle, Theme, focus_ring, focus_state, glyph, icon, info_bar, subtitle, theme,
+    Button, ButtonStyle, Theme, focus_ring, focus_state, glyph, icon, info_bar, page_title, subtitle, theme,
 };
 use crate::model::Event;
 use crate::pages::{history, home, settings};
@@ -13,7 +13,7 @@ use crate::store::Store;
 use crate::update::{self, Relaunch, Updates};
 use gpui::prelude::*;
 use gpui::{
-    App, Bounds, Context, ElementId, Entity, FocusHandle, KeyBinding, QuitMode, Role, SharedString,
+    App, Bounds, Context, Div, ElementId, Entity, FocusHandle, KeyBinding, QuitMode, Role, SharedString,
     Subscription, SystemNotification, TitlebarOptions, Window, WindowBackgroundAppearance,
     WindowBounds, WindowOptions, actions, div, px, size,
 };
@@ -345,10 +345,10 @@ impl Render for Root {
             let s = self.state.read(cx);
             (s.page, s.error.clone(), s.confirm.clone())
         };
-        let content = match page {
-            Page::Home => home::render(&self.state, cx),
-            Page::Settings => settings::render(&self.state, cx),
-            Page::History => history::render(&self.state, cx),
+        let (title, content) = match page {
+            Page::Home => (t!("common.home"), home::render(&self.state, cx)),
+            Page::Settings => (t!("common.settings"), settings::render(&self.state, cx)),
+            Page::History => (t!("common.history"), history::render(&self.state, cx)),
         };
         let dismiss = self.state.clone();
 
@@ -392,39 +392,42 @@ impl Render for Root {
             )
             .child(
                 div()
-                    .id("main")
+                    .flex()
+                    .flex_col()
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .overflow_y_scroll()
                     .bg(t.layer)
                     .border_t_1()
                     .border_l_1()
                     .border_color(t.border)
                     .rounded_tl(px(8.))
+                    // Stays while the page scrolls below it.
+                    .child(column().flex_none().pt(px(24.)).pb(px(12.)).child(page_title(title, cx)))
                     .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(12.))
-                            .w_full()
-                            .max_w(px(1000.))
-                            .mx_auto()
-                            .px(px(32.))
-                            .py(px(24.))
-                            .children(error.map(|e| {
-                                let close = Button::new("error-close", t!("app.close_message"))
-                                    .icon(glyph::CANCEL)
-                                    .icon_only()
-                                    .style(ButtonStyle::Subtle)
-                                    .on_click(move |_, _, cx| dismiss.update(cx, |s, cx| s.dismiss_error(cx)));
-                                info_bar("error-bar", true, t!("app.error_title"), e, close, cx)
-                            }))
-                            .children(content),
+                        div().id("main").flex_1().min_h_0().overflow_y_scroll().child(
+                            column()
+                                .gap(px(12.))
+                                .pb(px(24.))
+                                .children(error.map(|e| {
+                                    let close = Button::new("error-close", t!("app.close_message"))
+                                        .icon(glyph::CANCEL)
+                                        .icon_only()
+                                        .style(ButtonStyle::Subtle)
+                                        .on_click(move |_, _, cx| dismiss.update(cx, |s, cx| s.dismiss_error(cx)));
+                                    info_bar("error-bar", true, t!("app.error_title"), e, close, cx)
+                                }))
+                                .children(content),
+                        ),
                     ),
             )
             .children(confirm.map(|c| dialog(c.title, c.body, c.primary, &self.dialog, &self.state, cx)))
     }
+}
+
+/// The page title and the page share these margins.
+fn column() -> Div {
+    div().flex().flex_col().w_full().max_w(px(1000.)).mx_auto().px(px(32.))
 }
 
 /// WinUI `ContentDialog`: a modal over a dimmed window.

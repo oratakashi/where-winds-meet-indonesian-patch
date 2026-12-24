@@ -3,7 +3,7 @@
 use super::{client_title, clock, profile_title};
 use crate::fluent::{
     Button, ButtonStyle, Tone, caption, card, card_row, divider, glyph, group,
-    group_title, info_bar, page_title, status_icon, status_label, subtitle, theme,
+    group_title, info_bar, status_icon, status_label, subtitle, theme,
 };
 use crate::model::{Client, DirReport, FileReport, Profile, Stage, Status, Task, TaskKind};
 use crate::state::{AppState, Confirm, Found};
@@ -21,7 +21,7 @@ pub fn render(state: &Entity<AppState>, cx: &mut App) -> Vec<AnyElement> {
     let no_dirs = dirs.is_empty();
 
     let app_update = s.snap.app_update.clone();
-    let mut out = vec![page_title(t!("common.home"), cx).into_any_element()];
+    let mut out: Vec<AnyElement> = Vec::new();
     if let Some(v) = app_update {
         let restart = state.clone();
         out.push(
