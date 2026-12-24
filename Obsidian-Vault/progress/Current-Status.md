@@ -4,7 +4,8 @@
 far are we" — it gets overwritten each session, not appended to. For the
 full timeline, see [[Session-History]]; for the phase plan, see
 [[Phase-Roadmap]]; for the resume checklist, see [[Resume-Procedure]]; for the
-Patch Guard app and its releases, see [[Patch-Guard]].
+Patch Guard apps and their releases, see [[Patch-Guard]] (Windows) and
+[[Patch-Guard-Android]].
 
 The two sections below are **generated** — every session must run
 `sh tools/wwm.sh progress --write` (Rust `wwm`, or `python tools/progress.py --write`
@@ -86,7 +87,8 @@ No translation in this session — migration only.
   same keystream ([[Format-Spec]] §8). The codec needed no change; CI now decrypts the keystream
   (`.github/actions/wwm-keystream`).
 - **New folder** on the official launcher: `LocalData\Patch\HD\oversea\v2\locale\`. Patch Guard
-  needs 0.7.2 for it. Steam and Android are not checked on v2.5 yet.
+  needs 0.7.2 for it. Android moved to `.../HD/oversea/v2/locale/` too (checked 2026-12-23, same files as on
+  PC). Steam is not checked on v2.5 yet.
 - **In-game test** (official launcher): a small patch ("Continue" → "Lanjutkan", 907 entries) loaded
   and stayed installed across two launches. With the full patch, cutscene
   subtitles show in Indonesian too (the CN cutscene limitation does not apply to global).

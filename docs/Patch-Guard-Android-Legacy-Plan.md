@@ -1,6 +1,7 @@
 # Plan: Patch Guard untuk Android 7–10 (tanpa ADB)
 
-Status: **Fase R, L0, L1, dan L2 selesai; L3: dokumen siap, belum dirilis, belum diuji di HP asli** (2026-12-24). Melengkapi [plan utama](Patch-Guard-Android-Plan.md), yang
+Status: **Fase R, L0, L1, dan L2 selesai; L3: dirilis di 0.6.0-beta, belum diuji di HP asli** (2026-12-24). Ringkasan yang berlaku
+sekarang ada di [halaman vault](../Obsidian-Vault/knowladge/Patch-Guard-Android.md). Melengkapi [plan utama](Patch-Guard-Android-Plan.md), yang
 berlaku untuk Android 11 ke atas. Memuat juga [refactor kecil](#fase-r--refactor-kecil-sebelum-l1) untuk semua versi dan desktop. Hal yang masih dugaan ditandai **[uji L0-x]**, lihat [Fase L0](#fase-l0--uji-kelayakan).
 
 ## 1. Kesimpulan
@@ -86,7 +87,8 @@ App biasa tidak bisa melihat proses app lain. Yang bisa diketahui hanya **game s
 izin "Akses penggunaan".
 
 - Game di layar, atau baru ditinggalkan kurang dari 2 menit → dianggap terbuka, patch menunggu.
-- Lebih lama dari itu → dianggap tertutup, patch dipasang.
+- Lebih lama dari itu → dianggap tertutup, patch dipasang. Sejak 0.6.0 hanya kalau memang diketahui: ada app yang
+  dibuka atau ditinggalkan, atau HP menyala ulang, sejak pemantauan dimulai. Selain itu tidak diketahui.
 - Izin ditolak, atau app berhenti mengirim status selama 30 detik → tidak diketahui. `guardd` menunggu sampai
   pengguna memilih "Tutup game dan pasang", sama seperti sekarang.
 - Game **tidak pernah ditutup otomatis**: ia bisa sedang mengunduh update di latar belakang.

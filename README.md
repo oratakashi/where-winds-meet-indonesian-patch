@@ -35,7 +35,7 @@
 
 - [Translation Progress](#translation-progress)
 - [Player Installation Guide](#player-installation-guide) · [Video tutorials](#video-tutorials)
-- [Auto-reinstall app (Windows)](#auto-reinstall--wwm-patch-guard-windows)
+- [Auto-reinstall app (Windows)](#auto-reinstall--wwm-patch-guard-windows) · [Android, beta](#auto-reinstall--wwm-patch-guard-for-android-beta)
 - [Updating & Uninstalling](#updating--uninstalling)
 - [FAQ](#faq)
 - [Support the Project](#support-the-project)
@@ -58,8 +58,8 @@ New releases are built automatically whenever translations are added.
 
 ## Player Installation Guide
 
-No Python or tools needed — just copy two files into the game folder. On Windows,
-[WWM Patch Guard](#auto-reinstall--wwm-patch-guard-windows) can do it for you.
+No Python or tools needed — just copy two files into the game folder. WWM Patch Guard can do it for you
+on [Windows](#auto-reinstall--wwm-patch-guard-windows) and [Android (beta)](#auto-reinstall--wwm-patch-guard-for-android-beta).
 
 1. Download the patch for your client and extract the zip:
    - Global: **[`wwm-indonesian-patch.zip`](../../releases/download/latest/wwm-indonesian-patch.zip)** — current target: game v2.5 [Blossoms in Bloom] (do not install it on game v2.4: the file format changed)
@@ -179,6 +179,13 @@ patch release built for them, as on Windows.
 
 **App updates:** the Home page says when a new version is out. Download it and install it over the old
 one. **To uninstall,** first use **Kembalikan file asli** in the settings if you want the English files back.
+
+<details>
+<summary>Check that the APK is ours</summary>
+
+`apksigner verify --print-certs wwm-patch-guard.apk` must show this certificate SHA-256:
+`12ebbbd6400ca0344cac76da096c663765784fddd3398dfccc74986a9527be2d`
+</details>
 
 ### PC — Official WWM Launcher
 

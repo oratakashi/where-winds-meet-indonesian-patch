@@ -129,7 +129,7 @@ The game keeps two copies of `translate_words_map_en_diff`:
 - `Package\HD\oversea\locale\` — never re-verified on Steam.
 - `LocalData\Patch\HD\oversea\locale\` — the overlay the game actually loads for the `_diff` layer.
   **Since v2.5 the official launcher uses `LocalData\Patch\HD\oversea\v2\locale\`** for the base and
-  `_diff` (Steam and Android on v2.5: not checked yet).
+  `_diff`, and Android the same folder under `Android/data` (Steam on v2.5: not checked yet).
 
 | Client | Normal launch | Game update (incl. hotfixes) |
 |---|---|---|
