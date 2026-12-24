@@ -6,6 +6,7 @@ import com.oratakashi.wwm.guard.R
 import com.oratakashi.wwm.guard.domain.repository.AppInfo
 
 internal class AndroidAppInfo(private val context: Context) : AppInfo {
+    override val versionCode = BuildConfig.VERSION_CODE
     override val daemonVersion = BuildConfig.DAEMON_VERSION
 
     /** Asked every time: the user can change it while the app runs. */

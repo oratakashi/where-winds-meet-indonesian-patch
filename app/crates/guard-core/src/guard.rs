@@ -126,6 +126,10 @@ impl<R: Remote> Guard<R> {
         self.progress = Some(Box::new(f));
     }
 
+    pub fn remote(&self) -> &R {
+        &self.remote
+    }
+
     /// Leave a file alone for this long after it was last written (default 2 s).
     pub fn set_settle(&mut self, settle: Duration) {
         self.settle = settle;

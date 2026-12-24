@@ -2,10 +2,12 @@ package com.oratakashi.wwm.guard.presentation.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.oratakashi.wwm.guard.domain.model.AppRelease
 import com.oratakashi.wwm.guard.domain.model.DaemonLink
 import com.oratakashi.wwm.guard.domain.model.GuardError
 import com.oratakashi.wwm.guard.domain.model.LastSeen
 import com.oratakashi.wwm.guard.domain.model.ReportedIncident
+import com.oratakashi.wwm.guard.domain.repository.AppInfo
 import com.oratakashi.wwm.guard.domain.repository.DeviceStateRepository
 import com.oratakashi.wwm.guard.domain.repository.GuardRepository
 import com.oratakashi.wwm.guard.domain.repository.PreferencesRepository
@@ -27,6 +29,8 @@ data class HomeState(
     val lastSeen: LastSeen? = null,
     /** Shown here only when it could not be a notification. */
     val news: ReportedIncident? = null,
+    /** A newer version of this app. */
+    val update: AppRelease? = null,
 )
 
 class HomeViewModel(
@@ -36,6 +40,7 @@ class HomeViewModel(
     device: DeviceStateRepository,
     report: ReportStatus,
     sync: SyncDaemon,
+    app: AppInfo,
 ) : ViewModel() {
     private val actions = Actions(viewModelScope)
 
@@ -53,7 +58,9 @@ class HomeViewModel(
             // A working connection answers whatever went wrong before it.
             val stale = link is DaemonLink.Connected && a.error !is GuardError.Refused
             val news = incidents.lastOrNull().takeUnless { device.read().notifications }
-            HomeState(link, a.busy, a.error.takeUnless { stale }, seen, news)
+            val offered = (link as? DaemonLink.Connected)?.status?.appRelease
+            val update = offered?.takeIf { it.versionCode > app.versionCode }
+            HomeState(link, a.busy, a.error.takeUnless { stale }, seen, news, update)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
 
     init {

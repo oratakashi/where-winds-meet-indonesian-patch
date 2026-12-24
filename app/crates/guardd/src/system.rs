@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 use wwm_guard_core::model::{Archive, Manifest, Profile};
-use wwm_guard_core::remote::Remote;
+use wwm_guard_core::remote::{AppRelease, Remote};
 
 pub trait System: Send + Sync {
     fn game_state(&self) -> GameState;
@@ -65,5 +65,9 @@ impl<R: Remote> Remote for SpaceChecked<R> {
             return Err(tf!("guardd.not_enough_space", free = free >> 20, need = MIN_FREE >> 20));
         }
         self.inner.download(profile, archive, dest, on_progress)
+    }
+
+    fn android_app(&self) -> Option<AppRelease> {
+        self.inner.android_app()
     }
 }

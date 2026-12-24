@@ -112,6 +112,7 @@ pub fn first_snapshot(cfg: &Config) -> Snapshot {
         task: None,
         incidents: Vec::new(),
         last_check: 0,
+        app_release: None,
     }
 }
 
@@ -386,6 +387,7 @@ impl<R: Remote> Runner<R> {
         let opts = Opts { force_remote: force_remote || release_due, ..Opts::default() };
         let dir = self.cfg.dirs.first().map(|d| d.path.clone());
         let (reports, events) = self.guard.check_all(&self.cfg, opts, force);
+        let app = if opts.force_remote { self.guard.remote().android_app() } else { None };
         let game = self.system.game_state();
         let files = reports.into_iter().next().map(|r: DirReport| r.files).unwrap_or_default();
         self.note(&events);
@@ -406,6 +408,7 @@ impl<R: Remote> Runner<R> {
             s.task = None;
             s.incidents = list;
             s.last_check = now;
+            s.app_release = app.or(s.app_release.take());
         });
         self.tell_app();
     }
@@ -641,6 +644,17 @@ mod tests {
         r.game(GameState::Closed);
         d.pass(false, None);
         assert_eq!(incidents(&r), one("installed", 1));
+    }
+
+    #[test]
+    fn the_app_on_the_release_is_remembered_while_offline() {
+        let r = Rig::new();
+        let mut d = r.patched();
+        let offer = json!({"version_code": 4, "version": "0.3.0-beta"});
+        assert_eq!(r.shared.snapshot()["app_release"], offer);
+        *r.release.0.lock().unwrap() = None;
+        d.pass(true, None);
+        assert_eq!(r.shared.snapshot()["app_release"], offer);
     }
 
     #[test]

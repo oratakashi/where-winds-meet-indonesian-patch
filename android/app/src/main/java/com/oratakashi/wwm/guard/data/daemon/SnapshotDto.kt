@@ -1,5 +1,6 @@
 package com.oratakashi.wwm.guard.data.daemon
 
+import com.oratakashi.wwm.guard.domain.model.AppRelease
 import com.oratakashi.wwm.guard.domain.model.GameState
 import com.oratakashi.wwm.guard.domain.model.GuardStatus
 import com.oratakashi.wwm.guard.domain.model.GuardTask
@@ -19,6 +20,7 @@ internal data class SnapshotDto(
     val task: TaskDto? = null,
     val incidents: List<IncidentDto> = emptyList(),
     @SerialName("last_check") val lastCheck: Long = 0,
+    @SerialName("app_release") val appRelease: AppReleaseDto? = null,
 ) {
     @Serializable
     data class FileDto(val name: String, val status: String, val detail: String = "")
@@ -44,5 +46,6 @@ internal data class SnapshotDto(
         task = task?.let { GuardTask(it.text, it.percent) },
         incidents = incidents.mapNotNull { it.toIncident() },
         lastCheck = lastCheck.takeIf { it > 0 },
+        appRelease = appRelease?.let { AppRelease(it.versionCode, it.version) },
     )
 }

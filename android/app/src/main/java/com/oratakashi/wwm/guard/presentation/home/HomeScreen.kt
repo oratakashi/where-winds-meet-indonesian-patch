@@ -1,5 +1,6 @@
 package com.oratakashi.wwm.guard.presentation.home
 
+import android.content.ActivityNotFoundException
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
@@ -23,6 +24,7 @@ import com.oratakashi.wwm.guard.domain.model.Notice
 import com.oratakashi.wwm.guard.presentation.common.CloseGameDialog
 import com.oratakashi.wwm.guard.presentation.common.Page
 import com.oratakashi.wwm.guard.presentation.common.message
+import com.oratakashi.wwm.guard.text.AppLink
 import com.oratakashi.wwm.guard.text.IncidentText
 import com.oratakashi.wwm.guard.theme.GuardIcons
 import com.oratakashi.wwm.guard.theme.GuardTheme
@@ -49,6 +51,17 @@ fun HomeScreen(model: HomeViewModel, openEvent: (Long) -> Unit) {
             DaemonLink.Checking -> Working(stringResource(R.string.link_checking))
             DaemonLink.Disconnected -> Off(state.busy, state.lastSeen, model::connect)
             is DaemonLink.Connected -> Status(link.status, state.busy, model)
+        }
+        state.update?.let {
+            FluentInfoBar(Severity.Info, stringResource(R.string.update_title), stringResource(R.string.update_text, it.version)) {
+                FluentButton(stringResource(R.string.update_download)) {
+                    try {
+                        context.startActivity(AppLink.releases)
+                    } catch (_: ActivityNotFoundException) {
+                        // No browser.
+                    }
+                }
+            }
         }
         state.news?.let {
             val severity = if (it.notice.needsAction || it.notice == Notice.NoMatch) Severity.Warning else Severity.Info

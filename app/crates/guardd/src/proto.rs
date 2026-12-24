@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use std::io::{self, Read, Write};
 use wwm_guard_core::i18n::Lang;
 use wwm_guard_core::model::FileReport;
+use wwm_guard_core::remote::AppRelease;
 
 /// Newest protocol this build speaks. The app may be one version older or newer: an app update
 /// does not restart the daemon by itself.
@@ -170,6 +171,8 @@ pub struct Snapshot {
     pub incidents: Vec<Incident>,
     /// Unix seconds of the last pass, 0 before the first. Not worth a push on its own.
     pub last_check: u64,
+    /// The app on the release, newer or not; `None` until it was read once.
+    pub app_release: Option<AppRelease>,
 }
 
 #[cfg(test)]
@@ -258,6 +261,7 @@ mod tests {
                 .into(),
             }],
             last_check: 1798073774,
+            app_release: Some(AppRelease { version_code: 4, version: "0.3.0-beta".into() }),
         };
         assert_eq!(json!(s), all["snapshot"]);
         for name in all["commands"].as_array().unwrap() {
