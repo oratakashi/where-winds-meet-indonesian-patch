@@ -14,7 +14,8 @@ Hal yang masih berupa dugaan ditandai **[uji P0-x]** dan merujuk ke tabel di [Fa
 
 ### Di luar cakupan v1
 
-- Android 10 ke bawah (pairing langsung di HP baru ada sejak Android 11).
+- Android 10 ke bawah (pairing langsung di HP baru ada sejak Android 11). Rencananya ada di
+  [plan Android 7–10](Patch-Guard-Android-Legacy-Plan.md).
 - Root/Magisk, profil kerja, dan fitur "dual apps" (hanya user 0).
 - Klien China (`cn`): sudah tidak dirawat.
 - Distribusi lewat Play Store.
