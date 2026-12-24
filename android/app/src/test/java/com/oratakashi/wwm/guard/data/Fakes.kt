@@ -62,13 +62,11 @@ internal class FakeDaemon(private val app: AppKey, private val proves: Transcrip
     val proofs = CopyOnWriteArrayList<Boolean>()
     val address = DaemonAddress(server.localPort, key.publicBase64)
 
-    init {
-        thread(isDaemon = true) {
-            while (true) {
-                val s = try { server.accept() } catch (_: IOException) { break }
-                sockets += s
-                thread(isDaemon = true) { try { serve(s) } catch (_: IOException) {} finally { s.close() } }
-            }
+    private val accepting = thread(isDaemon = true) {
+        while (true) {
+            val s = try { server.accept() } catch (_: IOException) { break }
+            sockets += s
+            thread(isDaemon = true) { try { serve(s) } catch (_: IOException) {} finally { s.close() } }
         }
     }
 
@@ -107,6 +105,8 @@ internal class FakeDaemon(private val app: AppKey, private val proves: Transcrip
 
     override fun close() {
         server.close()
+        // On Linux it may still accept one connection after the close.
+        accepting.join()
         dropConnections()
     }
 }
