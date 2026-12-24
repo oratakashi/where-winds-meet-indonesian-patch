@@ -46,12 +46,6 @@ fun HomeScreen(model: HomeViewModel, openEvent: (Long) -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     Page(stringResource(R.string.nav_home), state.error) {
-        state.error?.let { FluentInfoBar(Severity.Error, stringResource(R.string.error_title), message(it)) }
-        when (val link = state.link) {
-            DaemonLink.Checking -> Working(stringResource(R.string.link_checking))
-            DaemonLink.Disconnected -> Off(state.busy, state.lastSeen, state.daemonInApp, model::connect)
-            is DaemonLink.Connected -> Status(link.status, state.busy, model)
-        }
         state.update?.let {
             FluentInfoBar(Severity.Info, stringResource(R.string.update_title), stringResource(R.string.update_text, it.version)) {
                 FluentButton(stringResource(R.string.update_download)) {
@@ -62,6 +56,12 @@ fun HomeScreen(model: HomeViewModel, openEvent: (Long) -> Unit) {
                     }
                 }
             }
+        }
+        state.error?.let { FluentInfoBar(Severity.Error, stringResource(R.string.error_title), message(it)) }
+        when (val link = state.link) {
+            DaemonLink.Checking -> Working(stringResource(R.string.link_checking))
+            DaemonLink.Disconnected -> Off(state.busy, state.lastSeen, state.daemonInApp, model::connect)
+            is DaemonLink.Connected -> Status(link.status, state.busy, model)
         }
         state.news?.let {
             val severity = if (it.notice.needsAction || it.notice == Notice.NoMatch) Severity.Warning else Severity.Info
