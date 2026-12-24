@@ -151,23 +151,30 @@ tablets there is an Android version:
 
 > [!WARNING]
 > **Beta.** So far it has been tested on one tablet (Samsung Galaxy Tab A11+, Android 17) and one
-> emulator (MuMu Player, Android 15). Phones of other brands may stop it in the background. Whether the game
+> emulator (MuMu Player, Android 15). **Android 7–10 has only been tested on emulators with a stand-in for the
+> game, not on a real phone:** if you try it there, please [tell us how it went](../../issues), with the phone model
+> and Android version. Phones of some brands may stop the app in the background. Whether the game
 > looks for debugging or changed files is not known; use it at your own risk (see the [Disclaimer](#disclaimer)).
 
-The same guard for Android 11 and newer (64-bit ARM, `arm64-v8a`), **without root**. It is not on Google Play.
+The same guard for Android 7 and newer (64-bit ARM, `arm64-v8a`), **without root**. It is not on Google Play.
 
 1. On the phone, download **[`wwm-patch-guard.apk`](../../releases/download/latest/wwm-patch-guard.apk)**
    and open it. Allow your browser to install apps if Android asks.
-2. The app shows the steps with an animation: turn on **Developer options**, **USB debugging** and
-   **Wireless debugging** (needs Wi-Fi), then type the pairing code into the app's notification.
-   This is done once.
+2. Follow the steps in the app. This is done once.
+   - **Android 11 and newer:** turn on **Developer options**, **USB debugging** and **Wireless debugging**
+     (needs Wi-Fi), then type the pairing code into the app's notification.
+   - **Android 7–10:** allow access to **storage**. Also recommended: **usage access**, so the app knows when the
+     game is open, and **no battery saving**. Developer options are not needed.
 3. The patch is installed as soon as the game is closed. Set **Game Language = English** in the game.
 
 When an update puts the original files back, Patch Guard installs the patch again and tells you;
 if the game is open, it asks you to close it first. If the update changed those files, it waits for a
-patch release built for them, as on Windows. Keep **USB debugging** on: turning it off stops
-the guard. After a restart of the phone, open the app and tap **Sambungkan**, or allow the automatic
-connection in its settings.
+patch release built for them, as on Windows.
+
+- **Android 11 and newer:** keep **USB debugging** on; turning it off stops the guard. After a restart of the
+  phone, open the app and tap **Sambungkan**, or allow the automatic connection in its settings.
+- **Android 7–10:** the guard starts by itself after a restart and shows a permanent notification. The patch
+  comes back about two minutes after you leave the game. Without usage access, tap **Tutup game dan pasang** instead.
 
 **App updates:** the Home page says when a new version is out. Download it and install it over the old
 one. **To uninstall,** first use **Kembalikan file asli** in the settings if you want the English files back.

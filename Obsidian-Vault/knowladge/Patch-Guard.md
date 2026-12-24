@@ -80,6 +80,23 @@ app/crates/guardd/       the Android daemon; design and protocol:
                  docs/Patch-Guard-Android-Plan.md §5-7; build: sh tools/build_guardd.sh
 ```
 
+### Android: two ways to run the daemon (app 0.5.0+)
+
+| | Android 11 and newer | Android 7–10 |
+| --- | --- | --- |
+| Daemon runs as | `shell`, started over ADB (`guardd start`) | the app itself (`guardd start --in-app <folder>`) |
+| Opens `Android/data` through | the `shell` user | the storage permission (`requestLegacyExternalStorage`) |
+| Setup | pairing with Wireless debugging | storage; usage access and no battery saving recommended |
+| Kept alive by | nothing, it is detached from the app | `GuardService` (foreground service); it dies with the app |
+| Game open? | the daemon looks itself | the app tells it (`set_game`, repeated every 15 s, forgotten after 30 s) |
+| "Close the game and install" | the daemon force-stops the game | `killBackgroundProcesses`, then `set_game closed` |
+
+- Up to Android 10 the game counts as open while on screen and for 2 minutes after. Without usage access it is
+  unknown, and nothing is installed until the user asks for it.
+- The choice is `AndroidAppInfo.DAEMON_IN_APP` (`SDK_INT <= 29`), used in `di/Modules.kt`.
+- Test results and limits: `docs/Patch-Guard-Android-Legacy-Plan.md`. Not tested on a real phone with Android 10 or
+  older yet.
+
 `app/src/lib.rs` re-exports the core modules, so desktop code still writes `crate::guard`,
 `crate::store`… The feature `test-util` (dev-dependencies only) gives other crates' tests a
 per-thread language and throwaway signing keys.

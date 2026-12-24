@@ -14,7 +14,7 @@ Hal yang masih berupa dugaan ditandai **[uji P0-x]** dan merujuk ke tabel di [Fa
 
 ### Di luar cakupan v1
 
-- Android 10 ke bawah (pairing langsung di HP baru ada sejak Android 11). Rencananya ada di
+- Android 10 ke bawah (pairing langsung di HP baru ada sejak Android 11). Didukung sejak app 0.5.0 tanpa ADB, lihat
   [plan Android 7–10](Patch-Guard-Android-Legacy-Plan.md).
 - Root/Magisk, profil kerja, dan fitur "dual apps" (hanya user 0).
 - Klien China (`cn`): sudah tidak dirawat.
@@ -385,7 +385,7 @@ Terbukti di Tab A11+: game membacanya dan updater bisa menimpanya lagi (P0-3).
 
 ## 8. App Kotlin
 
-`minSdk 30`, `targetSdk 36`, `applicationId com.oratakashi.wwm.guard`, UI Jetpack Compose dengan
+`minSdk 24` (30 sampai app 0.4.0), `targetSdk 36`, `applicationId com.oratakashi.wwm.guard`, UI Jetpack Compose dengan
 komponen bergaya WinUI 3 buatan sendiri.
 Target 36 dipilih karena izin `ACCESS_LOCAL_NETWORK`
 [baru wajib untuk target 37](https://developer.android.com/privacy-and-security/local-network-permission).
@@ -1068,7 +1068,7 @@ Fase 1 bisa berjalan tanpa menunggu Fase 0, tetapi manfaatnya kecil kalau Fase 0
 | Navigasi | Jetpack Navigation 3 |
 | Panduan pairing | Animasi interaktif di dalam app |
 | File ditimpa | Pengguna diberi tahu setiap kali, dengan penjelasan kalau game perlu ditutup |
-| Versi Android | Minimum Android 11 untuk versi pertama; Android 10 ke bawah memakai cara manual |
+| Versi Android | Minimum Android 11 untuk versi pertama; Android 7–10 menyusul di app 0.5.0 tanpa ADB |
 | Perangkat uji | Samsung Galaxy Tab A11+, Android 17 |
 
 ### Masih dibutuhkan dari pemilik repo

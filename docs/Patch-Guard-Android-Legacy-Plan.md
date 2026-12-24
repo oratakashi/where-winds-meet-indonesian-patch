@@ -1,6 +1,6 @@
 # Plan: Patch Guard untuk Android 7–10 (tanpa ADB)
 
-Status: **Fase R, L0, L1, dan L2 selesai; L3 belum dimulai** (2026-12-24). Melengkapi [plan utama](Patch-Guard-Android-Plan.md), yang
+Status: **Fase R, L0, L1, dan L2 selesai; L3: dokumen siap, belum dirilis, belum diuji di HP asli** (2026-12-24). Melengkapi [plan utama](Patch-Guard-Android-Plan.md), yang
 berlaku untuk Android 11 ke atas. Memuat juga [refactor kecil](#fase-r--refactor-kecil-sebelum-l1) untuk semua versi dan desktop. Hal yang masih dugaan ditandai **[uji L0-x]**, lihat [Fase L0](#fase-l0--uji-kelayakan).
 
 ## 1. Kesimpulan
