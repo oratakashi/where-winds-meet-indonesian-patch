@@ -9,18 +9,19 @@ import com.oratakashi.wwm.guard.domain.models.GameState
 import com.oratakashi.wwm.guard.domain.repository.GameWatcher
 
 internal class AndroidGameWatcher(private val context: Context) : GameWatcher {
-    private val screen = GameScreenTime()
     private var closedAt = 0L
+    private var closing = false
 
     /** Time of the last event read. It is read again: others may share its millisecond. */
     private var since = System.currentTimeMillis() - LOOK_BACK_MS
+    private val screen = GameScreenTime(since)
 
     @Synchronized
     override fun state(): GameState {
         val now = System.currentTimeMillis()
         if (!context.hasUsageAccess()) {
             // Nobody would notice that the game is opened again.
-            return if (now - closedAt in 0 until TRUST_CLOSED_MS) GameState.Closed else GameState.Unknown
+            return if (closing) GameState.Closed else GameState.Unknown
         }
         read(now)
         return screen.state(now, now - SystemClock.elapsedRealtime(), closedAt)
@@ -45,11 +46,16 @@ internal class AndroidGameWatcher(private val context: Context) : GameWatcher {
         // All an app may do: a game that is downloading in a service of its own survives it.
         context.getSystemService(ActivityManager::class.java).killBackgroundProcesses(GAME)
         closedAt = System.currentTimeMillis()
+        closing = true
+    }
+
+    @Synchronized
+    override fun closeDone() {
+        closing = false
     }
 
     private companion object {
         const val GAME = "com.netease.yysls"
         const val LOOK_BACK_MS = 24 * 3_600_000L
-        const val TRUST_CLOSED_MS = 60_000L
     }
 }

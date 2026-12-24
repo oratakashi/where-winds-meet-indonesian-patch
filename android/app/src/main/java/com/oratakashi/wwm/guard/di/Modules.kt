@@ -83,7 +83,7 @@ val dataModule = module {
         val context = androidContext()
         PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("session") }
     }
-    singleOf(::SessionStore)
+    single { SessionStore(get(), DAEMON_IN_APP) }
     single<PreferencesRepository> { PreferencesStore(get()) }
     single<AppInfo> { AndroidAppInfo(androidContext()) }
     single<WirelessDebugging> {

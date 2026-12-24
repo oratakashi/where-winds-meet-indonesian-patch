@@ -154,6 +154,7 @@
     <string name="settings_restore_hint">Undo the patch and pause the guard. The game has to be closed.</string>
     <string name="settings_restore_title">Restore the original files?</string>
     <string name="settings_restore_text">The game gets its own files back and the guard is paused, so the patch is not installed again.</string>
+    <string name="settings_restore_text_close">The game is closed, its original files are put back, and the guard is paused, so that the patch is not installed again.</string>
     <string name="settings_restore_button">Restore</string>
     <string name="settings_restored">The original files are back.</string>
     <string name="settings_restored_restart">The original files are back. The game was opened meanwhile, so close it and open it again.</string>

@@ -154,6 +154,7 @@
     <string name="settings_restore_hint">Batalkan patch dan jeda penjaga. Game harus tertutup.</string>
     <string name="settings_restore_title">Kembalikan file asli?</string>
     <string name="settings_restore_text">File asli game dipasang kembali dan penjaga dijeda, supaya patch tidak dipasang lagi.</string>
+    <string name="settings_restore_text_close">Game ditutup, file aslinya dipasang kembali, dan penjaga dijeda, supaya patch tidak dipasang lagi.</string>
     <string name="settings_restore_button">Kembalikan</string>
     <string name="settings_restored">File asli sudah dikembalikan.</string>
     <string name="settings_restored_restart">File asli sudah dikembalikan. Game sempat terbuka, jadi tutup lalu buka lagi.</string>

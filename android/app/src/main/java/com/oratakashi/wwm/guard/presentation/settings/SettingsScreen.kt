@@ -127,7 +127,9 @@ fun SettingsScreen(model: SettingsViewModel) {
             R.string.settings_auto_title, R.string.settings_auto_text, R.string.allow, { question = null }, model::allowAutoConnect,
         )
         Question.Restore -> Ask(
-            R.string.settings_restore_title, R.string.settings_restore_text, R.string.settings_restore_button,
+            R.string.settings_restore_title,
+            if (state.daemonInApp && !state.usageAccess) R.string.settings_restore_text_close else R.string.settings_restore_text,
+            R.string.settings_restore_button,
             { question = null }, model::restore,
         )
         Question.Forget -> Ask(

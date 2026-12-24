@@ -134,11 +134,22 @@ fn start(data: PathBuf, standalone: bool, in_app: Option<Arc<AppGame>>) -> Resul
     let req: Start = serde_json::from_str(&line).map_err(|e| format!("start request: {e}"))?;
     let app = PublicKey::from_base64(&req.app_pub)?;
 
-    // Before any thread exists. The parent goes at once; the child answers.
+    let (mut answered, answering) = io::pipe().map_err(|e| format!("pipe: {e}"))?;
+    // Closed by hand: an error is printed after this function has returned.
+    let answering = answering.into_raw_fd();
+    // Before any thread exists. The child answers.
     match unsafe { libc::fork() } {
         -1 => return Err(format!("fork: {}", io::Error::last_os_error())),
-        0 => {}
-        _ => unsafe { libc::_exit(0) },
+        0 => drop(answered),
+        _ => {
+            // The app's Java runtime closes our output once this process ends, so that waits for
+            // the answer, or for the child to give up. ADB does not need it.
+            unsafe { libc::close(answering) };
+            if in_app.is_some() {
+                let _ = answered.read(&mut [0]);
+            }
+            unsafe { libc::_exit(0) }
+        }
     }
     unsafe {
         libc::setsid();
@@ -166,6 +177,7 @@ fn start(data: PathBuf, standalone: bool, in_app: Option<Arc<AppGame>>) -> Resul
     println!("{}", serde_json::to_string(&started).map_err(|e| e.to_string())?);
     let _ = io::stdout().flush();
     detach_stdio().map_err(|e| format!("/dev/null: {e}"))?;
+    unsafe { libc::close(answering) };
     log::line(&format!("started {VERSION}, port {port}"));
     run(Daemon { key, app, lock, listener, standalone, in_app }, store, term)
 }

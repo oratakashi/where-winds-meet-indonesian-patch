@@ -61,7 +61,10 @@ class FakeGuard : GuardRepository, DaemonLauncher {
     override suspend fun tellGame(state: GameState) = note("game $state")
     override suspend fun closeGameAndInstall() = note("close")
     override suspend fun forceInstall(folder: String) = note("force $folder")
-    override suspend fun restore() = Outcome.Ok(RestoreResult(emptyList(), emptyList(), false))
+    override suspend fun restore(): Outcome<RestoreResult> {
+        calls += "restore"
+        return Outcome.Ok(RestoreResult(emptyList(), emptyList(), false))
+    }
     override suspend fun configure(paused: Boolean?, autoUpdate: Boolean?, language: String?) =
         note("configure $paused $autoUpdate $language")
     override suspend fun acknowledge(upTo: Long) = note("ack $upTo")

@@ -174,7 +174,8 @@ patch release built for them, as on Windows.
 - **Android 11 and newer:** keep **USB debugging** on; turning it off stops the guard. After a restart of the
   phone, open the app and tap **Sambungkan**, or allow the automatic connection in its settings.
 - **Android 7–10:** the guard starts by itself after a restart and shows a permanent notification. The patch
-  comes back about two minutes after you leave the game. Without usage access, tap **Tutup game dan pasang** instead.
+  comes back about two minutes after you leave the game. Without usage access, tap **Tutup game dan pasang**
+  (*Close the game and install*) instead.
 
 **App updates:** the Home page says when a new version is out. Download it and install it over the old
 one. **To uninstall,** first use **Kembalikan file asli** in the settings if you want the English files back.

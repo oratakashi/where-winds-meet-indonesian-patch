@@ -84,7 +84,7 @@ internal fun part(now: Float, from: Int, ms: Int, easing: Easing = Motion.Enter)
 @Composable
 private fun Picture(ms: Int, active: Boolean, content: @Composable BoxScope.(now: () -> Float) -> Unit) = Column(Modifier.widthIn(max = 480.dp)) {
     val still = animationsOff()
-    val clock = remember { Animatable(if (still) ms.toFloat() else 0f) }
+    val clock = remember(still) { Animatable(if (still) ms.toFloat() else 0f) }
     var run by remember { mutableIntStateOf(0) }
     if (!still) {
         LaunchedEffect(active, run) {

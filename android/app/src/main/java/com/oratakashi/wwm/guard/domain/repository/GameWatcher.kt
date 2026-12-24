@@ -7,6 +7,9 @@ interface GameWatcher {
     /** Also `Running` shortly after the game left the screen. */
     fun state(): GameState
 
-    /** Only ever after the user confirmed it. */
+    /** Only ever after the user confirmed it. Without another way to tell, the game counts as closed until [closeDone]. */
     fun close()
+
+    /** What the game was closed for is done; the user may open it again. */
+    fun closeDone()
 }

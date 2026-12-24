@@ -63,8 +63,8 @@ import kotlinx.coroutines.delay
 internal fun SettingsScene(page: SetupPage, active: Boolean) = Column(Modifier.widthIn(max = 480.dp)) {
     // One picture that shows where to tap.
     val still = animationsOff()
-    var state by remember(page) { mutableStateOf(if (still) SceneState.still(page) else SceneState(page)) }
-    var playing by remember(page) { mutableStateOf(!still) }
+    var state by remember(page, still) { mutableStateOf(if (still) SceneState.still(page) else SceneState(page)) }
+    var playing by remember(page, still) { mutableStateOf(!still) }
     if (!still) {
         LaunchedEffect(active) {
             // From the beginning, also when the user comes back to this page.
