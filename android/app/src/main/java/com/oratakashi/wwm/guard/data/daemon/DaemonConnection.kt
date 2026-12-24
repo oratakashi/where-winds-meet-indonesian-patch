@@ -9,7 +9,7 @@ import java.io.Closeable
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.util.Base64
+import kotlin.io.encoding.Base64
 import kotlinx.serialization.SerializationException
 
 /** One authenticated connection. Blocking; closing it from another thread ends a read. */
@@ -36,7 +36,7 @@ internal class DaemonConnection private constructor(private val socket: Socket) 
                 socket.soTimeout = PATIENCE_MS
                 val nonce = Handshake.nonce()
                 val out = socket.getOutputStream()
-                val hello = Hello(PROTO, Base64.getEncoder().encodeToString(nonce))
+                val hello = Hello(PROTO, Base64.encode(nonce))
                 out.writeFrame(wireJson.encodeToString(hello).toByteArray())
                 val challenge = decode<Challenge>(socket.getInputStream().readFrame())
                 val proof = Handshake.answer(address, key, nonce, challenge)

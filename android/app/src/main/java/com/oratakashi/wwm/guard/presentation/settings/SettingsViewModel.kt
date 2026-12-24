@@ -7,6 +7,7 @@ import com.oratakashi.wwm.guard.domain.models.Done
 import com.oratakashi.wwm.guard.domain.models.GuardError
 import com.oratakashi.wwm.guard.domain.models.GuardStatus
 import com.oratakashi.wwm.guard.domain.models.RestoreResult
+import com.oratakashi.wwm.guard.domain.repository.AppInfo
 import com.oratakashi.wwm.guard.domain.repository.DeviceStateRepository
 import com.oratakashi.wwm.guard.domain.repository.GuardRepository
 import com.oratakashi.wwm.guard.domain.repository.PairingRepository
@@ -28,6 +29,9 @@ data class SettingsState(
     val autoConnect: Boolean = false,
     val autoConnectSupported: Boolean = true,
     val notifications: Boolean = true,
+    /** Nothing about ADB then. */
+    val daemonInApp: Boolean = false,
+    val usageAccess: Boolean = false,
     val busy: Boolean = false,
     val error: GuardError? = null,
     val restored: RestoreResult? = null,
@@ -39,18 +43,21 @@ class SettingsViewModel(
     private val prefs: PreferencesRepository,
     private val debugging: WirelessDebugging,
     private val device: DeviceStateRepository,
+    private val app: AppInfo,
 ) : ViewModel() {
     private val actions = Actions(viewModelScope)
     private val restored = MutableStateFlow<RestoreResult?>(null)
-    private val notifications = MutableStateFlow(device.read().notifications)
+    private val now = MutableStateFlow(device.read())
 
     val state: StateFlow<SettingsState> =
-        combine(guard.link, prefs.autoConnect, actions.state, restored, notifications) { link, auto, a, r, n ->
+        combine(guard.link, prefs.autoConnect, actions.state, restored, now) { link, auto, a, r, n ->
             SettingsState(
                 status = (link as? DaemonLink.Connected)?.status,
                 autoConnect = auto,
                 autoConnectSupported = debugging.supported,
-                notifications = n,
+                notifications = n.notifications,
+                daemonInApp = app.daemonInApp,
+                usageAccess = n.usageAccess,
                 busy = a.busy,
                 error = a.error,
                 restored = r,
@@ -58,7 +65,7 @@ class SettingsViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsState())
 
     fun refresh() {
-        notifications.value = device.read().notifications
+        now.value = device.read()
     }
 
     fun setPaused(on: Boolean) = actions.run({ guard.configure(paused = on) }) { restored.value = null }

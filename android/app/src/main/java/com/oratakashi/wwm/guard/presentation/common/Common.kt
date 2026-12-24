@@ -3,6 +3,7 @@ package com.oratakashi.wwm.guard.presentation.common
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
@@ -85,7 +86,14 @@ fun CloseGameDialog(onCancel: () -> Unit, onConfirm: () -> Unit) = FluentContent
 
 fun Context.openSettings(action: String, extras: Bundle? = null) {
     val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    if (action == Settings.ACTION_APP_NOTIFICATION_SETTINGS) intent.putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+    if (action == Settings.ACTION_APP_NOTIFICATION_SETTINGS) {
+        intent.putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        // Before Android 8.
+        intent.putExtra("app_package", packageName).putExtra("app_uid", applicationInfo.uid)
+    }
+    if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS || action == Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) {
+        intent.data = Uri.fromParts("package", packageName, null)
+    }
     extras?.let { intent.putExtras(it) }
     try {
         startActivity(intent)

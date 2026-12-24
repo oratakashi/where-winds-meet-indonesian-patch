@@ -17,6 +17,20 @@
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- Up to Android 10 the storage permission opens the game's folder, and the app runs the
+         daemon itself. From Android 11 on it is started over ADB and needs none of these. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        android:maxSdkVersion="29"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" android:maxSdkVersion="29" />
+
+    <!-- Android would add it because the ADB library names no target version. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" tools:node="remove" />
+
     <!-- For the "open the game" button. -->
     <queries>
         <package android:name="com.netease.yysls" />
@@ -29,6 +43,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales"
+        android:requestLegacyExternalStorage="true"
         android:theme="@style/Theme.PatchGuard">
         <activity
             android:name=".presentation.MainActivity"
@@ -43,6 +58,10 @@
             android:name=".background.PairingService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+        <!-- Only up to Android 10, where services have no type. -->
+        <service
+            android:name=".background.GuardService"
+            android:exported="false" />
         <service
             android:name=".background.BootCheckService"
             android:exported="false"

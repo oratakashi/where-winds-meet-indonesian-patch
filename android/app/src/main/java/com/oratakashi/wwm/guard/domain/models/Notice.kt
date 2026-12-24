@@ -16,10 +16,13 @@ enum class Notice {
     val needsAction get() = this == CloseGame || this == RestartGame || this == Failed || this == Paused
 
     companion object {
-        /** @param before what the user was told last about the same incident */
-        fun of(now: Change, before: Change?): Notice = when (now) {
+        /**
+         * @param before what the user was told last about the same incident
+         * @param gameMayBeLoaded nobody can say for sure that the game is closed
+         */
+        fun of(now: Change, before: Change?, gameMayBeLoaded: Boolean = false): Notice = when (now) {
             Change.Installed ->
-                if (before == Change.WaitingForGame || before == Change.RestartGame) ReinstalledOpenGame else Reinstalled
+                if (gameMayBeLoaded || before == Change.WaitingForGame || before == Change.RestartGame) ReinstalledOpenGame else Reinstalled
             Change.RestartGame -> RestartGame
             Change.Paused -> Paused
             Change.NoMatch -> NoMatch

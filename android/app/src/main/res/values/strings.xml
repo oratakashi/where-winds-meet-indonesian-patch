@@ -74,7 +74,7 @@
     <string name="incident_what">%1$s diganti oleh game pukul %2$s.</string>
     <string name="incident_reinstalled_title">Patch Indonesia dipasang lagi</string>
     <string name="incident_reinstalled_text">Patch sudah dipasang ulang, tidak perlu melakukan apa-apa.</string>
-    <string name="incident_open_text">Patch sudah dipasang ulang. Buka game lagi untuk memakai teks Indonesia.</string>
+    <string name="incident_open_text">Patch sudah dipasang ulang. Buka game lagi untuk memakai teks Indonesia. Kalau teksnya masih Inggris, tutup game dari daftar aplikasi terbaru dulu.</string>
     <string name="incident_close_title">Tutup game untuk memasang patch</string>
     <string name="incident_close_text">Game masih memakai teks Inggris yang sudah dimuat, jadi perlu ditutup dulu. Patch dipasang otomatis setelah itu.</string>
     <string name="incident_restart_title">Buka ulang game</string>
@@ -206,4 +206,20 @@
     <string name="menu_address">Alamat IP &amp; Port</string>
     <string name="menu_pair_title">Sambungkan dengan perangkat</string>
     <string name="menu_code">Kode penyambungan Wi-Fi</string>
+    <string name="setup_local_intro">Patch Guard memasang ulang patch Indonesia setiap kali game mengembalikan file aslinya. Di versi Android ini cukup beri izin di bawah, tanpa opsi developer.</string>
+    <string name="setup_local_risk">Belum diketahui apakah game menindak file yang diubah, jadi risikonya ada di akun kamu.</string>
+    <string name="setup_local_lost">Izin penyimpanan dicabut, jadi penjaga berhenti. Beri izinnya lagi untuk melanjutkan.</string>
+    <string name="setup_storage_title">Izin penyimpanan</string>
+    <string name="setup_storage_text">Wajib. Dipakai untuk mengganti file bahasa di folder game. File lain tidak dibuka.</string>
+    <string name="setup_usage_title">Akses penggunaan</string>
+    <string name="setup_usage_text">Disarankan. Dipakai untuk tahu kapan game terbuka, supaya patch dipasang otomatis setelah game ditutup. Tanpa ini, kamu perlu menekan “Tutup game dan pasang” setiap kali.</string>
+    <string name="setup_battery_title">Tanpa penghematan baterai</string>
+    <string name="setup_battery_text">Disarankan. Supaya Android tidak menghentikan penjaga di latar belakang.</string>
+    <string name="setup_local_start">Mulai menjaga</string>
+    <string name="service_channel">Penjaga berjalan</string>
+    <string name="service_title">Patch Guard berjalan</string>
+    <string name="service_text">Diperlukan supaya patch bisa dipasang ulang.</string>
+    <string name="link_off_local">Patch yang sudah terpasang tetap ada, tetapi tidak dipasang ulang kalau game mengembalikan file aslinya.</string>
+    <string name="game_unknown">Status game tidak diketahui</string>
+    <string name="guard_close_unknown">Belum diketahui apakah game sedang terbuka. Kalau tidak berubah, tutup game dan pasang patch dari sini.</string>
 </resources>

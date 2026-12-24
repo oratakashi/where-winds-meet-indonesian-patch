@@ -49,7 +49,7 @@ fun HomeScreen(model: HomeViewModel, openEvent: (Long) -> Unit) {
         state.error?.let { FluentInfoBar(Severity.Error, stringResource(R.string.error_title), message(it)) }
         when (val link = state.link) {
             DaemonLink.Checking -> Working(stringResource(R.string.link_checking))
-            DaemonLink.Disconnected -> Off(state.busy, state.lastSeen, model::connect)
+            DaemonLink.Disconnected -> Off(state.busy, state.lastSeen, state.daemonInApp, model::connect)
             is DaemonLink.Connected -> Status(link.status, state.busy, model)
         }
         state.update?.let {
@@ -79,7 +79,7 @@ private fun Working(text: String) = FluentCard {
 }
 
 @Composable
-private fun Off(busy: Boolean, seen: LastSeen?, connect: () -> Unit) {
+private fun Off(busy: Boolean, seen: LastSeen?, inApp: Boolean, connect: () -> Unit) {
     val context = LocalContext.current
     if (busy) {
         Working(stringResource(R.string.link_starting))
@@ -91,8 +91,9 @@ private fun Off(busy: Boolean, seen: LastSeen?, connect: () -> Unit) {
         stringResource(text, IncidentText.time(context, it.at))
     }
     FluentStatusCard(
-        Severity.Warning, stringResource(R.string.link_off_title), stringResource(R.string.link_off_text), footnote = last,
-    ) { FluentButton(stringResource(R.string.connect), onClick = connect) }
+        Severity.Warning, stringResource(R.string.link_off_title), stringResource(if (inApp) R.string.link_off_local else R.string.link_off_text),
+        footnote = last,
+    ) { FluentButton(stringResource(if (inApp) R.string.retry else R.string.connect), onClick = connect) }
 }
 
 @Composable
@@ -118,7 +119,8 @@ private fun Status(status: GuardStatus, busy: Boolean, model: HomeViewModel) {
             footnote = checked, action = check,
         )
         status.waitsForGame -> FluentStatusCard(
-            Severity.Warning, waiting, stringResource(R.string.guard_close_text), footnote = checked,
+            Severity.Warning, waiting,
+            stringResource(if (status.game == GameState.Unknown) R.string.guard_close_unknown else R.string.guard_close_text), footnote = checked,
         ) { FluentButton(stringResource(R.string.close_and_install), enabled = !busy) { closing = true } }
         unknown -> FluentStatusCard(
             Severity.Warning, waiting, stringResource(R.string.guard_unknown_text), footnote = checked,
@@ -152,7 +154,11 @@ private fun Status(status: GuardStatus, busy: Boolean, model: HomeViewModel) {
                 }
             }
         }
-        val game = if (status.game == GameState.Closed) R.string.game_closed else R.string.game_open
+        val game = when (status.game) {
+            GameState.Closed -> R.string.game_closed
+            GameState.Running -> R.string.game_open
+            GameState.Unknown -> R.string.game_unknown
+        }
         FluentText(
             "${stringResource(game)} · ${stringResource(R.string.daemon_version, status.version)}",
             GuardTheme.type.caption, GuardTheme.colors.mutedForeground, Modifier.padding(top = 4.dp),

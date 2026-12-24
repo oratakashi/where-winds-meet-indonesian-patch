@@ -26,7 +26,7 @@ internal class AndroidWirelessDebugging(
 ) : WirelessDebugging {
     override val supported = Build.VERSION.SDK_INT >= 33
 
-    override fun allowed() =
+    override fun allowed() = supported &&
         context.checkSelfPermission(WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
     override suspend fun allow(): Outcome<Unit> {

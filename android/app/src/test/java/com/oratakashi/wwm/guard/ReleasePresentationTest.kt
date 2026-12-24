@@ -54,7 +54,7 @@ class ReleasePresentationTest {
         val device = FakeDevice()
         val app = FakeApp(versionCode = 4)
         val connect = ConnectGuard(guard, EnsureDaemonRunning(guard, fake), device, device, prefs)
-        val model = HomeViewModel(guard, connect, prefs, device, ReportStatus(guard, prefs, FakeNotifier()), SyncDaemon(guard, app), app)
+        val model = HomeViewModel(guard, connect, prefs, device, ReportStatus(guard, prefs, FakeNotifier(), app), SyncDaemon(guard, app), app)
         backgroundScope.launch { model.state.collect {} }
         runCurrent()
         assertNull(model.state.value.update)
@@ -91,7 +91,7 @@ class ReleasePresentationTest {
                 if (calls++ == 0) Outcome.Ok(first) else pending.await()
         }
         val device = FakeDevice()
-        val model = SettingsViewModel(guard, FakePairing(), FakePreferences(), device, device)
+        val model = SettingsViewModel(guard, FakePairing(), FakePreferences(), device, device, FakeApp())
         backgroundScope.launch { model.state.collect {} }
         runCurrent()
         model.restore()

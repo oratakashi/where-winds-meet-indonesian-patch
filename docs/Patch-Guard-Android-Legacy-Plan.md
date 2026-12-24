@@ -1,6 +1,6 @@
 # Plan: Patch Guard untuk Android 7–10 (tanpa ADB)
 
-Status: **Fase R, L0, dan L1 selesai, L2–L3 belum ada kode** (2026-12-24). Melengkapi [plan utama](Patch-Guard-Android-Plan.md), yang
+Status: **Fase R, L0, dan L1 selesai; kode L2 selesai, tinggal uji mode ADB di Android 17; L3 belum dimulai** (2026-12-24). Melengkapi [plan utama](Patch-Guard-Android-Plan.md), yang
 berlaku untuk Android 11 ke atas. Memuat juga [refactor kecil](#fase-r--refactor-kecil-sebelum-l1) untuk semua versi dan desktop. Hal yang masih dugaan ditandai **[uji L0-x]**, lihat [Fase L0](#fase-l0--uji-kelayakan).
 
 ## 1. Kesimpulan
@@ -271,6 +271,25 @@ Untuk L2: kirim `set_game` lebih sering dari tiap 30 detik, dan sebelum `close_g
 
 Service, setup, dan pemilihan mode. **Selesai jika:** di emulator Android 7, 9, dan 10 patch terpasang lagi setelah
 file ditimpa, setelah reboot, dan setelah app diperbarui, serta mode ADB diuji ulang di Android 15 dan 17.
+
+#### Hasil L2 (2026-12-24)
+
+App 0.5.0-beta, game tiruan dengan file asli v2.5, `guardd` `x86_64` sementara (APK rilis tetap hanya `arm64-v8a`).
+
+| Uji | Android 7.1 (MEmu) | Android 9 (MEmu) | Android 10 (AVD) |
+|---|---|---|---|
+| File ditimpa saat game terbuka: menunggu dan memberi tahu; setelah game ditinggal 2 menit: terpasang | OK | OK | OK |
+| Setelah reboot, tanpa membuka app | OK | OK | OK |
+| Setelah app diperbarui, tanpa membuka app | OK, sekitar 6 menit | OK | OK |
+
+- Android 7.1 di MEmu tidak mencatat siaran `MY_PACKAGE_REPLACED`; penjaga baru hidup lagi beberapa menit kemudian, diduga lewat
+  `InstallCheckWorker` (paling lama sekitar 15 menit).
+- Tanpa akses penggunaan (Android 10): status game tidak diketahui, dan "Tutup game dan pasang" memasang patch.
+- Izin penyimpanan dicabut (Android 10): penjaga berhenti dan setup muncul lagi dengan penjelasan.
+- Mode ADB di Android 15 (MuMu): app tersambung sendiri, `guardd` diganti ke 0.5.0, file yang ditimpa terpasang lagi.
+- Izin `READ_PHONE_STATE`, yang ditambahkan Android karena library ADB tidak menyebut versi target, dibuang.
+
+Belum diuji: mode ADB di Android 17, HP asli, game asli di Android 10 ke bawah, dan Android 7.0 (API 24) persis.
 
 ### Fase L3 — Beta
 

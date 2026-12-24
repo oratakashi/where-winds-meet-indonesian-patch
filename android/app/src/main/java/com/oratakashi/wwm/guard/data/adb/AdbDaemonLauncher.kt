@@ -2,12 +2,10 @@ package com.oratakashi.wwm.guard.data.adb
 
 import android.util.Log
 import com.oratakashi.wwm.guard.data.daemon.AppKey
+import com.oratakashi.wwm.guard.data.daemon.accept
 import com.oratakashi.wwm.guard.data.daemon.wireJson
-import com.oratakashi.wwm.guard.data.models.DaemonAddress
-import com.oratakashi.wwm.guard.data.models.StartReply
 import com.oratakashi.wwm.guard.data.models.StartRequest
 import com.oratakashi.wwm.guard.data.settings.SessionStore
-import com.oratakashi.wwm.guard.domain.models.Done
 import com.oratakashi.wwm.guard.domain.models.GuardError
 import com.oratakashi.wwm.guard.domain.models.Outcome
 import com.oratakashi.wwm.guard.domain.repository.DaemonLauncher
@@ -18,7 +16,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.SerializationException
 
 internal class AdbDaemonLauncher(
     private val transport: AdbTransport,
@@ -47,16 +44,7 @@ internal class AdbDaemonLauncher(
             Log.w(TAG, "adb", e)
             return Outcome.Fail(GuardError.AdbUnreachable)
         }
-        val reply = try {
-            wireJson.decodeFromString<StartReply>(line)
-        } catch (_: SerializationException) {
-            // Not JSON: a message of the shell or the linker.
-            return Outcome.Fail(GuardError.StartFailed(line.take(200)))
-        }
-        val address = DaemonAddress.of(reply)
-            ?: return Outcome.Fail(GuardError.StartFailed(reply.error ?: "incomplete answer"))
-        session.setDaemon(address)
-        return Done
+        return session.accept(line)
     }
 
     private companion object {

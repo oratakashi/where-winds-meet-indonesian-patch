@@ -74,7 +74,7 @@
     <string name="incident_what">%1$s: replaced by the game at %2$s.</string>
     <string name="incident_reinstalled_title">Indonesian patch reinstalled</string>
     <string name="incident_reinstalled_text">The patch is back. There is nothing to do.</string>
-    <string name="incident_open_text">The patch is back. Open the game again to see the Indonesian text.</string>
+    <string name="incident_open_text">The patch is back. Open the game again to see the Indonesian text. If it is still English, close the game from the recent apps first.</string>
     <string name="incident_close_title">Close the game to install the patch</string>
     <string name="incident_close_text">The game still uses the English text it has loaded, so it has to be closed first. The patch is then installed automatically.</string>
     <string name="incident_restart_title">Restart the game</string>
@@ -206,4 +206,20 @@
     <string name="menu_address">IP address &amp; Port</string>
     <string name="menu_pair_title">Pair with device</string>
     <string name="menu_code">Wi-Fi pairing code</string>
+    <string name="setup_local_intro">Patch Guard reinstalls the Indonesian patch whenever the game restores its files. On this Android version the permissions below are enough, without developer options.</string>
+    <string name="setup_local_risk">It is not known whether the game acts against changed files, so the risk is with your account.</string>
+    <string name="setup_local_lost">The storage permission was taken back, so the guard stopped. Allow it again to go on.</string>
+    <string name="setup_storage_title">Storage permission</string>
+    <string name="setup_storage_text">Required. Used to replace the language files in the game folder. No other files are opened.</string>
+    <string name="setup_usage_title">Usage access</string>
+    <string name="setup_usage_text">Recommended. Tells the app when the game is open, so that the patch is installed by itself once the game is closed. Without it you have to press “Close the game and install” every time.</string>
+    <string name="setup_battery_title">No battery saving</string>
+    <string name="setup_battery_text">Recommended. Keeps Android from stopping the guard in the background.</string>
+    <string name="setup_local_start">Start guarding</string>
+    <string name="service_channel">Guard is running</string>
+    <string name="service_title">Patch Guard is running</string>
+    <string name="service_text">Needed to reinstall the patch.</string>
+    <string name="link_off_local">An installed patch stays, but it is not reinstalled when the game restores its files.</string>
+    <string name="game_unknown">Not known whether the game is open</string>
+    <string name="guard_close_unknown">It is not known yet whether the game is open. If this does not change, close the game and install the patch from here.</string>
 </resources>
