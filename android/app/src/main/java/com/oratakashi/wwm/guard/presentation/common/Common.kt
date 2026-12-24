@@ -1,0 +1,93 @@
+package com.oratakashi.wwm.guard.presentation.common
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.oratakashi.wwm.guard.R
+import com.oratakashi.wwm.guard.domain.model.GuardError
+import com.oratakashi.wwm.guard.theme.component.FluentContentDialog
+import com.oratakashi.wwm.guard.theme.component.FluentHeading
+import kotlinx.coroutines.delay
+
+/** Title and content, no wider than one can read. */
+@Composable
+fun Page(title: String, content: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp).widthIn(max = 800.dp).fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    FluentHeading(title)
+    content()
+}
+
+/** For what Android does not announce. Settings may be open right next to the app. */
+@Composable
+fun EverySecondOnScreen(action: () -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                action()
+                delay(1_000)
+            }
+        }
+    }
+}
+
+@Composable
+fun message(error: GuardError): String = when (error) {
+    GuardError.NotPaired -> stringResource(R.string.error_not_paired)
+    GuardError.PairingRejected -> stringResource(R.string.pairing_rejected_text)
+    GuardError.WirelessDebuggingOff -> stringResource(R.string.error_wireless_off)
+    GuardError.NetworkNotTrusted -> stringResource(R.string.error_network)
+    GuardError.AdbUnreachable -> stringResource(R.string.error_adb)
+    is GuardError.StartFailed -> stringResource(R.string.error_start, error.detail)
+    GuardError.DaemonUnavailable -> stringResource(R.string.error_daemon)
+    is GuardError.Refused -> error.message
+}
+
+@Composable
+fun CloseGameDialog(onCancel: () -> Unit, onConfirm: () -> Unit) = FluentContentDialog(
+    stringResource(R.string.close_confirm_title),
+    stringResource(R.string.close_confirm_text),
+    stringResource(R.string.close_and_install),
+    stringResource(R.string.later),
+    onCancel,
+    onConfirm,
+)
+
+fun Context.openSettings(action: String, extras: Bundle? = null) {
+    val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (action == Settings.ACTION_APP_NOTIFICATION_SETTINGS) intent.putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+    extras?.let { intent.putExtras(it) }
+    try {
+        startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
+/** Scrolls to [entry] on the brands that know it; the others just open the page. */
+fun Context.openDeveloperOptions(entry: String) {
+    val args = Bundle().apply { putString(":settings:fragment_args_key", entry) }
+    val extras = Bundle(args).apply { putBundle(":settings:show_fragment_args", args) }
+    openSettings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, extras)
+}
