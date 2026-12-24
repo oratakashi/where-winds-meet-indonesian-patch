@@ -16,7 +16,7 @@ import com.oratakashi.wwm.guard.domain.repository.GuardNotifier
 import com.oratakashi.wwm.guard.text.AppLink
 import com.oratakashi.wwm.guard.text.IncidentText
 
-internal class AndroidGuardNotifier(private val context: Context) : GuardNotifier {
+internal class NotificationService(private val context: Context) : GuardNotifier {
     private val manager = NotificationManagerCompat.from(context)
 
     override fun show(report: ReportedIncident) {

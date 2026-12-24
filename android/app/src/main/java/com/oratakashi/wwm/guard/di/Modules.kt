@@ -7,8 +7,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
-import com.oratakashi.wwm.guard.background.AndroidGuardNotifier
 import com.oratakashi.wwm.guard.background.InstallCheckWorker
+import com.oratakashi.wwm.guard.background.NotificationService
 import com.oratakashi.wwm.guard.background.PairingService
 import com.oratakashi.wwm.guard.data.adb.AdbDaemonLauncher
 import com.oratakashi.wwm.guard.data.adb.AdbIdentityStore
@@ -133,7 +133,7 @@ val presentationModule = module {
 }
 
 val backgroundModule = module {
-    single<GuardNotifier> { AndroidGuardNotifier(androidContext()) }
+    single<GuardNotifier> { NotificationService(androidContext()) }
     // Koin hands over the parameters only, not the context.
     worker { params -> InstallCheckWorker(androidContext(), params.get(), get(), get()) }
 }
