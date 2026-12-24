@@ -44,6 +44,7 @@ pub fn watch_game(system: Arc<dyn System>, tx: Sender<Msg>) {
 pub const MIN_FREE: u64 = 300 << 20;
 
 /// Refuses a download the device has no room for, before it fills up.
+#[derive(Clone)]
 pub struct SpaceChecked<R> {
     pub inner: R,
     pub system: Arc<dyn System>,

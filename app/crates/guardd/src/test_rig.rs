@@ -67,8 +67,9 @@ impl System for Device {
 /// name -> (original, patched)
 type Build = BTreeMap<&'static str, (Vec<u8>, Vec<u8>)>;
 
+/// `1`: held by a test, looking for the app takes that long.
 #[derive(Clone, Default)]
-pub struct Release(pub Arc<Mutex<Option<Build>>>);
+pub struct Release(pub Arc<Mutex<Option<Build>>>, pub Arc<Mutex<()>>);
 
 impl Release {
     pub fn publish(&self, files: &[(&'static str, &str, &str)]) {
@@ -118,6 +119,7 @@ impl Remote for Release {
     }
 
     fn android_app(&self) -> Option<AppRelease> {
+        let _slow = self.1.lock().unwrap();
         self.0.lock().unwrap().as_ref().map(|_| AppRelease { version_code: 4, version: "0.3.0-beta".into() })
     }
 }

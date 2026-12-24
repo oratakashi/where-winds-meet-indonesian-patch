@@ -49,6 +49,7 @@ const SIG_MAX: u64 = 4096;
 const DEFAULT_BASE: &str =
     "https://github.com/oratakashi/where-winds-meet-indonesian-patch/releases/download";
 
+#[derive(Clone)]
 pub struct HttpRemote {
     base: String,
     agent: ureq::Agent,

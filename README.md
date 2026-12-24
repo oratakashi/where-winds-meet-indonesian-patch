@@ -154,7 +154,7 @@ tablets there is an Android version:
 > emulator (MuMu Player, Android 15). Phones of other brands may stop it in the background. Whether the game
 > looks for debugging or changed files is not known; use it at your own risk (see the [Disclaimer](#disclaimer)).
 
-The same guard for Android 11 and newer (64-bit), **without root**. It is not on Google Play.
+The same guard for Android 11 and newer (64-bit ARM, `arm64-v8a`), **without root**. It is not on Google Play.
 
 1. On the phone, download **[`wwm-patch-guard.apk`](../../releases/download/latest/wwm-patch-guard.apk)**
    and open it. Allow your browser to install apps if Android asks.
@@ -164,7 +164,8 @@ The same guard for Android 11 and newer (64-bit), **without root**. It is not on
 3. The patch is installed as soon as the game is closed. Set **Game Language = English** in the game.
 
 When an update puts the original files back, Patch Guard installs the patch again and tells you;
-if the game is open, it asks you to close it first. Keep **USB debugging** on: turning it off stops
+if the game is open, it asks you to close it first. If the update changed those files, it waits for a
+patch release built for them, as on Windows. Keep **USB debugging** on: turning it off stops
 the guard. After a restart of the phone, open the app and tap **Sambungkan**, or allow the automatic
 connection in its settings.
 

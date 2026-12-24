@@ -772,8 +772,9 @@ Risiko yang harus dijelaskan ke pengguna saat setup:
 **Build lokal:** Android SDK, NDK r28+, target Rust `aarch64-linux-android`. Task Gradle
 `buildGuardd` menjalankan `tools/build_guardd.sh` lalu menyalin hasilnya ke `jniLibs`.
 
-**CI PR (`android-ci.yml`, ubuntu):** test `guard-core` dan `guardd`, unit test Kotlin (termasuk
+**CI PR (`android-ci.yml`, ubuntu):** unit test Kotlin (termasuk
 `verify()` Koin), lint, dan `assembleRelease`. Workflow yang sama dipanggil saat rilis. Action di-pin ke commit SHA seperti workflow lain.
+Test Rust `guard-core` dan `guardd` ada di `app-ci.yml`.
 
 **Rilis (`release-patch.yml`):**
 1. Filter `android` baru: `android/**`, `app/crates/**`, `app/locales/**`, `app/signing/**`, `app/Cargo.*`.
