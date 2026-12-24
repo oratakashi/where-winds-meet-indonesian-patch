@@ -20,7 +20,7 @@ interface PreferencesRepository {
     val debuggingIsOurs: Flow<Boolean>
 
     /** Android asked about this Wi-Fi network in vain. Not asked again without the user. */
-    val networkRefused: Flow<Boolean>
+    val refusedNetwork: Flow<Long?>
 
     suspend fun setAutoConnect(on: Boolean)
 
@@ -32,5 +32,5 @@ interface PreferencesRepository {
 
     suspend fun setDebuggingIsOurs(ours: Boolean)
 
-    suspend fun setNetworkRefused(refused: Boolean)
+    suspend fun setRefusedNetwork(network: Long?)
 }

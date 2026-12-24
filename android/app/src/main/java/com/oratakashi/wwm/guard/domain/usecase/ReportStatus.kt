@@ -29,6 +29,16 @@ class ReportStatus(
             prefs.setOffReported(false)
         }
         var known = prefs.incidents.first()
+        // A status from before the incident proves nothing.
+        val moot = known.filter { k ->
+            k.incident.isOpen && k.incident.at <= (status.lastCheck ?: 0) && status.incidents.none(k.incident::isSame)
+        }
+        if (moot.isNotEmpty()) {
+            // Before the others are shown: a new incident may have the same id.
+            moot.forEach { notifier.withdraw(it.incident.id) }
+            known = known - moot.toSet()
+            prefs.setIncidents(known)
+        }
         for (incident in status.incidents) {
             val before = known.find { it.incident.isSame(incident) }
             if (before != null && before.incident.rev >= incident.rev) continue

@@ -25,7 +25,7 @@ internal class PreferencesStore(private val prefs: DataStore<Preferences>) : Pre
     override val autoConnect: Flow<Boolean> = flag(AUTO_CONNECT)
     override val offReported: Flow<Boolean> = flag(OFF_REPORTED)
     override val debuggingIsOurs: Flow<Boolean> = flag(DEBUGGING_IS_OURS)
-    override val networkRefused: Flow<Boolean> = flag(NETWORK_REFUSED)
+    override val refusedNetwork: Flow<Long?> = prefs.data.map { it[REFUSED_NETWORK] }.distinctUntilChanged()
 
     override val lastSeen: Flow<LastSeen?> = prefs.data
         .map { p -> LastSeen(p[SEEN_AT] ?: return@map null, p[SEEN_INSTALLED] == true) }
@@ -56,7 +56,9 @@ internal class PreferencesStore(private val prefs: DataStore<Preferences>) : Pre
 
     override suspend fun setDebuggingIsOurs(ours: Boolean) = set(DEBUGGING_IS_OURS, ours)
 
-    override suspend fun setNetworkRefused(refused: Boolean) = set(NETWORK_REFUSED, refused)
+    override suspend fun setRefusedNetwork(network: Long?) {
+        prefs.edit { if (network == null) it.remove(REFUSED_NETWORK) else it[REFUSED_NETWORK] = network }
+    }
 
     override suspend fun setIncidents(list: List<ReportedIncident>) =
         set(INCIDENTS, wireJson.encodeToString(list.map { Saved(IncidentDto.of(it.incident), it.notice) }))
@@ -76,7 +78,7 @@ internal class PreferencesStore(private val prefs: DataStore<Preferences>) : Pre
         val AUTO_CONNECT = booleanPreferencesKey("auto_connect")
         val OFF_REPORTED = booleanPreferencesKey("off_reported")
         val DEBUGGING_IS_OURS = booleanPreferencesKey("debugging_is_ours")
-        val NETWORK_REFUSED = booleanPreferencesKey("network_refused")
+        val REFUSED_NETWORK = longPreferencesKey("refused_network")
         val SEEN_AT = longPreferencesKey("seen_at")
         val SEEN_INSTALLED = booleanPreferencesKey("seen_installed")
         val INCIDENTS = stringPreferencesKey("incidents")

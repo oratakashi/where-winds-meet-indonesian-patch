@@ -48,6 +48,9 @@ class BootCheckService : JobService(), KoinComponent {
         private const val ATTEMPTS = 5
         private const val PAUSE_MS = 30_000L
 
+        /** Waiting or running. */
+        fun isPending(context: Context) = context.getSystemService(JobScheduler::class.java).getPendingJob(ID) != null
+
         fun schedule(context: Context) {
             val job = JobInfo.Builder(ID, ComponentName(context, BootCheckService::class.java))
                 .setMinimumLatency(20_000)

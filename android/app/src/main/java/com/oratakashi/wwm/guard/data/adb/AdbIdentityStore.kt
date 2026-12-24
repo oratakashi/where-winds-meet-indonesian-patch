@@ -5,12 +5,14 @@ import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
 import java.math.BigInteger
 import java.security.GeneralSecurityException
 import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.ProviderException
 import java.security.Signature
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
@@ -43,8 +45,15 @@ internal class AdbIdentityStore(file: File) {
     private val file = AtomicFile(file)
     private var cached: AdbIdentity? = null
 
+    /** @throws IOException also when the Keystore does not work */
     @Synchronized
-    fun load(): AdbIdentity = cached ?: (read() ?: create()).also { cached = it }
+    fun load(): AdbIdentity = cached ?: try {
+        (read() ?: create()).also { cached = it }
+    } catch (e: GeneralSecurityException) {
+        throw IOException("Keystore", e)
+    } catch (e: ProviderException) {
+        throw IOException("Keystore", e)
+    }
 
     @Synchronized
     fun delete() {
@@ -56,10 +65,10 @@ internal class AdbIdentityStore(file: File) {
     private fun read(): AdbIdentity? = try {
         val blob = file.readFully()
         val cipher = Cipher.getInstance(TRANSFORM)
-        cipher.init(Cipher.DECRYPT_MODE, wrappingKey(), GCMParameterSpec(TAG_BITS, blob, 0, IV_BYTES))
+        cipher.init(Cipher.DECRYPT_MODE, wrappingKey() ?: return null, GCMParameterSpec(TAG_BITS, blob, 0, IV_BYTES))
         val pkcs8 = cipher.doFinal(blob, IV_BYTES, blob.size - IV_BYTES)
         identityOf(KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(pkcs8)) as RSAPrivateCrtKey)
-    } catch (_: java.io.IOException) {
+    } catch (_: IOException) {
         null
     } catch (_: GeneralSecurityException) {
         null // Unreadable for good (Keystore reset): a new key means pairing again.
@@ -70,22 +79,24 @@ internal class AdbIdentityStore(file: File) {
     private fun create(): AdbIdentity {
         val pair: KeyPair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
         val cipher = Cipher.getInstance(TRANSFORM)
-        cipher.init(Cipher.ENCRYPT_MODE, wrappingKey())
+        cipher.init(Cipher.ENCRYPT_MODE, newWrappingKey())
         val sealed = cipher.iv + cipher.doFinal(pair.private.encoded)
         val out = file.startWrite()
         try {
             out.write(sealed)
             file.finishWrite(out)
-        } catch (e: java.io.IOException) {
+        } catch (e: IOException) {
             file.failWrite(out)
             throw e
         }
         return identityOf(pair.private as RSAPrivateCrtKey)
     }
 
-    private fun wrappingKey(): SecretKey {
-        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey(WRAPPING_KEY, null) as? SecretKey)?.let { return it }
+    private fun wrappingKey(): SecretKey? =
+        KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.getKey(WRAPPING_KEY, null) as? SecretKey
+
+    /** Replaces the old one, which may be the reason why nothing could be read. */
+    private fun newWrappingKey(): SecretKey {
         val spec = KeyGenParameterSpec
             .Builder(WRAPPING_KEY, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)

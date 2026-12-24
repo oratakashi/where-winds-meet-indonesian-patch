@@ -6,9 +6,11 @@ data class DeviceReadiness(
     /** Keeps `adbd`, and with it the daemon, alive when Wi-Fi drops. */
     val usbDebugging: Boolean = false,
     val wirelessDebugging: Boolean = false,
-    val wifi: Boolean = false,
+    /** Another number after every reconnect; `null` without Wi-Fi. */
+    val wifiNetwork: Long? = null,
     /** The pairing code is typed into a notification. */
     val notifications: Boolean = false,
 ) {
+    val wifi get() = wifiNetwork != null
     val readyToPair get() = developerOptions && usbDebugging && wirelessDebugging && wifi && notifications
 }

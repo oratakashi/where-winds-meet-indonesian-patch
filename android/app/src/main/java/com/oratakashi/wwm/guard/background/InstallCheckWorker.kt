@@ -26,7 +26,7 @@ class InstallCheckWorker(
             CHECK -> guard.checkNow()
         }
         // A daemon that is off is a result, not a failure: no retries that eat up the quota.
-        verify()
+        verify(mayRetry = BootCheckService.isPending(applicationContext))
         return Result.success()
     }
 

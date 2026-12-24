@@ -12,8 +12,10 @@ import com.oratakashi.wwm.guard.domain.repository.GuardRepository
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -116,9 +118,21 @@ internal class DaemonGuardRepository(
         return withContext(Dispatchers.IO) {
             try {
                 DaemonConnection.open(address, key).use { c ->
-                    c.send(request)
-                    val m = c.receive(ANSWER_MS)
-                    if (m.error != null) Outcome.Fail(GuardError.Refused(m.error.code, m.error.message)) else Outcome.Ok(m.ok)
+                    // The read below does not notice a cancellation by itself.
+                    val closer = launch(start = CoroutineStart.UNDISPATCHED) {
+                        try {
+                            awaitCancellation()
+                        } finally {
+                            c.close()
+                        }
+                    }
+                    try {
+                        c.send(request)
+                        val m = c.receive(ANSWER_MS)
+                        if (m.error != null) Outcome.Fail(GuardError.Refused(m.error.code, m.error.message)) else Outcome.Ok(m.ok)
+                    } finally {
+                        closer.cancel()
+                    }
                 }
             } catch (_: IOException) {
                 Outcome.Fail(GuardError.DaemonUnavailable)

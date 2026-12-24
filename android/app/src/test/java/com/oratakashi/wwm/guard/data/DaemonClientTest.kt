@@ -25,6 +25,7 @@ import com.oratakashi.wwm.guard.domain.model.RestoreResult
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.util.Base64
+import kotlin.system.measureTimeMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
@@ -41,6 +43,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -141,6 +144,20 @@ class DaemonClientTest {
         }
         assertEquals(off, repo.status())
         assertEquals(off, repo.checkNow())
+        scope.cancel()
+    }
+
+    @Test
+    fun aCancelledQuestionEndsAtOnce() = runBlocking {
+        val scope = CoroutineScope(Dispatchers.Default)
+        val session = sessionStore()
+        val repo = DaemonGuardRepository(session, key, scope)
+        FakeDaemon(key).use { d ->
+            session.setDaemon(d.address)
+            val took = measureTimeMillis { assertNull(withTimeoutOrNull(1_000) { repo.verify() }) }
+            assertEquals(listOf("verify"), d.requests)
+            assertTrue("$took ms", took < 10_000)
+        }
         scope.cancel()
     }
 

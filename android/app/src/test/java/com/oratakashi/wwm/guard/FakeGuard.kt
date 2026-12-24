@@ -38,6 +38,9 @@ fun status(vararg incidents: Incident, file: GuardedFile.State = GuardedFile.Sta
 
 class FakeGuard : GuardRepository, DaemonLauncher {
     var running = false
+
+    /** Alive, but a check takes longer than the app waits. */
+    var slow = false
     var now: GuardStatus = com.oratakashi.wwm.guard.status()
     var launches = 0
     var launchResult: Outcome<Unit> = Done
@@ -53,7 +56,7 @@ class FakeGuard : GuardRepository, DaemonLauncher {
 
     override val link: Flow<DaemonLink> = flowOf(DaemonLink.Checking)
     override suspend fun status() = answer()
-    override suspend fun verify() = answer()
+    override suspend fun verify() = if (slow) Outcome.Fail(GuardError.DaemonUnavailable) else answer()
     override suspend fun checkNow() = note("check")
     override suspend fun closeGameAndInstall() = note("close")
     override suspend fun forceInstall(folder: String) = note("force $folder")
@@ -94,18 +97,18 @@ class FakePreferences : PreferencesRepository {
     override val incidents = MutableStateFlow<List<ReportedIncident>>(emptyList())
     override val offReported = MutableStateFlow(false)
     override val debuggingIsOurs = MutableStateFlow(false)
-    override val networkRefused = MutableStateFlow(false)
+    override val refusedNetwork = MutableStateFlow<Long?>(null)
     override suspend fun setAutoConnect(on: Boolean) { autoConnect.value = on }
     override suspend fun setLastSeen(seen: LastSeen) { lastSeen.value = seen }
     override suspend fun setIncidents(list: List<ReportedIncident>) { incidents.value = list }
     override suspend fun setOffReported(reported: Boolean) { offReported.value = reported }
     override suspend fun setDebuggingIsOurs(ours: Boolean) { debuggingIsOurs.value = ours }
-    override suspend fun setNetworkRefused(refused: Boolean) { networkRefused.value = refused }
+    override suspend fun setRefusedNetwork(network: Long?) { refusedNetwork.value = network }
 }
 
 /** The device's switches, seen from both sides. */
 class FakeDevice : DeviceStateRepository, WirelessDebugging {
-    var state = DeviceReadiness(true, true, true, true, true)
+    var state = DeviceReadiness(true, true, true, 1, true)
     var granted = true
     val switched = mutableListOf<Boolean>()
     override fun read() = state
@@ -123,6 +126,7 @@ class FakeDevice : DeviceStateRepository, WirelessDebugging {
 class FakeNotifier : GuardNotifier {
     val said = mutableListOf<String>()
     override fun show(report: ReportedIncident) { said += "${report.incident.id} ${report.notice}" }
+    override fun withdraw(incident: Long) { said += "$incident withdrawn" }
     override fun guardOff(network: Boolean) { said += if (network) "off network" else "off" }
     override fun guardOn() { said += "on" }
 }

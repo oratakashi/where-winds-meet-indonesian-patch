@@ -89,6 +89,7 @@ internal class FakeDaemon(private val app: AppKey, private val proves: Transcrip
         while (true) {
             val r = wireJson.decodeFromString<Request>(input.readFrame().decodeToString())
             requests += r.cmd
+            if (r.cmd == "verify") continue // Still downloading.
             val answer = when (r.cmd) {
                 "history" -> """{"id":${r.id},"ok":[{"at":5,"text":"Dipasang"}]}"""
                 "restore" -> """{"id":${r.id},"ok":{"restored":["a"],"failed":["b: c"],"restart_game":true}}"""

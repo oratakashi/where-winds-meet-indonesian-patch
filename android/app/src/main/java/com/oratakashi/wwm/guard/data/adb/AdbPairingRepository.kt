@@ -25,7 +25,7 @@ internal class AdbPairingRepository(
     override val paired: Flow<Boolean> = session.paired
     override val lost: Flow<Boolean> = session.lost
 
-    /** Shared: older Android versions resolve one service at a time. */
+    /** Shared: the setup screen and the notification look for the same dialog. */
     override val dialogPort: Flow<Int?> = finder.port(AdbServiceFinder.Service.Pairing)
         .shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
 

@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -104,7 +105,7 @@ class UseCaseTest {
         connect()
         // Not asked for, no Wi-Fi, or USB debugging off, which would end the daemon again.
         val off = device.state.copy(wirelessDebugging = false)
-        for ((auto, state) in listOf(false to off, true to off.copy(wifi = false), true to off.copy(usbDebugging = false))) {
+        for ((auto, state) in listOf(false to off, true to off.copy(wifiNetwork = null), true to off.copy(usbDebugging = false))) {
             guard.running = false
             prefs.autoConnect.value = auto
             device.state = state
@@ -189,10 +190,49 @@ class UseCaseTest {
         assertEquals(Result.GuardOff, verify(mayRetry = true))
         assertEquals(listOf(true, false), device.switched)
         assertEquals(listOf("off network"), notifier.said)
+        // Another network is another question.
+        device.state = device.state.copy(wifiNetwork = 2)
+        verify()
+        assertEquals(listOf(true, false, true, false), device.switched)
         // The user connects and allows it.
         guard.launchResult = Done
         assertEquals(Done, connect())
-        assertFalse(prefs.networkRefused.value)
+        assertNull(prefs.refusedNetwork.value)
+    }
+
+    @Test
+    fun wifiThatDropsIsNotARefusal() = runTest {
+        device.state = device.state.copy(wirelessDebugging = false)
+        prefs.autoConnect.value = true
+        guard.launchResult = Outcome.Fail(GuardError.WirelessDebuggingOff)
+        launch {
+            delay(30_000)
+            device.state = device.state.copy(wifiNetwork = null)
+        }
+        assertEquals(Result.TryAgain, verify(mayRetry = true))
+        assertNull(prefs.refusedNetwork.value)
+    }
+
+    @Test
+    fun aSlowCheckIsNotAGuardThatIsOff() = runTest {
+        guard.running = true
+        guard.slow = true
+        prefs.autoConnect.value = true
+        assertEquals(Result.Checked, verify())
+        assertEquals(emptyList<String>(), notifier.said)
+        assertEquals(emptyList<Boolean>(), device.switched)
+    }
+
+    @Test
+    fun whatTheDaemonDroppedIsWithdrawn() = runTest {
+        guard.running = true
+        report(status(incident(1, 1, Change.Installed), incident(2, 1, Change.Paused)))
+        // Older than the incident.
+        report(status())
+        assertEquals(2, prefs.incidents.value.size)
+        report(status(incident(2, 1, Change.NoMatch, at = 900)).copy(lastCheck = 900))
+        assertEquals(listOf("1 Reinstalled", "2 Paused", "2 withdrawn", "2 NoMatch"), notifier.said)
+        assertEquals(listOf(100L, 900L), prefs.incidents.value.map { it.incident.at })
     }
 
     @Test

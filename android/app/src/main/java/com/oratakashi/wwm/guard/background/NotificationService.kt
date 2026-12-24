@@ -45,6 +45,8 @@ internal class NotificationService(private val context: Context) : GuardNotifier
         post(TAG_INCIDENT, id.toInt(), n)
     }
 
+    override fun withdraw(incident: Long) = manager.cancel(TAG_INCIDENT, incident.toInt())
+
     override fun guardOff(network: Boolean) = post(
         TAG_OFF,
         0,

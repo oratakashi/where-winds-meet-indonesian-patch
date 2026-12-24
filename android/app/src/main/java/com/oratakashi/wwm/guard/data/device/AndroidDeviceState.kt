@@ -13,7 +13,7 @@ internal class AndroidDeviceState(private val context: Context) : DeviceStateRep
         developerOptions = isOn(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED),
         usbDebugging = isOn(Settings.Global.ADB_ENABLED),
         wirelessDebugging = isOn("adb_wifi_enabled"),
-        wifi = onWifi(),
+        wifiNetwork = wifiNetwork(),
         notifications = NotificationManagerCompat.from(context).areNotificationsEnabled(),
     )
 
@@ -21,10 +21,10 @@ internal class AndroidDeviceState(private val context: Context) : DeviceStateRep
 
     /** Any Wi-Fi counts, also behind a VPN or without internet. */
     @Suppress("DEPRECATION")
-    private fun onWifi(): Boolean {
+    private fun wifiNetwork(): Long? {
         val cm = context.getSystemService(ConnectivityManager::class.java)
-        return cm.allNetworks.any {
+        return cm.allNetworks.firstOrNull {
             cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-        }
+        }?.networkHandle
     }
 }

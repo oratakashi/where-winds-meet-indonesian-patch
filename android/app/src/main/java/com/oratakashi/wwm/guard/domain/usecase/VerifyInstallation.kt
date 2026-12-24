@@ -1,6 +1,7 @@
 package com.oratakashi.wwm.guard.domain.usecase
 
 import com.oratakashi.wwm.guard.domain.model.GuardError
+import com.oratakashi.wwm.guard.domain.model.GuardStatus
 import com.oratakashi.wwm.guard.domain.model.Outcome
 import com.oratakashi.wwm.guard.domain.model.then
 import com.oratakashi.wwm.guard.domain.repository.GuardNotifier
@@ -34,9 +35,9 @@ class VerifyInstallation(
     suspend operator fun invoke(mayRetry: Boolean = false): Result {
         if (!pairing.paired.first()) return Result.NotSetUp
         connect.tidy()
-        var status = guard.verify()
+        var status = check()
         if (status == Outcome.Fail(GuardError.DaemonUnavailable) && prefs.autoConnect.first()) {
-            status = connect(byUser = false).then { guard.verify() }
+            status = connect(byUser = false).then { check() }
         }
         return when (status) {
             is Outcome.Ok -> {
@@ -55,6 +56,12 @@ class VerifyInstallation(
                 }
             }
         }
+    }
+
+    /** The answer can take longer than we wait, while a release is downloaded. That is not off. */
+    private suspend fun check(): Outcome<GuardStatus> {
+        val checked = guard.verify()
+        return if (checked == Outcome.Fail(GuardError.DaemonUnavailable)) guard.status() else checked
     }
 
     private fun asksForNetwork(fail: Outcome.Fail) = fail.error == GuardError.NetworkNotTrusted

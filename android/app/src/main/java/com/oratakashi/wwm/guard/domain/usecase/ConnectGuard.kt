@@ -39,13 +39,13 @@ class ConnectGuard(
             prefs.autoConnect.first() && debugging.allowed()
         if (!mayTurnOn) return ensureRunning()
         // Turning it on would bring up the same question every time.
-        if (!byUser && prefs.networkRefused.first()) return Outcome.Fail(GuardError.NetworkNotTrusted)
+        if (!byUser && prefs.refusedNetwork.first() == now.wifiNetwork) return Outcome.Fail(GuardError.NetworkNotTrusted)
         try {
             // Written down first: a note too many is harmless, a missing one leaves it on.
             prefs.setDebuggingIsOurs(true)
             debugging.set(true)
-            val result = startOnceAllowed()
-            prefs.setNetworkRefused(result == Outcome.Fail(GuardError.NetworkNotTrusted))
+            val result = startOnceAllowed(now.wifiNetwork)
+            prefs.setRefusedNetwork(now.wifiNetwork.takeIf { result == Outcome.Fail(GuardError.NetworkNotTrusted) })
             result
         } finally {
             withContext(NonCancellable) { cleanUp() }
@@ -63,7 +63,7 @@ class ConnectGuard(
     }
 
     /** On a network that is new to it, Android opens no port until the user has agreed. */
-    private suspend fun startOnceAllowed(): Outcome<Unit> {
+    private suspend fun startOnceAllowed(network: Long?): Outcome<Unit> {
         val off = Outcome.Fail(GuardError.WirelessDebuggingOff)
         return withTimeoutOrNull(ANSWER_MS) {
             var result = ensureRunning()
@@ -72,7 +72,7 @@ class ConnectGuard(
                 result = ensureRunning()
             }
             result
-        } ?: Outcome.Fail(GuardError.NetworkNotTrusted)
+        } ?: if (device.read().wifiNetwork == network) Outcome.Fail(GuardError.NetworkNotTrusted) else off
     }
 
     private suspend fun cleanUp() {
