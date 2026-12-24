@@ -57,6 +57,8 @@ fn android_release_requires_a_valid_named_signature_and_small_assets() {
                         Err(e) => panic!("waiting for request: {e}"),
                     }
                 };
+                // On Windows it takes this over from the listener.
+                stream.set_nonblocking(false).unwrap();
                 stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
                 let mut request = Vec::new();
                 let mut buf = [0; 1024];
