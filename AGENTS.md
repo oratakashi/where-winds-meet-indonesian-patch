@@ -343,11 +343,13 @@ context — only use one if the user explicitly asks for it by name.
   `WWM_PATCH_GUARD_PUBKEY` point it at a local release server / data folder / test key; release
   builds ignore them and download over https only.
 - `android/` — **Patch Guard for Android** (beta; Kotlin, Compose without Material, no Google Play;
-  design in `docs/Patch-Guard-Android-Plan.md`). One Gradle module, layers are packages under
+  design in `docs/Patch-Guard-Android-Plan.md`, Android 7–10 in `docs/Patch-Guard-Android-Legacy-Plan.md`). One Gradle module, layers are packages under
   `com.oratakashi.wwm.guard` (`domain`/`data`/`presentation`/`background`/`theme`/`text`/`di`; the
   import rules are in `ArchitectureTest`), **one file per class** (a screen's state may stay with its
   view model), data classes of `data` and `domain` in their `models` package. The app only pairs, starts the daemon `app/crates/guardd` over ADB and shows its
-  state; the daemon does everything with files and downloads. Gradle builds the daemon itself and
+  state; the daemon does everything with files and downloads. **Up to Android 10 there is no ADB**
+  (`DAEMON_IN_APP`, chosen in `di/Modules.kt`): the app runs the daemon as its own child
+  (`guardd start --in-app`), `GuardService` keeps it alive and tells it whether the game is open. Gradle builds the daemon itself and
   needs JDK 21, the Android SDK and the NDK (r28+): `./gradlew testDebugUnitTest lintDebug
   assembleDebug` in `android/`. Both sides test against `app/crates/guardd/testdata/contract.json`.
   Release: raise `versionCode` + `versionName` in `android/app/build.gradle.kts` (and the version of

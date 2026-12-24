@@ -1,7 +1,7 @@
 package com.oratakashi.wwm.guard.background
 
+import android.annotation.SuppressLint
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -10,7 +10,10 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.PendingIntentCompat
 import androidx.core.app.RemoteInput
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -133,17 +136,19 @@ class PairingService : Service() {
         PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE)
     }
 
+    @SuppressLint("NewApi") // Pairing exists from Android 11 on.
     private fun service(action: String): PendingIntent {
-        // The system fills in the typed code, which needs a mutable intent; it names our class.
-        val mutable = if (action == ACTION_CODE && Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
-        val fixed = if (action != ACTION_CODE) PendingIntent.FLAG_IMMUTABLE else 0
         val intent = Intent(this, PairingService::class.java).setAction(action)
-        return PendingIntent.getForegroundService(this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or mutable or fixed)
+        // The system fills in the typed code, which needs a mutable intent; it names our class.
+        val mutable = action == ACTION_CODE
+        return PendingIntentCompat.getForegroundService(this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT, mutable)
     }
 
     private fun channel() {
-        val channel = NotificationChannel(CHANNEL, getString(R.string.pairing_channel), NotificationManager.IMPORTANCE_HIGH)
-        manager().createNotificationChannel(channel)
+        val channel = NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)
+            .setName(getString(R.string.pairing_channel))
+            .build()
+        NotificationManagerCompat.from(this).createNotificationChannel(channel)
     }
 
     private fun manager() = getSystemService(NotificationManager::class.java)

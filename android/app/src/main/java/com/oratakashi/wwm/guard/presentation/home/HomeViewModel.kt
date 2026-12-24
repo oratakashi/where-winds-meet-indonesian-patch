@@ -31,6 +31,7 @@ data class HomeState(
     val news: ReportedIncident? = null,
     /** A newer version of this app. */
     val update: AppRelease? = null,
+    val daemonInApp: Boolean = false,
 )
 
 class HomeViewModel(
@@ -60,7 +61,7 @@ class HomeViewModel(
             val news = incidents.lastOrNull().takeUnless { device.read().notifications }
             val offered = (link as? DaemonLink.Connected)?.status?.appRelease
             val update = offered?.takeIf { it.versionCode > app.versionCode }
-            HomeState(link, a.busy, a.error.takeUnless { stale }, seen, news, update)
+            HomeState(link, a.busy, a.error.takeUnless { stale }, seen, news, update, app.daemonInApp)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
 
     init {

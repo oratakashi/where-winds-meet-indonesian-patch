@@ -1,18 +1,19 @@
 package com.oratakashi.wwm.guard
 
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import com.oratakashi.wwm.guard.domain.models.DeviceReadiness
 import com.oratakashi.wwm.guard.presentation.navigation.Navigator
 import com.oratakashi.wwm.guard.presentation.navigation.Route
-import com.oratakashi.wwm.guard.presentation.setup.GuideState
-import com.oratakashi.wwm.guard.presentation.setup.GuideStep
+import com.oratakashi.wwm.guard.presentation.setup.SceneState
+import com.oratakashi.wwm.guard.presentation.setup.SetupPage
 import com.oratakashi.wwm.guard.presentation.setup.Spot
+import com.oratakashi.wwm.guard.presentation.setup.part
 import com.oratakashi.wwm.guard.theme.component.NavigationShape
 import com.oratakashi.wwm.guard.theme.component.navigationShape
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -59,54 +60,69 @@ class PresentationTest {
     }
 
     @Test
-    fun theGuideStartsWhereTheUserIs() {
-        val new = DeviceReadiness()
-        val developer = new.copy(developerOptions = true)
-        val ready = developer.copy(usbDebugging = true, wirelessDebugging = true)
-        assertEquals(GuideStep.Developer, GuideStep.of(new, false))
-        assertEquals(GuideStep.Debugging, GuideStep.of(developer.copy(usbDebugging = true), false))
-        assertEquals(GuideStep.Code, GuideStep.of(ready, false))
-        assertEquals(GuideStep.Reply, GuideStep.of(ready, true))
+    fun theSetupStopsAtWhatIsMissing() {
+        val none = DeviceReadiness()
+        val ready = DeviceReadiness(true, true, true, 1, true)
+        fun open(d: DeviceReadiness, current: Int = 0) = SetupPage.ADB[SetupPage.reachable(SetupPage.ADB, d, current) - 1]
+        assertEquals(SetupPage.Notifications, open(none))
+        assertEquals(SetupPage.Wifi, open(ready.copy(wifiNetwork = null)))
+        assertEquals(SetupPage.Usb, open(ready.copy(usbDebugging = false)))
+        assertEquals(SetupPage.Pair, open(ready))
+        // Whatever goes missing, the user stays where they are.
+        assertEquals(SetupPage.Pair, open(ready.copy(wifiNetwork = null), SetupPage.ADB.lastIndex))
     }
 
     @Test
-    fun theExamplePlaysToTheEnd() {
-        val g = GuideState()
-        val tapped = mutableListOf<Spot>()
-        var turns = 0
-        while (g.step != GuideStep.Done) {
-            assertTrue(turns++ < 100)
-            val hot = g.hot
-            when {
-                hot == null -> g.next()
-                hot == Spot.Send && !g.typeNext() -> {}
-                else -> {
-                    g.tap(hot)
-                    tapped += hot
+    fun whatIsOnlyRecommendedHoldsUpNothing() {
+        fun open(d: DeviceReadiness) = SetupPage.LOCAL[SetupPage.reachable(SetupPage.LOCAL, d, 0) - 1]
+        assertEquals(SetupPage.Storage, open(DeviceReadiness(usageAccess = true, unrestricted = true)))
+        assertEquals(SetupPage.Battery, open(DeviceReadiness(storage = true)))
+    }
+
+    @Test
+    fun aLostPairingSkipsTheIntroduction() {
+        val ready = DeviceReadiness(true, true, true, 1, true)
+        assertEquals(0, SetupPage.start(SetupPage.ADB, ready, lost = false))
+        assertEquals(SetupPage.Pair, SetupPage.ADB[SetupPage.start(SetupPage.ADB, ready, lost = true)])
+        assertEquals(SetupPage.Wireless, SetupPage.ADB[SetupPage.start(SetupPage.ADB, ready.copy(wirelessDebugging = false), lost = true)])
+        assertEquals(SetupPage.Storage, SetupPage.LOCAL[SetupPage.start(SetupPage.LOCAL, DeviceReadiness(), lost = true)])
+    }
+
+    @Test
+    fun everyExamplePlaysToTheEnd() {
+        fun play(page: SetupPage): List<Spot> {
+            val scene = SceneState(page)
+            return buildList {
+                while (true) {
+                    val hot = scene.hot ?: break
+                    assertTrue(size < 20)
+                    if (hot == Spot.Send) while (!scene.typeNext()) assertEquals(Spot.Send, scene.hot)
+                    scene.tap()
+                    add(hot)
                 }
+                if (page == SetupPage.Pair) assertEquals(SceneState.CODE, scene.typed)
             }
         }
-        val rest = listOf(Spot.Usb, Spot.AllowUsb, Spot.Wireless, Spot.AllowWireless, Spot.Pair, Spot.Reply, Spot.Send)
-        assertEquals(List(7) { Spot.Build } + rest, tapped)
+        assertEquals(List(7) { Spot.Build }, play(SetupPage.Developer))
+        assertEquals(listOf(Spot.Toggle, Spot.Allow), play(SetupPage.Usb))
+        assertEquals(listOf(Spot.Toggle, Spot.Allow), play(SetupPage.Wireless))
+        assertEquals(listOf(Spot.Wireless, Spot.Pair, Spot.Reply, Spot.Send), play(SetupPage.Pair))
+        assertEquals(listOf(Spot.App, Spot.Toggle), play(SetupPage.Usage))
     }
 
     @Test
-    fun theGuideForgivesMistakes() {
-        val g = GuideState()
-        g.tap(Spot.Send)
-        assertEquals(0, g.taps)
-        g.go(GuideStep.Reply)
-        g.tap(Spot.Reply)
-        g.type("12a34567")
-        assertEquals("123456", g.typed)
-        g.tap(Spot.Send)
-        assertTrue(g.wrong)
-        assertEquals(GuideStep.Reply, g.step)
-        // The example takes over from a wrong code.
-        while (!g.typeNext()) assertFalse(g.wrong)
-        g.tap(Spot.Send)
-        assertEquals(GuideStep.Done, g.step)
-        g.back()
-        assertEquals(GuideStep.Reply, g.step)
+    fun withoutAnimationsThePictureShowsWhereToTap() {
+        val pages = listOf(SetupPage.Developer, SetupPage.Usb, SetupPage.Wireless, SetupPage.Pair, SetupPage.Usage)
+        assertEquals(
+            listOf(Spot.Build, Spot.Toggle, Spot.Toggle, Spot.Reply, Spot.Toggle),
+            pages.map { SceneState.still(it).hot },
+        )
+    }
+
+    @Test
+    fun aMovementStaysWithinItsTime() {
+        assertEquals(0f, part(0f, 200, 100), 0.001f)
+        assertEquals(1f, part(900f, 200, 100), 0.001f)
+        assertEquals(0.5f, part(250f, 200, 100, LinearEasing), 0.001f)
     }
 }

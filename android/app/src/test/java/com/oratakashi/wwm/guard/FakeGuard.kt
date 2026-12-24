@@ -58,9 +58,13 @@ class FakeGuard : GuardRepository, DaemonLauncher {
     override suspend fun status() = answer()
     override suspend fun verify() = if (slow) Outcome.Fail(GuardError.DaemonUnavailable) else answer()
     override suspend fun checkNow() = note("check")
+    override suspend fun tellGame(state: GameState) = note("game $state")
     override suspend fun closeGameAndInstall() = note("close")
     override suspend fun forceInstall(folder: String) = note("force $folder")
-    override suspend fun restore() = Outcome.Ok(RestoreResult(emptyList(), emptyList(), false))
+    override suspend fun restore(): Outcome<RestoreResult> {
+        calls += "restore"
+        return Outcome.Ok(RestoreResult(emptyList(), emptyList(), false))
+    }
     override suspend fun configure(paused: Boolean?, autoUpdate: Boolean?, language: String?) =
         note("configure $paused $autoUpdate $language")
     override suspend fun acknowledge(upTo: Long) = note("ack $upTo")
@@ -132,4 +136,4 @@ class FakeNotifier : GuardNotifier {
     override fun guardOn() { said += "on" }
 }
 
-class FakeApp(override val versionCode: Int = 1, override val daemonVersion: String = "1", override var language: String = "id") : AppInfo
+class FakeApp(override val versionCode: Int = 1, override val daemonVersion: String = "1", override var language: String = "id", override val daemonInApp: Boolean = false) : AppInfo

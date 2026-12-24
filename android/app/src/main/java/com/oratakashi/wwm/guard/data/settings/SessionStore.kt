@@ -11,19 +11,25 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** What the app remembers about its pairing and the last daemon it started. No secrets. */
-internal class SessionStore(private val prefs: DataStore<Preferences>) {
-    val paired: Flow<Boolean> = prefs.data.map { it[PAIRED] == true }.distinctUntilChanged()
+/**
+ * What the app remembers about its pairing and the last daemon it started. No secrets.
+ *
+ * @param inApp the daemon runs in the app: its setup is no pairing, also after an update to Android 11
+ */
+internal class SessionStore(private val prefs: DataStore<Preferences>, inApp: Boolean = false) {
+    private val ready = if (inApp) SET_UP else PAIRED
+
+    val paired: Flow<Boolean> = prefs.data.map { it[ready] == true }.distinctUntilChanged()
 
     /** Set to false only when the device refused our key; a fresh app has no value at all. */
-    val lost: Flow<Boolean> = prefs.data.map { it[PAIRED] == false }.distinctUntilChanged()
+    val lost: Flow<Boolean> = prefs.data.map { it[ready] == false }.distinctUntilChanged()
 
     val daemon: Flow<DaemonAddress?> = prefs.data
         .map { p -> DaemonAddress(p[PORT] ?: return@map null, p[DAEMON_KEY] ?: return@map null) }
         .distinctUntilChanged()
 
     suspend fun setPaired(paired: Boolean) {
-        prefs.edit { it[PAIRED] = paired }
+        prefs.edit { it[ready] = paired }
     }
 
     suspend fun setDaemon(address: DaemonAddress) {
@@ -35,7 +41,7 @@ internal class SessionStore(private val prefs: DataStore<Preferences>) {
 
     suspend fun clear() {
         prefs.edit {
-            it.remove(PAIRED)
+            it.remove(ready)
             it.remove(PORT)
             it.remove(DAEMON_KEY)
         }
@@ -43,6 +49,7 @@ internal class SessionStore(private val prefs: DataStore<Preferences>) {
 
     private companion object {
         val PAIRED = booleanPreferencesKey("paired")
+        val SET_UP = booleanPreferencesKey("set_up")
         val PORT = intPreferencesKey("daemon_port")
         val DAEMON_KEY = stringPreferencesKey("daemon_key")
     }

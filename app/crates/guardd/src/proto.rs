@@ -105,6 +105,9 @@ pub enum Cmd {
     /// Pause, then put the originals back.
     Restore,
     CloseGameAndInstall,
+    /// What the app knows about the game, for a daemon that may not look itself (`start --in-app`).
+    /// Has to be repeated, see `system::AppGame`.
+    SetGame { state: GameState },
     History,
     /// Open incidents stay.
     ClearHistory,
@@ -216,6 +219,11 @@ mod tests {
             cmd(r#"{"id":1,"cmd":"set_config","lang":"en"}"#),
             Ok(Cmd::SetConfig { paused: None, auto_update: None, lang: Some(Lang::En) })
         );
+        assert_eq!(
+            cmd(r#"{"id":1,"cmd":"set_game","state":"closed"}"#),
+            Ok(Cmd::SetGame { state: GameState::Closed })
+        );
+        assert!(cmd(r#"{"id":1,"cmd":"set_game","state":"asleep"}"#).is_err());
         // A newer app may send a field this daemon does not know.
         assert_eq!(cmd(r#"{"id":1,"cmd":"verify","new":1}"#), Ok(Cmd::Verify));
         assert!(cmd(r#"{"id":1,"cmd":"run_shell"}"#).is_err());

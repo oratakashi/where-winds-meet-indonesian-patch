@@ -19,11 +19,11 @@ android {
     defaultConfig {
         // The daemon looks the app up under this name (`APP_PACKAGE` in guardd).
         applicationId = "com.oratakashi.wwm.guard"
-        minSdk = 30
+        minSdk = 24
         // 37 would need ACCESS_LOCAL_NETWORK to find the device's own ADB service.
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.4.0-beta"
+        versionCode = 7
+        versionName = "0.6.0-beta"
         // The only ABI the daemon is built for.
         ndk { abiFilters += "arm64-v8a" }
         buildConfigField("String", "DAEMON_VERSION", "\"$daemonVersion\"")

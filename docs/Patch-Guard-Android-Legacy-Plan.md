@@ -1,6 +1,6 @@
 # Plan: Patch Guard untuk Android 7–10 (tanpa ADB)
 
-Status: **Fase R selesai, L0–L3 belum ada kode** (2026-12-24). Melengkapi [plan utama](Patch-Guard-Android-Plan.md), yang
+Status: **Fase R, L0, L1, dan L2 selesai; L3: dokumen siap, belum dirilis, belum diuji di HP asli** (2026-12-24). Melengkapi [plan utama](Patch-Guard-Android-Plan.md), yang
 berlaku untuk Android 11 ke atas. Memuat juga [refactor kecil](#fase-r--refactor-kecil-sebelum-l1) untuk semua versi dan desktop. Hal yang masih dugaan ditandai **[uji L0-x]**, lihat [Fase L0](#fase-l0--uji-kelayakan).
 
 ## 1. Kesimpulan
@@ -39,7 +39,7 @@ dengan spesifikasi itu jarang.
   storage lalu pakai cara Android 9. Flag-nya
   [diabaikan di Android 11+](https://developer.android.com/about/versions/11/privacy/storage) untuk app dengan
   target baru, jadi tidak memengaruhi mode ADB.
-- Belum dibuktikan di perangkat, terutama Android 10 **[uji L0-1]**.
+- Sudah dibuktikan di emulator Android 7.1, 9, dan 10, lihat [hasil L0](#hasil-l0-2026-12-24).
 
 ### Percobaan build
 
@@ -114,13 +114,14 @@ harus mengatakan itu. Kalau updater mengembalikan file lagi, guard memasangnya l
 - Implementasi `System` kedua untuk mode ini: status game dari app (kedaluwarsa setelah 30 detik), sisanya tidak
   melakukan apa-apa.
 - `proto.rs`: perintah `set_game`, ditolak di mode ADB. Tambahkan ke `testdata/contract.json`.
-- `store.rs` `copy_atomic`: `chmod` 0666 bisa ditolak di penyimpanan Android lama **[uji L0-2]**. Kalau ya,
-  kegagalan `chmod` diabaikan hanya di mode ini.
+- `store.rs` `copy_atomic`: `chmod` ditolak di Android 7 dan 9 (L0-2). `fs::copy` juga memanggilnya di dalam, jadi
+  isinya disalin dengan `File::create` + `io::copy`. Penolakan `chmod` hanya diterima kalau berkasnya memang sudah
+  bisa dibaca dan ditulis grup game; selain itu tetap gagal seperti sebelumnya.
 - `tools/build_guardd.sh`: `API=24`. Versi `guardd` 0.5.0.
 
 ### Kotlin
 
-- `build.gradle.kts`: `minSdk 24`, `versionCode 6`, `0.5.0-beta`.
+- `build.gradle.kts`: `minSdk 24`, `versionCode 6`, `0.5.0-beta` (tidak dirilis; yang dirilis 0.6.0-beta dengan onboarding).
 - Manifest: `requestLegacyExternalStorage`, serta izin penyimpanan, akses penggunaan, dan
   `KILL_BACKGROUND_PROCESSES`, semuanya dengan `maxSdkVersion="29"` supaya Android 11+ tidak ikut memintanya.
 - `data/local/LocalDaemonLauncher`: implementasi `DaemonLauncher` kedua dengan `ProcessBuilder`. Pembacaan
@@ -136,7 +137,8 @@ harus mengatakan itu. Kalau updater mengembalikan file lagi, guard memasangnya l
 ### Layar
 
 - Setup Android 7–10 punya tiga langkah: izin penyimpanan, akses penggunaan (boleh dilewati, dengan penjelasan
-  akibatnya), dan pengecualian baterai. Panduan pairing tidak tampil.
+  akibatnya), dan pengecualian baterai. Panduan pairing tidak tampil. Sejak app 0.6.0 tampil satu langkah per halaman,
+  lihat [plan onboarding](Patch-Guard-Android-Onboarding-Plan.md).
 - Pengaturan: bagian Wireless debugging disembunyikan.
 - Beranda, riwayat, dan layar kejadian tidak berubah karena mode ini. Perubahan tampilannya ada di
   [Fase R](#fase-r--refactor-kecil-sebelum-l1).
@@ -156,6 +158,31 @@ Tanpa mengubah app utama: app uji kecil ditambah game tiruan yang membuat folder
 | L0-5 | `killBackgroundProcesses` benar-benar menutup app yang ditinggalkan | Minta pengguna menutupnya sendiri |
 
 **Selesai jika:** L0-1 sampai L0-3 lulus di Android 10. Android yang gagal dikeluarkan dari cakupan.
+
+#### Hasil L0 (2026-12-24)
+
+Lulus di ketiganya, jadi cakupan Android 7–10 tetap. App uji menarget SDK 36.
+
+| Kode | Android 10 (emulator resmi) | Android 9 (MEmu) | Android 7.1 (MEmu) |
+|---|---|---|---|
+| L0-1 baca, tulis, rename | Lulus; ditolak sebelum izin diberikan | Lulus | Lulus |
+| L0-2 `chmod` | Boleh | **Ditolak (EPERM)** | **Ditolak (EPERM)** |
+| L0-2 game membaca, menimpa, mengganti hasilnya | Lulus | Lulus | Lulus |
+| L0-3 biner Rust: HTTPS, tanda tangan, pasang tanpa `chmod` | Lulus | Lulus | Lulus |
+| L0-4 akses penggunaan | Lulus | Lulus | Lulus |
+| L0-5 `killBackgroundProcesses` | Game tiruan tertutup | Game tiruan tertutup | Game tiruan tertutup |
+
+- Berkas yang diganti tetap tercatat milik game dengan mode 660, jadi game bisa menimpanya lagi.
+- **Ukuran lama sesaat (Android 7.1):** kadang pembaca langsung setelah penggantian mendapat isi baru dengan
+  ukuran berkas lama, sisanya NUL (terlihat dua kali; sekali juga di Android 9). Isi di disk benar, dan pembacaan
+  berikutnya setelah ukurannya ditanyakan juga benar. Terlihat di penyimpanan FUSE (MEmu), tidak di `sdcardfs`
+  (emulator Android 10). Lama gejalanya belum diukur. Aturan "tunggu 2 menit setelah game ditinggalkan" mengurangi
+  risikonya; sisanya kalau game dibuka tepat setelah pemasangan, dan membuka ulang game seharusnya memperbaikinya.
+- Android 7 menulis peringatan linker (`unsupported flags DT_FLAGS_1`) ke stderr. Pembaca jawaban `start` tidak
+  boleh mencampur stderr dengan stdout.
+- **Batas buktinya:** MEmu mematikan SELinux dan memberi izin penyimpanan tanpa bertanya, jadi hasil Android 7 dan 9
+  masih perlu HP asli. API 24 persis tidak dicoba (yang dicoba API 25). Game tiruan tidak punya service; game asli yang
+  sedang mengunduh lewat foreground service mungkin tidak tertutup oleh L0-5.
 
 ### Fase R — Refactor kecil (sebelum L1)
 
@@ -227,10 +254,45 @@ diperiksa di tablet, layar HP, dan desktop, tema terang dan gelap.
 Perubahan Rust di atas beserta unit test-nya. **Selesai jika:** semua test lama lulus tanpa diubah, dan siklus
 "file ditimpa → terpasang lagi" berjalan di emulator.
 
+#### Hasil L1 (2026-12-24)
+
+`guardd` 0.5.0 dijalankan app uji sebagai proses anak, dengan rilis `latest` dan file asli game v2.5, di emulator
+Android 7.1, 9, dan 10. Semua lulus di ketiganya:
+
+- Status game belum dikirim, atau berhenti dikirim 30 detik: tidak diketahui, tidak ada yang dipasang.
+- Game terbuka lalu file ditimpa: menunggu. Setelah game tertutup: terpasang lagi, dan game tiruan membaca isi yang benar.
+- `start` kedua menggantikan daemon pertama, `restore` mengembalikan file asli, dan daemon ikut mati saat app dihentikan paksa.
+- `--in-app` ditolak untuk root (Android 7.1, 9) dan `shell` (Android 10).
+- Mode ADB di Android 10: tetap memasang, dan menolak `set_game`.
+
+Untuk L2: kirim `set_game` lebih sering dari tiap 30 detik, dan sebelum `close_game_and_install` tutup game lalu kirim
+`closed`, karena `guardd` di mode ini tidak menutup game sendiri.
+
 ### Fase L2 — App
 
 Service, setup, dan pemilihan mode. **Selesai jika:** di emulator Android 7, 9, dan 10 patch terpasang lagi setelah
 file ditimpa, setelah reboot, dan setelah app diperbarui, serta mode ADB diuji ulang di Android 15 dan 17.
+
+#### Hasil L2 (2026-12-24)
+
+App 0.5.0-beta, game tiruan dengan file asli v2.5, `guardd` `x86_64` sementara (APK rilis tetap hanya `arm64-v8a`).
+
+| Uji | Android 7.1 (MEmu) | Android 9 (MEmu) | Android 10 (AVD) |
+|---|---|---|---|
+| File ditimpa saat game terbuka: menunggu dan memberi tahu; setelah game ditinggal 2 menit: terpasang | OK | OK | OK |
+| Setelah reboot, tanpa membuka app | OK | OK | OK |
+| Setelah app diperbarui, tanpa membuka app | OK, sekitar 6 menit | OK | OK |
+
+- Android 7.1 di MEmu tidak mencatat siaran `MY_PACKAGE_REPLACED`; penjaga baru hidup lagi beberapa menit kemudian, diduga lewat
+  `InstallCheckWorker` (paling lama sekitar 15 menit).
+- Tanpa akses penggunaan (Android 10): status game tidak diketahui, dan "Tutup game dan pasang" memasang patch.
+- Izin penyimpanan dicabut (Android 10): penjaga berhenti dan setup muncul lagi dengan penjelasan.
+- Mode ADB di Android 15 (MuMu): app tersambung sendiri, `guardd` diganti ke 0.5.0, file yang ditimpa terpasang lagi.
+- Mode ADB di Android 17 (Galaxy Tab A11+): app diperbarui dari 0.3.0-beta tanpa pairing ulang, `guardd` berganti ke 0.5.0,
+  file yang ditimpa terpasang lagi dalam sekitar satu menit.
+- Izin `READ_PHONE_STATE`, yang ditambahkan Android karena library ADB tidak menyebut versi target, dibuang.
+
+Belum diuji: HP asli dan game asli di Android 10 ke bawah, serta Android 7.0 (API 24) persis.
 
 ### Fase L3 — Beta
 
@@ -239,7 +301,7 @@ Indonesia di minimal satu HP Android 10 ke bawah.
 
 ## 6. Pengujian
 
-- **Emulator Android resmi** (API 24, 28, 29, `x86_64`) dengan game tiruan. Cukup untuk L0–L2. Game asli hanya
+- **Emulator** dengan game tiruan: Android 10 resmi (`x86_64`), serta Android 7.1 dan 9 di MEmu. Cukup untuk L0–L2. Game asli hanya
   tersedia untuk `arm64-v8a`, dan emulator tidak mewakili perilaku penyimpanan atau baterai tiap merek.
 - **HP asli Android 10 ke bawah** dibutuhkan untuk L3. Belum ada; perlu penguji dari komunitas.
 
@@ -247,7 +309,7 @@ Indonesia di minimal satu HP Android 10 ke bawah.
 
 | Risiko | Dampak | Penanganan |
 |---|---|---|
-| Android 10 bisa menolak mode penyimpanan lama | Tidak bisa menulis | L0-1; app memeriksa akses saat setup dan mengatakannya |
+| HP Android 10 tertentu menolak mode penyimpanan lama, walau emulator menerimanya | Tidak bisa menulis | App memeriksa akses saat setup dan mengatakannya |
 | Xiaomi, Oppo, Vivo mematikan foreground service | Pemasangan ulang tertunda | `InstallCheckWorker` tiap 15 menit, panduan baterai |
 | HP naik dari Android 10 ke 11 | Mode berganti, perlu pairing; backup file asli ada di folder app yang tidak bisa dibaca `shell` | App menampilkan setup ADB; file asli bisa dipulihkan dengan perbaikan file dari game |
 | Pengguna Android 7–10 sedikit | Usaha tidak sepadan | Putuskan setelah L0; Android 10 diprioritaskan |
@@ -255,5 +317,5 @@ Indonesia di minimal satu HP Android 10 ke bawah.
 ## 8. Keputusan yang dibutuhkan
 
 1. **Cakupan:** Android 7–10 sekaligus (disarankan; caranya sama, tambahannya hanya perbaikan lint), atau Android 10 saja.
-2. **Unduhan untuk L0:** emulator Android resmi dan image sistem API 24, 28, 29 ke `D:\Android\sdk`.
+2. ~~Unduhan untuk L0~~: selesai, hanya emulator resmi dan image Android 10.
 3. **Penguji** dengan HP Android 10 ke bawah untuk L3.

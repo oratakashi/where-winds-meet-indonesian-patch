@@ -75,11 +75,13 @@ fun SettingsScreen(model: SettingsViewModel) {
                 stringResource(R.string.settings_update), stringResource(R.string.settings_update_hint),
                 status?.autoUpdate == true, ready, model::setAutoUpdate,
             )
-            val auto = if (state.autoConnectSupported) R.string.settings_auto_hint else R.string.settings_auto_old
-            FluentToggleRow(
-                stringResource(R.string.settings_auto), stringResource(auto),
-                state.autoConnect, state.autoConnectSupported && !state.busy,
-            ) { if (it) question = Question.AutoConnect else model.stopAutoConnect() }
+            if (!state.daemonInApp) {
+                val auto = if (state.autoConnectSupported) R.string.settings_auto_hint else R.string.settings_auto_old
+                FluentToggleRow(
+                    stringResource(R.string.settings_auto), stringResource(auto),
+                    state.autoConnect, state.autoConnectSupported && !state.busy,
+                ) { if (it) question = Question.AutoConnect else model.stopAutoConnect() }
+            }
         }
 
         FluentGroup(stringResource(R.string.settings_app)) {
@@ -87,6 +89,12 @@ fun SettingsScreen(model: SettingsViewModel) {
             val on = if (state.notifications) R.string.settings_notifications_on else R.string.settings_notifications_off
             FluentRow(stringResource(R.string.settings_notifications), stringResource(on)) {
                 OpenButton { context.openSettings(Settings.ACTION_APP_NOTIFICATION_SETTINGS) }
+            }
+            if (state.daemonInApp) {
+                val usage = if (state.usageAccess) R.string.settings_notifications_on else R.string.setup_usage_text
+                FluentRow(stringResource(R.string.setup_usage_title), stringResource(usage)) {
+                    OpenButton { context.openSettings(Settings.ACTION_USAGE_ACCESS_SETTINGS) }
+                }
             }
             FluentRow(stringResource(R.string.settings_battery), stringResource(R.string.settings_battery_hint)) {
                 OpenButton { context.openSettings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) }
@@ -104,9 +112,11 @@ fun SettingsScreen(model: SettingsViewModel) {
                     saveLog.launch("wwm-patch-guard.log.txt")
                 }
             }
-            FluentRow(stringResource(R.string.settings_forget), stringResource(R.string.settings_forget_hint)) {
-                FluentButton(stringResource(R.string.settings_forget_button), ButtonStyle.Standard, !state.busy) {
-                    question = Question.Forget
+            if (!state.daemonInApp) {
+                FluentRow(stringResource(R.string.settings_forget), stringResource(R.string.settings_forget_hint)) {
+                    FluentButton(stringResource(R.string.settings_forget_button), ButtonStyle.Standard, !state.busy) {
+                        question = Question.Forget
+                    }
                 }
             }
         }
@@ -117,7 +127,9 @@ fun SettingsScreen(model: SettingsViewModel) {
             R.string.settings_auto_title, R.string.settings_auto_text, R.string.allow, { question = null }, model::allowAutoConnect,
         )
         Question.Restore -> Ask(
-            R.string.settings_restore_title, R.string.settings_restore_text, R.string.settings_restore_button,
+            R.string.settings_restore_title,
+            if (state.daemonInApp && !state.usageAccess) R.string.settings_restore_text_close else R.string.settings_restore_text,
+            R.string.settings_restore_button,
             { question = null }, model::restore,
         )
         Question.Forget -> Ask(

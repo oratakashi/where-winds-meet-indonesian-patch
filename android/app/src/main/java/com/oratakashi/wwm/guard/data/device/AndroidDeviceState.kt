@@ -1,8 +1,11 @@
 package com.oratakashi.wwm.guard.data.device
 
+import android.Manifest.permission.WRITE_EXTERNAL_STORAGE
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import com.oratakashi.wwm.guard.domain.models.DeviceReadiness
@@ -15,6 +18,9 @@ internal class AndroidDeviceState(private val context: Context) : DeviceStateRep
         wirelessDebugging = isOn("adb_wifi_enabled"),
         wifiNetwork = wifiNetwork(),
         notifications = NotificationManagerCompat.from(context).areNotificationsEnabled(),
+        storage = context.checkSelfPermission(WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED,
+        usageAccess = context.hasUsageAccess(),
+        unrestricted = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName),
     )
 
     private fun isOn(setting: String) = Settings.Global.getInt(context.contentResolver, setting, 0) != 0

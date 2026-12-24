@@ -337,17 +337,32 @@ pub fn temp_path(dest: &Path) -> PathBuf {
 /// open without delete sharing — the caller retries later.
 pub fn copy_atomic(src: &Path, dest: &Path) -> io::Result<()> {
     let tmp = temp_path(dest);
-    let res = fs::copy(src, &tmp).and_then(|_| {
-        // On Android the game runs as another user, and our own files are private to us. The
-        // folder decides who gets here.
-        #[cfg(unix)]
-        fs::set_permissions(&tmp, std::os::unix::fs::PermissionsExt::from_mode(0o666))?;
-        fs::rename(&tmp, dest)
-    });
+    let res = copy_shared(src, &tmp).and_then(|()| fs::rename(&tmp, dest));
     if res.is_err() {
         let _ = fs::remove_file(&tmp);
     }
     res
+}
+
+#[cfg(not(unix))]
+fn copy_shared(src: &Path, dest: &Path) -> io::Result<()> {
+    fs::copy(src, dest).map(|_| ())
+}
+
+/// On Android the game runs as another user, and our own files are private to us. The folder
+/// decides who gets here.
+#[cfg(unix)]
+fn copy_shared(src: &Path, dest: &Path) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    // Not `fs::copy`: it changes the mode as well, which the shared storage of Android 7-9
+    // refuses to an app.
+    let mut out = fs::File::create(dest)?;
+    io::copy(&mut fs::File::open(src)?, &mut out)?;
+    match out.set_permissions(fs::Permissions::from_mode(0o666)) {
+        // That storage opens every file to the game's group by itself.
+        Err(_) if out.metadata()?.permissions().mode() & 0o060 == 0o060 => Ok(()),
+        r => r,
+    }
 }
 
 #[cfg(test)]

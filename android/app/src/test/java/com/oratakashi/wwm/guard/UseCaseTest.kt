@@ -36,7 +36,7 @@ class UseCaseTest {
     private val ensure = EnsureDaemonRunning(guard, guard)
     private val pair = PairDevice(pairing, ensure)
     private val connect = ConnectGuard(guard, ensure, device, device, prefs)
-    private val report = ReportStatus(guard, prefs, notifier)
+    private val report = ReportStatus(guard, prefs, notifier, app)
     private val sync = SyncDaemon(guard, app)
     private val verify = VerifyInstallation(guard, pairing, prefs, connect, report, sync, notifier)
 

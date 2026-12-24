@@ -7,7 +7,7 @@ import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
-import java.util.Base64
+import kotlin.io.encoding.Base64
 
 /** Made once per installation; the private half cannot be exported. */
 internal class KeystoreAppKey : AppKey {
@@ -16,7 +16,7 @@ internal class KeystoreAppKey : AppKey {
     @get:Synchronized
     override val publicBase64: String by lazy {
         if (!store.containsAlias(ALIAS)) create()
-        Base64.getEncoder().encodeToString(store.getCertificate(ALIAS).publicKey.encoded)
+        Base64.encode(store.getCertificate(ALIAS).publicKey.encoded)
     }
 
     override fun sign(message: ByteArray): ByteArray = Signature.getInstance("SHA256withECDSA").run {

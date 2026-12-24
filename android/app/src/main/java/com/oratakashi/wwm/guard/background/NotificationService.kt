@@ -1,12 +1,11 @@
 package com.oratakashi.wwm.guard.background
 
 import android.annotation.SuppressLint
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.oratakashi.wwm.guard.R
@@ -92,10 +91,10 @@ internal class NotificationService(private val context: Context) : GuardNotifier
     }
 
     /** Again every time: the names follow the language. */
-    private fun channels() = manager.createNotificationChannels(
+    private fun channels() = manager.createNotificationChannelsCompat(
         listOf(
-            NotificationChannel(ACTION, text(R.string.channel_action), NotificationManager.IMPORTANCE_HIGH),
-            NotificationChannel(INFO, text(R.string.channel_info), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannelCompat.Builder(ACTION, NotificationManagerCompat.IMPORTANCE_HIGH).setName(text(R.string.channel_action)).build(),
+            NotificationChannelCompat.Builder(INFO, NotificationManagerCompat.IMPORTANCE_LOW).setName(text(R.string.channel_info)).build(),
         ),
     )
 

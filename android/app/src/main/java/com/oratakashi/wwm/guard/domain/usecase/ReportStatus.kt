@@ -4,6 +4,7 @@ import com.oratakashi.wwm.guard.domain.models.GuardStatus
 import com.oratakashi.wwm.guard.domain.models.LastSeen
 import com.oratakashi.wwm.guard.domain.models.Notice
 import com.oratakashi.wwm.guard.domain.models.ReportedIncident
+import com.oratakashi.wwm.guard.domain.repository.AppInfo
 import com.oratakashi.wwm.guard.domain.repository.GuardNotifier
 import com.oratakashi.wwm.guard.domain.repository.GuardRepository
 import com.oratakashi.wwm.guard.domain.repository.PreferencesRepository
@@ -19,6 +20,7 @@ class ReportStatus(
     private val guard: GuardRepository,
     private val prefs: PreferencesRepository,
     private val notifier: GuardNotifier,
+    private val app: AppInfo,
 ) {
     private val mutex = Mutex()
 
@@ -42,7 +44,7 @@ class ReportStatus(
         for (incident in status.incidents) {
             val before = known.find { it.incident.isSame(incident) }
             if (before != null && before.incident.rev >= incident.rev) continue
-            val report = ReportedIncident(incident, Notice.of(incident.change, before?.incident?.change))
+            val report = ReportedIncident(incident, Notice.of(incident.change, before?.incident?.change, app.daemonInApp))
             notifier.show(report)
             known = known.filterNot { it === before } + report
             // One by one: whatever stops us, nothing is told twice.

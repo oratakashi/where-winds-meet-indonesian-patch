@@ -8,6 +8,7 @@ import com.oratakashi.wwm.guard.data.models.SnapshotDto
 import com.oratakashi.wwm.guard.data.settings.SessionStore
 import com.oratakashi.wwm.guard.domain.models.DaemonLink
 import com.oratakashi.wwm.guard.domain.models.Done
+import com.oratakashi.wwm.guard.domain.models.GameState
 import com.oratakashi.wwm.guard.domain.models.GuardError
 import com.oratakashi.wwm.guard.domain.models.HistoryLine
 import com.oratakashi.wwm.guard.domain.models.Outcome
@@ -81,6 +82,8 @@ internal class DaemonGuardRepository(
     override suspend fun verify() = ask(Request(ID, "verify"), ::statusOf)
 
     override suspend fun checkNow() = tell(Request(ID, "check_now"))
+
+    override suspend fun tellGame(state: GameState) = tell(Request(ID, "set_game", state = state.name.lowercase()))
 
     override suspend fun closeGameAndInstall() = tell(Request(ID, "close_game_and_install"))
 

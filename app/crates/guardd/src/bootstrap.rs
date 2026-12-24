@@ -2,13 +2,15 @@
 //!
 //! - `start`: run by the app over ADB. One JSON line on stdin, one on stdout; stdout is closed
 //!   once the daemon is on its own, so end-of-file tells the app it may drop the connection.
+//!   With `--in-app <data folder>` the app runs it as its own child instead (Android 7-10, where
+//!   the storage permission opens the game's folder); it ends with the app.
 //! - `resume <fd>`: the same process after `exec` into a newer binary ([`reexec`]); port, keys
 //!   and lock carry over, so the app stays connected to the same daemon.
 use crate::auth::{PrivateKey, PublicKey};
 use crate::proto::PROTO;
 use crate::runner::{Exit, Msg, Runner, Settings, first_snapshot};
 use crate::server::{Server, Shared};
-use crate::system::{SpaceChecked, System, watch_game};
+use crate::system::{AppGame, SpaceChecked, System, watch_game};
 use crate::{APP_PACKAGE, GAME_PACKAGE, USER_AGENT, VERSION, game, log};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -31,6 +33,8 @@ use wwm_guard_core::store::Store;
 
 /// `shell`: what ADB runs commands as.
 const SHELL_UID: u32 = 2000;
+/// Android gives apps the user IDs from here on.
+const FIRST_APP_UID: u32 = 10_000;
 /// A replaced daemon gets this long to finish the file it is writing. After that it is killed,
 /// which is safe: game files are only ever replaced by a rename.
 const TAKE_OVER: Duration = Duration::from_secs(20);
@@ -66,21 +70,26 @@ struct Daemon {
     lock: File,
     listener: TcpListener,
     standalone: bool,
+    /// Running as the app itself, which tells it about the game.
+    in_app: Option<Arc<AppGame>>,
 }
 
 pub fn main(args: Vec<String>) -> i32 {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let res = match args[..] {
-        ["start"] => start(false),
+        ["start"] => check_uid().and_then(|()| start(places().0, false, None)),
         // Without the app installed, for tests over ADB.
-        ["start", "--standalone"] => start(true),
+        ["start", "--standalone"] => check_uid().and_then(|()| start(places().0, true, None)),
+        ["start", "--in-app", data] => {
+            check_app_uid().and_then(|()| start(data.into(), false, Some(Arc::default())))
+        }
         ["resume", fd] => fd.parse().map_err(|_| "resume: bad fd".to_string()).and_then(resume),
         ["--version"] => {
             println!("{VERSION}");
             return 0;
         }
         _ => {
-            eprintln!("usage: wwm-guardd start [--standalone]");
+            eprintln!("usage: wwm-guardd start [--standalone | --in-app <data folder>]");
             return 2;
         }
     };
@@ -111,18 +120,36 @@ fn check_uid() -> Result<(), String> {
     Ok(())
 }
 
-fn start(standalone: bool) -> Result<(), String> {
-    check_uid()?;
+fn check_app_uid() -> Result<(), String> {
+    let uid = unsafe { libc::getuid() };
+    if cfg!(target_os = "android") && uid < FIRST_APP_UID {
+        return Err(format!("--in-app must run as an app, not as uid {uid}"));
+    }
+    Ok(())
+}
+
+fn start(data: PathBuf, standalone: bool, in_app: Option<Arc<AppGame>>) -> Result<(), String> {
     let mut line = String::new();
     io::stdin().lock().take(4096).read_line(&mut line).map_err(|e| e.to_string())?;
     let req: Start = serde_json::from_str(&line).map_err(|e| format!("start request: {e}"))?;
     let app = PublicKey::from_base64(&req.app_pub)?;
 
-    // Before any thread exists. The parent goes at once; the child answers.
+    let (mut answered, answering) = io::pipe().map_err(|e| format!("pipe: {e}"))?;
+    // Closed by hand: an error is printed after this function has returned.
+    let answering = answering.into_raw_fd();
+    // Before any thread exists. The child answers.
     match unsafe { libc::fork() } {
         -1 => return Err(format!("fork: {}", io::Error::last_os_error())),
-        0 => {}
-        _ => unsafe { libc::_exit(0) },
+        0 => drop(answered),
+        _ => {
+            // The app's Java runtime closes our output once this process ends, so that waits for
+            // the answer, or for the child to give up. ADB does not need it.
+            unsafe { libc::close(answering) };
+            if in_app.is_some() {
+                let _ = answered.read(&mut [0]);
+            }
+            unsafe { libc::_exit(0) }
+        }
     }
     unsafe {
         libc::setsid();
@@ -134,7 +161,6 @@ fn start(standalone: bool) -> Result<(), String> {
     // has to answer its caller. The signal waits until `run` looks for it.
     let term = block_sigterm();
 
-    let (data, _) = places();
     // Next to the data folder, not in it: the folder is deleted when the app is uninstalled,
     // and a lock on a deleted file would not keep the next daemon out.
     let lock = take_lock(&data.with_extension("lock"))?;
@@ -151,8 +177,9 @@ fn start(standalone: bool) -> Result<(), String> {
     println!("{}", serde_json::to_string(&started).map_err(|e| e.to_string())?);
     let _ = io::stdout().flush();
     detach_stdio().map_err(|e| format!("/dev/null: {e}"))?;
+    unsafe { libc::close(answering) };
     log::line(&format!("started {VERSION}, port {port}"));
-    run(Daemon { key, app, lock, listener, standalone }, store, term)
+    run(Daemon { key, app, lock, listener, standalone, in_app }, store, term)
 }
 
 fn resume(fd: RawFd) -> Result<(), String> {
@@ -172,6 +199,7 @@ fn resume(fd: RawFd) -> Result<(), String> {
         lock: unsafe { File::from_raw_fd(h.lock) },
         listener: unsafe { TcpListener::from_raw_fd(h.listener) },
         standalone: h.standalone,
+        in_app: None,
     };
     let store = open_data(&places().0)?;
     log::line(&format!("continuing as {VERSION}"));
@@ -252,19 +280,25 @@ fn run(d: Daemon, store: Store, term: libc::sigset_t) -> Result<(), String> {
     stop_on_sigterm(term, tx.clone())?;
     let cfg = store.load_config();
     i18n::set(cfg.language);
-    let system: Arc<dyn System> = Arc::new(Device { data: store.base().to_path_buf() });
+    let data = store.base().to_path_buf();
+    let system: Arc<dyn System> = match &d.in_app {
+        Some(game) => Arc::new(InApp { data: data.clone(), game: game.clone() }),
+        None => Arc::new(Device { data: data.clone() }),
+    };
     let shared = Arc::new(Shared::new(first_snapshot(&cfg)));
     let port = d.listener.local_addr().map_err(|e| e.to_string())?.port();
     let pkcs8 = d.key.pkcs8().to_vec();
     let app_pub = d.app.to_base64();
-    let server = Arc::new(Server::new(d.key, d.app, port, shared.clone(), tx.clone()));
+    let mut server = Server::new(d.key, d.app, port, shared.clone(), tx.clone());
+    server.game = d.in_app.clone();
+    let server = Arc::new(server);
     let listener = d.listener.try_clone().map_err(|e| e.to_string())?;
     spawn("accept", move || server.serve(listener))?;
     let sys = system.clone();
     spawn("game", move || watch_game(sys, tx))?;
 
-    let data = store.base().to_path_buf();
-    let set = Settings { store, storage: places().1, standalone: d.standalone };
+    // An uninstalled app takes a daemon of its own along.
+    let set = Settings { store, storage: places().1, standalone: d.standalone || d.in_app.is_some() };
     let remote = SpaceChecked { inner: HttpRemote::new(USER_AGENT), system: system.clone() };
     let exit = Runner::new(set, cfg, remote, system, shared).run(&rx);
     // Let the last answer reach the app.
@@ -439,15 +473,50 @@ impl System for Device {
     }
 
     fn free_space(&self) -> Option<u64> {
-        let path = std::ffi::CString::new(self.data.as_os_str().as_bytes()).ok()?;
-        let mut s = unsafe { std::mem::zeroed::<libc::statvfs>() };
-        if unsafe { libc::statvfs(path.as_ptr(), &mut s) } != 0 {
-            return None;
-        }
-        // The field types differ per platform.
-        #[allow(clippy::unnecessary_cast)]
-        Some((s.f_bavail as u64).saturating_mul(s.f_frsize as u64))
+        free_space(&self.data)
     }
+}
+
+/// The device as an app sees it. What an app may do only in Kotlin, the app does itself.
+struct InApp {
+    data: PathBuf,
+    game: Arc<AppGame>,
+}
+
+impl System for InApp {
+    fn game_state(&self) -> game::GameState {
+        self.game.get()
+    }
+
+    /// The app closes the game before it asks for the installation.
+    fn stop_game(&self) {}
+
+    fn app_installed(&self) -> Option<bool> {
+        Some(true)
+    }
+
+    /// An update ends the app and this daemon with it.
+    fn new_binary(&self) -> Option<PathBuf> {
+        None
+    }
+
+    /// The app stays connected.
+    fn tell_app(&self) {}
+
+    fn free_space(&self) -> Option<u64> {
+        free_space(&self.data)
+    }
+}
+
+fn free_space(dir: &Path) -> Option<u64> {
+    let path = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+    let mut s = unsafe { std::mem::zeroed::<libc::statvfs>() };
+    if unsafe { libc::statvfs(path.as_ptr(), &mut s) } != 0 {
+        return None;
+    }
+    // The field types differ per platform.
+    #[allow(clippy::unnecessary_cast)]
+    Some((s.f_bavail as u64).saturating_mul(s.f_frsize as u64))
 }
 
 #[cfg(test)]

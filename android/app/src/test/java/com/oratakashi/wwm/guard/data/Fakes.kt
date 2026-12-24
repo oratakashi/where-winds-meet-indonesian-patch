@@ -51,7 +51,7 @@ internal fun memoryStore(): DataStore<Preferences> =
             transform(data.value).toPreferences().also { data.value = it }
     }
 
-internal fun sessionStore() = SessionStore(memoryStore())
+internal fun sessionStore(inApp: Boolean = false) = SessionStore(memoryStore(), inApp)
 
 /** Speaks the daemon's side of the protocol, with switches for what an impostor would do. */
 internal class FakeDaemon(private val app: AppKey, private val proves: Transcript.Role = Transcript.Role.Daemon, private val claimedPort: Int? = null) : Closeable {

@@ -1,6 +1,7 @@
 package com.oratakashi.wwm.guard.domain.repository
 
 import com.oratakashi.wwm.guard.domain.models.DaemonLink
+import com.oratakashi.wwm.guard.domain.models.GameState
 import com.oratakashi.wwm.guard.domain.models.GuardStatus
 import com.oratakashi.wwm.guard.domain.models.HistoryLine
 import com.oratakashi.wwm.guard.domain.models.Outcome
@@ -18,6 +19,9 @@ interface GuardRepository {
 
     /** Also looks for a new release, whatever is cached. */
     suspend fun checkNow(): Outcome<Unit>
+
+    /** For a daemon that runs in the app; it forgets this after 30 seconds. */
+    suspend fun tellGame(state: GameState): Outcome<Unit>
 
     /** Only ever after the user confirmed it. */
     suspend fun closeGameAndInstall(): Outcome<Unit>

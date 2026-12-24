@@ -12,8 +12,13 @@ use wwm_guardd::client::Client;
 const EXE: &str = env!("CARGO_BIN_EXE_wwm-guardd");
 
 fn start(dir: &Path, request: &str) -> Value {
+    start_as(dir, &["--standalone"], request)
+}
+
+fn start_as(dir: &Path, mode: &[&str], request: &str) -> Value {
     let mut p = Command::new(EXE)
-        .args(["start", "--standalone"])
+        .arg("start")
+        .args(mode)
         .env("WWM_GUARDD_DATA", dir.join("data"))
         .env("WWM_GUARDD_STORAGE", dir.join("storage"))
         .env("WWM_GUARDD_BINARY", EXE)
@@ -97,6 +102,23 @@ fn a_daemon_lives_is_replaced_continues_and_stops() {
     wait_for("does not stop", || connect(&key, &last).is_err());
     assert!(log().contains("stopped on request"));
     assert!(!log().contains(&key.public().to_base64()), "no keys in the log");
+}
+
+#[test]
+fn a_daemon_of_the_app_itself_knows_only_what_the_app_says() {
+    let tmp = tempfile::tempdir().unwrap();
+    let key = PrivateKey::generate().unwrap();
+    let request = json!({"app_pub": key.public().to_base64()}).to_string();
+    let data = tmp.path().join("own");
+    let started = start_as(tmp.path(), &["--in-app", data.to_str().unwrap()], &request);
+    let mut c = connect(&key, &started).unwrap();
+    assert!(data.is_dir() && !tmp.path().join("data").exists());
+    assert_eq!(ask(&mut c, "verify")["ok"]["game"], "unknown");
+    c.send(&json!({"id": 1, "cmd": "set_game", "state": "closed"})).unwrap();
+    assert!(c.receive().unwrap().get("ok").is_some());
+    assert_eq!(ask(&mut c, "verify")["ok"]["game"], "closed");
+    assert_eq!(ask(&mut c, "reexec")["error"]["code"], "app_not_found");
+    ask(&mut c, "shutdown");
 }
 
 #[test]
