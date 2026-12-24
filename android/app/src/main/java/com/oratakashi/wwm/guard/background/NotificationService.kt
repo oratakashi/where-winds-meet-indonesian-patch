@@ -10,8 +10,8 @@ import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.oratakashi.wwm.guard.R
-import com.oratakashi.wwm.guard.domain.model.Notice
-import com.oratakashi.wwm.guard.domain.model.ReportedIncident
+import com.oratakashi.wwm.guard.domain.models.Notice
+import com.oratakashi.wwm.guard.domain.models.ReportedIncident
 import com.oratakashi.wwm.guard.domain.repository.GuardNotifier
 import com.oratakashi.wwm.guard.text.AppLink
 import com.oratakashi.wwm.guard.text.IncidentText

@@ -5,7 +5,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
-import com.oratakashi.wwm.guard.domain.model.DeviceReadiness
+import com.oratakashi.wwm.guard.domain.models.DeviceReadiness
 import com.oratakashi.wwm.guard.domain.repository.DeviceStateRepository
 
 internal class AndroidDeviceState(private val context: Context) : DeviceStateRepository {

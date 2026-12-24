@@ -1,6 +1,6 @@
 package com.oratakashi.wwm.guard.domain.usecase
 
-import com.oratakashi.wwm.guard.domain.model.GuardStatus
+import com.oratakashi.wwm.guard.domain.models.GuardStatus
 import com.oratakashi.wwm.guard.domain.repository.AppInfo
 import com.oratakashi.wwm.guard.domain.repository.GuardRepository
 import java.util.concurrent.atomic.AtomicBoolean

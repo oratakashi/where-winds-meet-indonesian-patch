@@ -2,14 +2,14 @@ package com.oratakashi.wwm.guard.data.adb
 
 import android.util.Log
 import com.oratakashi.wwm.guard.data.daemon.AppKey
-import com.oratakashi.wwm.guard.data.daemon.DaemonAddress
-import com.oratakashi.wwm.guard.data.daemon.StartReply
-import com.oratakashi.wwm.guard.data.daemon.StartRequest
 import com.oratakashi.wwm.guard.data.daemon.wireJson
+import com.oratakashi.wwm.guard.data.models.DaemonAddress
+import com.oratakashi.wwm.guard.data.models.StartReply
+import com.oratakashi.wwm.guard.data.models.StartRequest
 import com.oratakashi.wwm.guard.data.settings.SessionStore
-import com.oratakashi.wwm.guard.domain.model.Done
-import com.oratakashi.wwm.guard.domain.model.GuardError
-import com.oratakashi.wwm.guard.domain.model.Outcome
+import com.oratakashi.wwm.guard.domain.models.Done
+import com.oratakashi.wwm.guard.domain.models.GuardError
+import com.oratakashi.wwm.guard.domain.models.Outcome
 import com.oratakashi.wwm.guard.domain.repository.DaemonLauncher
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers

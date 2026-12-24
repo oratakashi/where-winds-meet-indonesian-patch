@@ -1,7 +1,7 @@
 package com.oratakashi.wwm.guard.presentation.common
 
-import com.oratakashi.wwm.guard.domain.model.GuardError
-import com.oratakashi.wwm.guard.domain.model.Outcome
+import com.oratakashi.wwm.guard.domain.models.GuardError
+import com.oratakashi.wwm.guard.domain.models.Outcome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

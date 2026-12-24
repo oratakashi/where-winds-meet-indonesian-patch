@@ -3,7 +3,7 @@ package com.oratakashi.wwm.guard.background
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.oratakashi.wwm.guard.domain.model.Outcome
+import com.oratakashi.wwm.guard.domain.models.Outcome
 import com.oratakashi.wwm.guard.domain.repository.GuardRepository
 import com.oratakashi.wwm.guard.domain.usecase.ReportStatus
 import kotlinx.coroutines.CoroutineScope

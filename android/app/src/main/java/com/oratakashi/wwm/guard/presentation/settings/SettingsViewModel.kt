@@ -2,11 +2,11 @@ package com.oratakashi.wwm.guard.presentation.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.oratakashi.wwm.guard.domain.model.DaemonLink
-import com.oratakashi.wwm.guard.domain.model.Done
-import com.oratakashi.wwm.guard.domain.model.GuardError
-import com.oratakashi.wwm.guard.domain.model.GuardStatus
-import com.oratakashi.wwm.guard.domain.model.RestoreResult
+import com.oratakashi.wwm.guard.domain.models.DaemonLink
+import com.oratakashi.wwm.guard.domain.models.Done
+import com.oratakashi.wwm.guard.domain.models.GuardError
+import com.oratakashi.wwm.guard.domain.models.GuardStatus
+import com.oratakashi.wwm.guard.domain.models.RestoreResult
 import com.oratakashi.wwm.guard.domain.repository.DeviceStateRepository
 import com.oratakashi.wwm.guard.domain.repository.GuardRepository
 import com.oratakashi.wwm.guard.domain.repository.PairingRepository

@@ -23,7 +23,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.oratakashi.wwm.guard.R
-import com.oratakashi.wwm.guard.domain.model.GuardError
+import com.oratakashi.wwm.guard.domain.models.GuardError
 import com.oratakashi.wwm.guard.theme.component.FluentContentDialog
 import com.oratakashi.wwm.guard.theme.component.FluentHeading
 import kotlinx.coroutines.delay

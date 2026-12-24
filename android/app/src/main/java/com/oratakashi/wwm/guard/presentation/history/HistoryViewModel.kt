@@ -2,9 +2,9 @@ package com.oratakashi.wwm.guard.presentation.history
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.oratakashi.wwm.guard.domain.model.DaemonLink
-import com.oratakashi.wwm.guard.domain.model.HistoryLine
-import com.oratakashi.wwm.guard.domain.model.Outcome
+import com.oratakashi.wwm.guard.domain.models.DaemonLink
+import com.oratakashi.wwm.guard.domain.models.HistoryLine
+import com.oratakashi.wwm.guard.domain.models.Outcome
 import com.oratakashi.wwm.guard.domain.repository.GuardRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted

@@ -1,6 +1,6 @@
 package com.oratakashi.wwm.guard.presentation.setup
 
-import com.oratakashi.wwm.guard.domain.model.DeviceReadiness
+import com.oratakashi.wwm.guard.domain.models.DeviceReadiness
 
 enum class GuideStep {
     Developer, Debugging, Code, Reply, Done;

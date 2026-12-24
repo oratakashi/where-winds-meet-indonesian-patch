@@ -346,7 +346,7 @@ context — only use one if the user explicitly asks for it by name.
   design in `docs/Patch-Guard-Android-Plan.md`). One Gradle module, layers are packages under
   `com.oratakashi.wwm.guard` (`domain`/`data`/`presentation`/`background`/`theme`/`text`/`di`; the
   import rules are in `ArchitectureTest`), **one file per class** (a screen's state may stay with its
-  view model). The app only pairs, starts the daemon `app/crates/guardd` over ADB and shows its
+  view model), data classes of `data` and `domain` in their `models` package. The app only pairs, starts the daemon `app/crates/guardd` over ADB and shows its
   state; the daemon does everything with files and downloads. Gradle builds the daemon itself and
   needs JDK 21, the Android SDK and the NDK (r28+): `./gradlew testDebugUnitTest lintDebug
   assembleDebug` in `android/`. Both sides test against `app/crates/guardd/testdata/contract.json`.

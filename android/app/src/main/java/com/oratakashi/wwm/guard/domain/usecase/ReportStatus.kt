@@ -1,9 +1,9 @@
 package com.oratakashi.wwm.guard.domain.usecase
 
-import com.oratakashi.wwm.guard.domain.model.GuardStatus
-import com.oratakashi.wwm.guard.domain.model.LastSeen
-import com.oratakashi.wwm.guard.domain.model.Notice
-import com.oratakashi.wwm.guard.domain.model.ReportedIncident
+import com.oratakashi.wwm.guard.domain.models.GuardStatus
+import com.oratakashi.wwm.guard.domain.models.LastSeen
+import com.oratakashi.wwm.guard.domain.models.Notice
+import com.oratakashi.wwm.guard.domain.models.ReportedIncident
 import com.oratakashi.wwm.guard.domain.repository.GuardNotifier
 import com.oratakashi.wwm.guard.domain.repository.GuardRepository
 import com.oratakashi.wwm.guard.domain.repository.PreferencesRepository

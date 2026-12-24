@@ -1,10 +1,10 @@
 package com.oratakashi.wwm.guard.domain.repository
 
-import com.oratakashi.wwm.guard.domain.model.DaemonLink
-import com.oratakashi.wwm.guard.domain.model.GuardStatus
-import com.oratakashi.wwm.guard.domain.model.HistoryLine
-import com.oratakashi.wwm.guard.domain.model.Outcome
-import com.oratakashi.wwm.guard.domain.model.RestoreResult
+import com.oratakashi.wwm.guard.domain.models.DaemonLink
+import com.oratakashi.wwm.guard.domain.models.GuardStatus
+import com.oratakashi.wwm.guard.domain.models.HistoryLine
+import com.oratakashi.wwm.guard.domain.models.Outcome
+import com.oratakashi.wwm.guard.domain.models.RestoreResult
 import kotlinx.coroutines.flow.Flow
 
 interface GuardRepository {

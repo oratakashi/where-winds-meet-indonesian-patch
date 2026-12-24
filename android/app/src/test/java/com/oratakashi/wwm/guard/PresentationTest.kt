@@ -3,7 +3,7 @@ package com.oratakashi.wwm.guard
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
-import com.oratakashi.wwm.guard.domain.model.DeviceReadiness
+import com.oratakashi.wwm.guard.domain.models.DeviceReadiness
 import com.oratakashi.wwm.guard.presentation.navigation.Navigator
 import com.oratakashi.wwm.guard.presentation.navigation.Route
 import com.oratakashi.wwm.guard.presentation.setup.GuideState

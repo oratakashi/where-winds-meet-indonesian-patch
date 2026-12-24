@@ -1,6 +1,6 @@
 package com.oratakashi.wwm.guard.domain.repository
 
-import com.oratakashi.wwm.guard.domain.model.Outcome
+import com.oratakashi.wwm.guard.domain.models.Outcome
 import kotlinx.coroutines.flow.Flow
 
 interface PairingRepository {

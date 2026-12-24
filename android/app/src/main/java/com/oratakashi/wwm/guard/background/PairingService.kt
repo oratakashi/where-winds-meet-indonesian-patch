@@ -15,8 +15,8 @@ import androidx.core.app.RemoteInput
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.oratakashi.wwm.guard.R
-import com.oratakashi.wwm.guard.domain.model.GuardError
-import com.oratakashi.wwm.guard.domain.model.Outcome
+import com.oratakashi.wwm.guard.domain.models.GuardError
+import com.oratakashi.wwm.guard.domain.models.Outcome
 import com.oratakashi.wwm.guard.domain.repository.PairingRepository
 import com.oratakashi.wwm.guard.domain.usecase.PairDevice
 import kotlinx.coroutines.CoroutineScope

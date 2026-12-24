@@ -2,7 +2,7 @@ package com.oratakashi.wwm.guard.presentation.event
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.oratakashi.wwm.guard.domain.model.ReportedIncident
+import com.oratakashi.wwm.guard.domain.models.ReportedIncident
 import com.oratakashi.wwm.guard.domain.repository.GuardRepository
 import com.oratakashi.wwm.guard.domain.repository.PreferencesRepository
 import com.oratakashi.wwm.guard.presentation.common.Actions

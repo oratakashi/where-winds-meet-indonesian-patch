@@ -4,9 +4,9 @@ import android.content.Context
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import com.oratakashi.wwm.guard.R
-import com.oratakashi.wwm.guard.domain.model.Change
-import com.oratakashi.wwm.guard.domain.model.Notice
-import com.oratakashi.wwm.guard.domain.model.ReportedIncident
+import com.oratakashi.wwm.guard.domain.models.Change
+import com.oratakashi.wwm.guard.domain.models.Notice
+import com.oratakashi.wwm.guard.domain.models.ReportedIncident
 import java.util.Date
 
 /** The same words in the notification, on the home screen and in the details. */
