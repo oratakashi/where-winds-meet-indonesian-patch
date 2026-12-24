@@ -174,7 +174,7 @@ impl<R: Remote + Clone + Send + 'static> Runner<R> {
     fn command(&mut self, cmd: Cmd, reply: Reply) -> Option<Exit> {
         let res = match cmd {
             // Answered by the connection itself.
-            Cmd::Snapshot | Cmd::Subscribe | Cmd::ReadLog => Ok(self.shared.snapshot()),
+            Cmd::Snapshot | Cmd::Subscribe | Cmd::ReadLog | Cmd::SetGame { .. } => Ok(self.shared.snapshot()),
             Cmd::CheckNow => {
                 self.pass(true, None);
                 Ok(self.shared.snapshot())

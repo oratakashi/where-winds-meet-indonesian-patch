@@ -2,9 +2,9 @@
 use crate::game::GameState;
 use crate::runner::Msg;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::mpsc::Sender;
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use wwm_guard_core::model::{Archive, Manifest, Profile};
 use wwm_guard_core::remote::{AppRelease, Remote};
 
@@ -21,6 +21,31 @@ pub trait System: Send + Sync {
     fn tell_app(&self);
     /// Free bytes where the daemon keeps its data.
     fn free_space(&self) -> Option<u64>;
+}
+
+/// The game's state as told by the app, on Android 7-10: there the daemon runs as the app
+/// itself, which cannot see the processes of others.
+#[derive(Default)]
+pub struct AppGame(Mutex<Option<(GameState, Instant)>>);
+
+impl AppGame {
+    /// An app that went silent knows nothing any more.
+    const VALID: Duration = Duration::from_secs(30);
+
+    pub fn set(&self, state: GameState) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some((state, Instant::now()));
+    }
+
+    pub fn get(&self) -> GameState {
+        self.at(Instant::now())
+    }
+
+    fn at(&self, now: Instant) -> GameState {
+        match *self.0.lock().unwrap_or_else(|e| e.into_inner()) {
+            Some((state, told)) if now.saturating_duration_since(told) < Self::VALID => state,
+            _ => GameState::Unknown,
+        }
+    }
 }
 
 /// Tell the guard loop when the game opens or closes: a patch waiting for that must not sit
@@ -70,5 +95,19 @@ impl<R: Remote> Remote for SpaceChecked<R> {
 
     fn android_app(&self) -> Option<AppRelease> {
         self.inner.android_app()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_the_app_says_about_the_game_expires() {
+        let g = AppGame::default();
+        assert_eq!(g.get(), GameState::Unknown, "nothing told yet");
+        g.set(GameState::Closed);
+        assert_eq!(g.get(), GameState::Closed);
+        assert_eq!(g.at(Instant::now() + AppGame::VALID), GameState::Unknown);
     }
 }

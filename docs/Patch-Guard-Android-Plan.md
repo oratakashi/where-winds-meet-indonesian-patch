@@ -180,7 +180,7 @@ deteksi folder PC. Loop daemon jauh lebih kecil, dan memisahkannya menjaga versi
 
 ## 5. Daemon `wwm-guardd`
 
-Target `aarch64-linux-android`, API 30. Target `x86_64-linux-android` hanya untuk emulator.
+Target `aarch64-linux-android`, API 24. Target `x86_64-linux-android` hanya untuk emulator.
 
 ### Paket binary
 

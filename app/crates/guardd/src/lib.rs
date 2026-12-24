@@ -1,5 +1,6 @@
 //! `wwm-guardd`, the Android side of Patch Guard. The app starts it over ADB, so it runs as the
-//! `shell` user (UID 2000) and may write the game's files under `Android/data`. It keeps the
+//! `shell` user (UID 2000) and may write the game's files under `Android/data`. On Android 7-10
+//! it runs as a child of the app instead (`start --in-app`). It keeps the
 //! patch installed with the rules of `wwm-guard-core` and takes orders only from the app that
 //! started it (`auth`, `server`). Design: `docs/Patch-Guard-Android-Plan.md`, sections 5-7.
 //!

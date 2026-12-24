@@ -57,6 +57,10 @@
       "cmd": "close_game_and_install"
     },
     {
+      "cmd": "set_game",
+      "state": "closed"
+    },
+    {
       "cmd": "history"
     },
     {

@@ -6,6 +6,7 @@ use crate::proto::{
     answer, read_frame, write_frame, write_json,
 };
 use crate::runner::Msg;
+use crate::system::AppGame;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
@@ -110,6 +111,8 @@ pub struct Server {
     pub port: u16,
     pub shared: Arc<Shared>,
     pub tx: Sender<Msg>,
+    /// Set where the app has to say whether the game is open.
+    pub game: Option<Arc<AppGame>>,
     /// Oldest first.
     pending: Mutex<VecDeque<(u64, TcpStream)>>,
     handshakes: AtomicUsize,
@@ -144,6 +147,7 @@ impl Server {
             port,
             shared,
             tx,
+            game: None,
             pending: Mutex::new(VecDeque::new()),
             handshakes: AtomicUsize::new(0),
             #[cfg(test)]
@@ -239,6 +243,12 @@ impl Server {
                 Cmd::ReadLog => send(out, answer(id, &Ok(json!(crate::log::tail(64 << 10)))))?,
                 Cmd::Subscribe => {
                     self.shared.subscribe(id, Sub { conn, out: out.clone(), stream: stream.try_clone()? })
+                }
+                // Not by the guard loop: it may be waiting for exactly this.
+                Cmd::SetGame { state } => {
+                    let told = self.game.as_ref().map(|g| g.set(state));
+                    let e = || Refusal::new("not_supported", "this daemon looks for the game itself");
+                    send(out, answer(id, &told.map(|()| Value::Null).ok_or_else(e)))?
                 }
                 cmd => {
                     let (out, stream) = (out.clone(), stream.try_clone()?);
@@ -383,6 +393,14 @@ mod tests {
         let a = c.receive().unwrap();
         assert_eq!((a["id"].as_u64(), a["error"]["code"].as_str()), (Some(6), Some("bad_request")));
         assert!(works(&mut c), "the connection survives that");
+    }
+
+    #[test]
+    fn only_a_daemon_that_cannot_look_itself_is_told_about_the_game() {
+        let n = net();
+        let mut c = n.connect();
+        c.send(&json!({"id": 1, "cmd": "set_game", "state": "closed"})).unwrap();
+        assert_eq!(c.receive().unwrap()["error"]["code"], "not_supported");
     }
 
     #[test]

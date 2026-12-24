@@ -1,6 +1,6 @@
 # Plan: Patch Guard untuk Android 7–10 (tanpa ADB)
 
-Status: **Fase R dan L0 selesai, L1–L3 belum ada kode** (2026-12-24). Melengkapi [plan utama](Patch-Guard-Android-Plan.md), yang
+Status: **Fase R, L0, dan L1 selesai, L2–L3 belum ada kode** (2026-12-24). Melengkapi [plan utama](Patch-Guard-Android-Plan.md), yang
 berlaku untuk Android 11 ke atas. Memuat juga [refactor kecil](#fase-r--refactor-kecil-sebelum-l1) untuk semua versi dan desktop. Hal yang masih dugaan ditandai **[uji L0-x]**, lihat [Fase L0](#fase-l0--uji-kelayakan).
 
 ## 1. Kesimpulan
@@ -114,8 +114,9 @@ harus mengatakan itu. Kalau updater mengembalikan file lagi, guard memasangnya l
 - Implementasi `System` kedua untuk mode ini: status game dari app (kedaluwarsa setelah 30 detik), sisanya tidak
   melakukan apa-apa.
 - `proto.rs`: perintah `set_game`, ditolak di mode ADB. Tambahkan ke `testdata/contract.json`.
-- `store.rs` `copy_atomic`: mode ini tidak boleh memanggil `chmod`, karena ditolak di Android 7 dan 9 (L0-2).
-  `fs::copy` juga memanggilnya di dalam, jadi isinya disalin dengan `File::create` + `io::copy`.
+- `store.rs` `copy_atomic`: `chmod` ditolak di Android 7 dan 9 (L0-2). `fs::copy` juga memanggilnya di dalam, jadi
+  isinya disalin dengan `File::create` + `io::copy`. Penolakan `chmod` hanya diterima kalau berkasnya memang sudah
+  bisa dibaca dan ditulis grup game; selain itu tetap gagal seperti sebelumnya.
 - `tools/build_guardd.sh`: `API=24`. Versi `guardd` 0.5.0.
 
 ### Kotlin
@@ -251,6 +252,20 @@ diperiksa di tablet, layar HP, dan desktop, tema terang dan gelap.
 
 Perubahan Rust di atas beserta unit test-nya. **Selesai jika:** semua test lama lulus tanpa diubah, dan siklus
 "file ditimpa → terpasang lagi" berjalan di emulator.
+
+#### Hasil L1 (2026-12-24)
+
+`guardd` 0.5.0 dijalankan app uji sebagai proses anak, dengan rilis `latest` dan file asli game v2.5, di emulator
+Android 7.1, 9, dan 10. Semua lulus di ketiganya:
+
+- Status game belum dikirim, atau berhenti dikirim 30 detik: tidak diketahui, tidak ada yang dipasang.
+- Game terbuka lalu file ditimpa: menunggu. Setelah game tertutup: terpasang lagi, dan game tiruan membaca isi yang benar.
+- `start` kedua menggantikan daemon pertama, `restore` mengembalikan file asli, dan daemon ikut mati saat app dihentikan paksa.
+- `--in-app` ditolak untuk root (Android 7.1, 9) dan `shell` (Android 10).
+- Mode ADB di Android 10: tetap memasang, dan menolak `set_game`.
+
+Untuk L2: kirim `set_game` lebih sering dari tiap 30 detik, dan sebelum `close_game_and_install` tutup game lalu kirim
+`closed`, karena `guardd` di mode ini tidak menutup game sendiri.
 
 ### Fase L2 — App
 

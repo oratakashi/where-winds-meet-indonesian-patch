@@ -12,4 +12,5 @@ internal data class Request(
     @SerialName("auto_update") val autoUpdate: Boolean? = null,
     val lang: String? = null,
     val dir: String? = null,
+    val state: String? = null,
 )
