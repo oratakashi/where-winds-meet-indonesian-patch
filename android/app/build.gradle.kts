@@ -22,8 +22,8 @@ android {
         minSdk = 24
         // 37 would need ACCESS_LOCAL_NETWORK to find the device's own ADB service.
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.5.0-beta"
+        versionCode = 7
+        versionName = "0.6.0-beta"
         // The only ABI the daemon is built for.
         ndk { abiFilters += "arm64-v8a" }
         buildConfigField("String", "DAEMON_VERSION", "\"$daemonVersion\"")

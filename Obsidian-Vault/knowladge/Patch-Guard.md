@@ -80,7 +80,7 @@ app/crates/guardd/       the Android daemon; design and protocol:
                  docs/Patch-Guard-Android-Plan.md §5-7; build: sh tools/build_guardd.sh
 ```
 
-### Android: two ways to run the daemon (app 0.5.0+)
+### Android: two ways to run the daemon (app 0.6.0+)
 
 | | Android 11 and newer | Android 7–10 |
 | --- | --- | --- |
@@ -93,6 +93,8 @@ app/crates/guardd/       the Android daemon; design and protocol:
 
 - Up to Android 10 the game counts as open while on screen and for 2 minutes after. Without usage access it is
   unknown, and nothing is installed until the user asks for it.
+- Since 0.6.0 both setups are an onboarding with one step per page (`presentation/setup/Onboarding.kt`, pages in
+  `SetupPage.kt`): `docs/Patch-Guard-Android-Onboarding-Plan.md`.
 - The choice is `AndroidAppInfo.DAEMON_IN_APP` (`SDK_INT <= 29`), used in `di/Modules.kt`.
 - Test results and limits: `docs/Patch-Guard-Android-Legacy-Plan.md`. Not tested on a real phone with Android 10 or
   older yet.

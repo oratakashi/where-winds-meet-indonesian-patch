@@ -1,4 +1,4 @@
 package com.oratakashi.wwm.guard.presentation.setup
 
-/** What can be tapped in the illustration. */
-enum class Spot { Build, Usb, AllowUsb, Wireless, AllowWireless, Pair, Reply, Send }
+/** What gets tapped in the illustration. */
+enum class Spot { Build, App, Wireless, Toggle, Allow, Pair, Reply, Send }

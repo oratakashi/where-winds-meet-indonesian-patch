@@ -121,7 +121,7 @@ harus mengatakan itu. Kalau updater mengembalikan file lagi, guard memasangnya l
 
 ### Kotlin
 
-- `build.gradle.kts`: `minSdk 24`, `versionCode 6`, `0.5.0-beta`.
+- `build.gradle.kts`: `minSdk 24`, `versionCode 6`, `0.5.0-beta` (tidak dirilis; yang dirilis 0.6.0-beta dengan onboarding).
 - Manifest: `requestLegacyExternalStorage`, serta izin penyimpanan, akses penggunaan, dan
   `KILL_BACKGROUND_PROCESSES`, semuanya dengan `maxSdkVersion="29"` supaya Android 11+ tidak ikut memintanya.
 - `data/local/LocalDaemonLauncher`: implementasi `DaemonLauncher` kedua dengan `ProcessBuilder`. Pembacaan
@@ -137,7 +137,8 @@ harus mengatakan itu. Kalau updater mengembalikan file lagi, guard memasangnya l
 ### Layar
 
 - Setup Android 7–10 punya tiga langkah: izin penyimpanan, akses penggunaan (boleh dilewati, dengan penjelasan
-  akibatnya), dan pengecualian baterai. Panduan pairing tidak tampil.
+  akibatnya), dan pengecualian baterai. Panduan pairing tidak tampil. Sejak app 0.6.0 tampil satu langkah per halaman,
+  lihat [plan onboarding](Patch-Guard-Android-Onboarding-Plan.md).
 - Pengaturan: bagian Wireless debugging disembunyikan.
 - Beranda, riwayat, dan layar kejadian tidak berubah karena mode ini. Perubahan tampilannya ada di
   [Fase R](#fase-r--refactor-kecil-sebelum-l1).

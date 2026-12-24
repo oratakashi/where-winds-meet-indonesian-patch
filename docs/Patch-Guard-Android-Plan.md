@@ -14,7 +14,7 @@ Hal yang masih berupa dugaan ditandai **[uji P0-x]** dan merujuk ke tabel di [Fa
 
 ### Di luar cakupan v1
 
-- Android 10 ke bawah (pairing langsung di HP baru ada sejak Android 11). Didukung sejak app 0.5.0 tanpa ADB, lihat
+- Android 10 ke bawah (pairing langsung di HP baru ada sejak Android 11). Didukung sejak app 0.6.0 tanpa ADB, lihat
   [plan Android 7–10](Patch-Guard-Android-Legacy-Plan.md).
 - Root/Magisk, profil kerja, dan fitur "dual apps" (hanya user 0).
 - Klien China (`cn`): sudah tidak dirawat.
@@ -610,26 +610,12 @@ stateDiagram-v2
    dialog kode tertutup kalau pengguna berpindah ke app.
 4. App melakukan pairing, mencari port `_adb-tls-connect._tcp`, lalu menyalakan daemon.
 
-#### Panduan animasi interaktif
+#### Onboarding (sejak app 0.6.0)
 
-Setup menampilkan tiruan layar Settings yang bisa dicoba, bukan video. Prototipenya ada di
-[`docs/prototypes/patch-guard-pairing.html`](prototypes/patch-guard-pairing.html), buka langsung di browser.
-
-| Langkah | Yang ditiru | Lanjut otomatis di app saat |
-|---|---|---|
-| 1. Opsi developer | Ketuk Build number 7 kali | `DEVELOPMENT_SETTINGS_ENABLED` aktif |
-| 2. USB dan Wireless debugging | Dua toggle dan dialognya | `ADB_ENABLED` aktif dan layanan `_adb-tls-connect._tcp` ditemukan |
-| 3. Kode pairing | Kotak berisi 6 angka | Layanan `_adb-tls-pairing._tcp` ditemukan |
-| 4. Ketik kode | Balasan notifikasi, termasuk contoh kode salah | Pairing berhasil |
-| 5. Selesai | Status "Patch dijaga" | Daemon menjawab |
-
-- Dua mode: **coba sendiri** (target diberi bingkai aksen) dan **putar contoh** (jari bergerak otomatis).
-- Tiap langkah punya tombol "Buka Settings" ke halaman aslinya. Di tablet, panduan dan Settings bisa
-  dibuka berdampingan.
-- Dibuat dengan Compose Animation, tanpa Lottie atau video: mengikuti tema, bisa diterjemahkan, dan ringan.
-- Kalau animasi sistem dimatikan, langkah tampil sebagai gambar diam. TalkBack membaca teks langkahnya.
-- Nama menu berbeda tiap merek. Teks awal mengikuti One UI dan dicocokkan di Tab A11+ sebelum rilis;
-  merek lain memakai varian sendiri. Tampilannya diberi label "Ilustrasi".
+Setup tampil satu langkah per halaman. Halaman langkah di Settings memutar contohnya sendiri di tiruan layar Settings;
+halaman lain memakai ilustrasi. Rancangan, aturan gerak, dan hasil ujinya ada di
+[plan onboarding](Patch-Guard-Android-Onboarding-Plan.md). Prototipe panduan pertama tetap ada di
+[`docs/prototypes/patch-guard-pairing.html`](prototypes/patch-guard-pairing.html).
 
 Hanya layanan mDNS dengan alamat IP milik HP ini yang diterima, dan koneksi selalu ke `127.0.0.1`.
 
@@ -745,7 +731,7 @@ Isinya menjawab empat hal: file mana yang ditimpa, kapan, apakah pengguna harus 
 
 | Layar | Isi |
 |---|---|
-| Setup | Langkah pairing, izin notifikasi, petunjuk khusus Xiaomi, Oppo, dan Samsung |
+| Setup | Onboarding satu langkah per halaman: risiko, notifikasi, Wi-Fi, opsi developer, debug USB dan nirkabel, pairing; petunjuk khusus Xiaomi, Oppo, dan Samsung |
 | Beranda | Status daemon dan tiap file, progres, "Periksa sekarang", "Tutup game dan pasang" |
 | Riwayat | Log dari daemon per hari, waktu cek terakhir, hapus riwayat |
 | Pengaturan | Jeda, update otomatis, mode setelah reboot, bahasa, pulihkan file asli, ekspor log |
@@ -1068,7 +1054,7 @@ Fase 1 bisa berjalan tanpa menunggu Fase 0, tetapi manfaatnya kecil kalau Fase 0
 | Navigasi | Jetpack Navigation 3 |
 | Panduan pairing | Animasi interaktif di dalam app |
 | File ditimpa | Pengguna diberi tahu setiap kali, dengan penjelasan kalau game perlu ditutup |
-| Versi Android | Minimum Android 11 untuk versi pertama; Android 7–10 menyusul di app 0.5.0 tanpa ADB |
+| Versi Android | Minimum Android 11 untuk versi pertama; Android 7–10 menyusul di app 0.6.0 tanpa ADB |
 | Perangkat uji | Samsung Galaxy Tab A11+, Android 17 |
 
 ### Masih dibutuhkan dari pemilik repo
