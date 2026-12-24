@@ -1,0 +1,117 @@
+{
+  "about": "Read by the tests of guardd (tests in src/auth.rs, src/proto.rs) and of the Android app (ContractTest), so the two sides cannot drift apart.",
+  "handshake": {
+    "port": 40123,
+    "app_pub": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEM4oGcXXW51az/lEclKDX8m1F4ROoMGem/q18JgH90TjZw1lloLmHW3MnVygSxCO2FTU/3XjByMEIGUdZp2TT9A==",
+    "daemon_pub": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEmfouI6LCM+IRU5sNzil/2OXF7ws5rPk59TXG7GjmVSTDYmveHCpPvA/WbrPoPELWS+zuzmaVYl0BTlKJHxQxsg==",
+    "nonce_app": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+    "nonce_daemon": "ZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7fH1+f4CBgoM=",
+    "transcript_daemon": "77776d2d67756172642d6970632d7631006461656d6f6e009cbb000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f6465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f8081828320e17dd852d963c8f3c92279ff96219ce7d54b4e0f8ef7e26c2170329cb7a0fa61d691667b558dc44b5fa7aeb739ec86e82a95bce19f54a84b5b7f4d452a68f4",
+    "transcript_app": "77776d2d67756172642d6970632d763100617070009cbb000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f6465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f8081828320e17dd852d963c8f3c92279ff96219ce7d54b4e0f8ef7e26c2170329cb7a0fa61d691667b558dc44b5fa7aeb739ec86e82a95bce19f54a84b5b7f4d452a68f4",
+    "sig_daemon": "MEUCICdMapH64wCPdVOpSMBxGKiQ1YmY8dTwqUryFZK4QZVFAiEA+NjXZUnFl59WVhD48aatQ3sPl4pOkLuyErOBU546bLw=",
+    "sig_app": "MEYCIQDpQewWLB7dkXyDR8xgVRCNfNrO7PSF9cNYUiHyp3PyXwIhANdms7dcZXOlaJsCqlTyDC6u+R9ST9XqAX+3ef4gaY20"
+  },
+  "started": {
+    "proto": 1,
+    "port": 40123,
+    "daemon_pub": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEmfouI6LCM+IRU5sNzil/2OXF7ws5rPk59TXG7GjmVSTDYmveHCpPvA/WbrPoPELWS+zuzmaVYl0BTlKJHxQxsg==",
+    "version": "0.1.0"
+  },
+  "commands": [
+    {
+      "cmd": "snapshot"
+    },
+    {
+      "cmd": "subscribe"
+    },
+    {
+      "cmd": "check_now"
+    },
+    {
+      "cmd": "verify"
+    },
+    {
+      "cmd": "ack_events",
+      "up_to": 3
+    },
+    {
+      "cmd": "set_config",
+      "paused": true
+    },
+    {
+      "cmd": "set_config",
+      "auto_update": false
+    },
+    {
+      "cmd": "set_config",
+      "lang": "en"
+    },
+    {
+      "cmd": "force_install",
+      "dir": "/storage/emulated/0/Android/data/x"
+    },
+    {
+      "cmd": "restore"
+    },
+    {
+      "cmd": "close_game_and_install"
+    },
+    {
+      "cmd": "history"
+    },
+    {
+      "cmd": "read_log"
+    },
+    {
+      "cmd": "reexec"
+    },
+    {
+      "cmd": "shutdown"
+    }
+  ],
+  "snapshot": {
+    "proto": 1,
+    "version": "0.1.0",
+    "game": "running",
+    "dir": "/storage/emulated/0/Android/data/x",
+    "files": [
+      {
+        "name": "translate_words_map_en",
+        "status": "patched",
+        "detail": ""
+      },
+      {
+        "name": "translate_words_map_en_diff",
+        "status": "busy",
+        "detail": "why"
+      }
+    ],
+    "paused": false,
+    "auto_update": true,
+    "lang": "id",
+    "task": {
+      "stage": "downloading",
+      "percent": 40,
+      "text": "Mengunduh 40%"
+    },
+    "incidents": [
+      {
+        "id": 3,
+        "rev": 2,
+        "at": 1798073700,
+        "updated_at": 1798073774,
+        "state": "waiting_for_game",
+        "files": {
+          "translate_words_map_en": {
+            "state": "no_match",
+            "detail": "why"
+          },
+          "translate_words_map_en_diff": {
+            "state": "waiting_for_game"
+          }
+        }
+      }
+    ],
+    "last_check": 1798073774
+  }
+}

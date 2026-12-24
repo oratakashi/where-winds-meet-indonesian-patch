@@ -169,4 +169,23 @@ mod tests {
             assert_ne!(base, other);
         }
     }
+
+    /// The same file is read by the Android app's tests.
+    #[test]
+    fn the_transcript_is_the_one_the_app_signs() {
+        let all: serde_json::Value = serde_json::from_str(include_str!("../testdata/contract.json")).unwrap();
+        let text = |k: &str| all["handshake"][k].as_str().unwrap().to_string();
+        let nonce = |k: &str| -> Nonce { STANDARD.decode(text(k)).unwrap().try_into().unwrap() };
+        let (app, daemon) =
+            (PublicKey::from_base64(&text("app_pub")).unwrap(), PublicKey::from_base64(&text("daemon_pub")).unwrap());
+        let (nonce_app, nonce_daemon) = (nonce("nonce_app"), nonce("nonce_daemon"));
+        let port = all["handshake"]["port"].as_u64().unwrap() as u16;
+        let t = Transcript { port, nonce_app: &nonce_app, nonce_daemon: &nonce_daemon, app: &app, daemon: &daemon };
+        for (role, who, key) in [(Role::App, "app", &app), (Role::Daemon, "daemon", &daemon)] {
+            let bytes = t.bytes(role);
+            let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+            assert_eq!(hex, text(&format!("transcript_{who}")));
+            assert!(key.verify(&bytes, &STANDARD.decode(text(&format!("sig_{who}"))).unwrap()));
+        }
+    }
 }

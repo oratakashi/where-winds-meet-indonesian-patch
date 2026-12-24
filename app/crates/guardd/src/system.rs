@@ -16,6 +16,9 @@ pub trait System: Send + Sync {
     fn app_installed(&self) -> Option<bool>;
     /// This daemon's binary in the app version installed now.
     fn new_binary(&self) -> Option<PathBuf>;
+    /// Wake the app: there is something to tell the user. Must not block, and carries no
+    /// details; the app asks for them over the authenticated connection.
+    fn tell_app(&self);
     /// Free bytes where the daemon keeps its data.
     fn free_space(&self) -> Option<u64>;
 }
