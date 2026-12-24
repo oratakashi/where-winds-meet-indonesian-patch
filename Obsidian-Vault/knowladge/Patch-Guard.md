@@ -63,7 +63,7 @@ app/src/
     update.rs    self-update: version compare, download, helper
     locations.rs installed-game discovery
   shell/         tray (tray-icon), single instance (named mutex + event), autostart, system
-  fluent/        WinUI 3 look-alike controls (Button, Toggle, badge, error/info bar)
+  fluent/        WinUI 3 look-alike controls (Button, Toggle, Radio, status label, card rows, info bar)
   pages/         Home, Settings, History
 app/crates/guard-core/   no UI, no OS integration; shared with the planned Android version
   build/         build script: checks locales/*.json against the code of every crate
