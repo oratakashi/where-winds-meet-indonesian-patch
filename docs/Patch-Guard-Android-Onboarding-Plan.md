@@ -1,6 +1,6 @@
 # Plan: onboarding untuk setup Patch Guard Android
 
-Status: **O1–O4 selesai dibuat di app 0.6.0-beta; uji di HP asli belum** (2026-12-24, lihat §7). Mengganti layar Setup di [plan utama](Patch-Guard-Android-Plan.md)
+Status: **O1–O4 selesai dan dirilis di app 0.6.0-beta; uji di HP asli belum** (2026-12-24, lihat §7). Mengganti layar Setup di [plan utama](Patch-Guard-Android-Plan.md)
 §8.6 dan §8.10, serta setup Android 7–10 di [plan legacy](Patch-Guard-Android-Legacy-Plan.md).
 
 ## 1. Tujuan

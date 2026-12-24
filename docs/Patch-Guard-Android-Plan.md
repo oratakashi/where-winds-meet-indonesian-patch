@@ -1,6 +1,7 @@
 # Plan: WWM Patch Guard untuk Android
 
-Status: **Fase 0–4 selesai dibuat, Fase 5 (rilis beta) berjalan** (2026-12-24). Status tiap fase ada di [bagian 12](#12-fase-pengerjaan).
+Status: **selesai dan dirilis sebagai beta, terakhir 0.6.0-beta** (2026-12-24). Ringkasan yang berlaku sekarang ada di
+[halaman vault](../Obsidian-Vault/knowladge/Patch-Guard-Android.md); plan ini menyimpan alasan dan hasil ujinya. Status tiap fase ada di [bagian 12](#12-fase-pengerjaan).
 Hal yang masih berupa dugaan ditandai **[uji P0-x]** dan merujuk ke tabel di [Fase 0](#fase-0--uji-kelayakan-di-hp).
 
 ## 1. Tujuan
@@ -674,7 +675,7 @@ flowchart TD
 ```
 
 Detail implementasi:
-- `CoroutineWorker` + `enqueueUniquePeriodicWork` dengan kebijakan `UPDATE`, memakai WorkManager 2.12.0.
+- `CoroutineWorker` + `enqueueUniquePeriodicWork` dengan kebijakan `KEEP`, memakai WorkManager 2.12.0.
 - Tanpa constraint jaringan, karena bertanya ke daemon hanya memakai koneksi lokal.
 - Worker tipis: hanya memanggil `VerifyInstallation` dan memetakan hasilnya.
 - Selesai dengan `success` walau daemon mati. `retry` hanya untuk gangguan sementara, supaya kuota tidak habis.

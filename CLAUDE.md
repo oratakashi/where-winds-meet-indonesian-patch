@@ -345,6 +345,7 @@ context — only use one if the user explicitly asks for it by name.
   attaches `wwm-patch-guard.apk` + `patch-guard-android.json(.sig)` to `latest`. A failed Android
   build does not hold back the patch. JitPack libraries are pinned by hash in
   `android/gradle/verification-metadata.xml`.
+  Full write-up: `Obsidian-Vault/knowladge/Patch-Guard-Android.md`.
 - `tools/profiles.json` — per-profile paths/variants/dumps/phases (`global`, `cn`), loaded by
   `tools/profiles.py` and by `wwm`; `--profile` on
   every tool. `tools/bridge.py` — the global→CN keyHash/text bridge.

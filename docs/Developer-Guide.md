@@ -280,7 +280,7 @@ Installed games are found by `locations.rs`: Steam through the registry (`SteamP
 `steamapps\libraryfolders.vdf` → `appmanifest_3564740.acf`, the NetEase launchers through their
 uninstall entries (`wwm_launcher_uninstall`, `yysls_launcher_uninstall`). A Steam install is
 guarded in `Package\HD\oversea\locale` only. The guard rules live in `app/crates/guard-core` (shared with
-the planned Android version), the background engine in `app/src/core/` (no UI code); `shell/` is the tray, single instance and autostart; `fluent/` the WinUI-style controls;
+the [Android version](#patch-guard-for-android-android)), the background engine in `app/src/core/` (no UI code); `shell/` is the tray, single instance and autostart; `fluent/` the WinUI-style controls;
 the window is a navigation pane plus one file per page in `pages/` (Home, Settings, History). The
 history is kept in `history.json`.
 
@@ -303,6 +303,23 @@ The full write-up (folders guarded, release assets, signing and key rotation, th
 flow, the end-to-end test recipe) is in
 [`Obsidian-Vault/knowladge/Patch-Guard.md`](../Obsidian-Vault/knowladge/Patch-Guard.md).
 
+## Patch Guard for Android (`android/`)
+
+The app (Kotlin, Compose) does the setup and shows the state; the daemon `app/crates/guardd` (Rust) does everything with
+files and downloads, with the same `guard-core` rules as Windows. On Android 11+ it is started over ADB, up to Android 10
+the app runs it itself. Needs JDK 21, the Android SDK, the NDK (r28+) and `rustup target add aarch64-linux-android`; Gradle
+builds the daemon too.
+
+```bash
+cd android
+./gradlew testDebugUnitTest lintDebug assembleDebug
+```
+
+Releasing: raise `versionCode` + `versionName` in `android/app/build.gradle.kts`, and the version of `guardd` when it
+changed, and merge to main; `release-patch.yml` builds, signs and attaches the APK. How it works, the release check, the
+signing key and what is not tested yet:
+[`Obsidian-Vault/knowladge/Patch-Guard-Android.md`](../Obsidian-Vault/knowladge/Patch-Guard-Android.md).
+
 ## Repository Structure
 
 ```text
@@ -323,6 +340,7 @@ flow, the end-to-end test recipe) is in
 │   ├── profiles.py                  # Loads profiles.json for the Python scripts
 │   └── bridge.py                    # Global → CN keyHash/text bridge
 ├── app/                             # WWM Patch Guard: Windows tray app that reinstalls the patch (Rust, GPUI)
+├── android/                         # Patch Guard for Android (Kotlin, Compose); its daemon is app/crates/guardd
 ├── locale/                          # Global translations (phase*.jsonl, update*.jsonl)
 ├── translation_work/                # unique_strings.jsonl — deduplicated source text
 ├── cn/                              # China client: binaries, locale/, tools/, overrides.jsonl

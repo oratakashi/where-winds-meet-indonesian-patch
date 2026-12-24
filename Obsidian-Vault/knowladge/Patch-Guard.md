@@ -7,7 +7,7 @@ its own. It needs no codec: it compares sha256 hashes against the release `manif
 copies files.
 
 Related: [[Format-Spec]] (the files it copies), [[Current-Status]] (translation progress the
-releases carry). Developer quick start: `docs/Developer-Guide.md` §"WWM Patch Guard".
+releases carry), [[Patch-Guard-Android]] (the Android version). Developer quick start: `docs/Developer-Guide.md` §"WWM Patch Guard".
 
 ## Which folders it guards
 
@@ -76,28 +76,8 @@ app/crates/guard-core/   no UI, no OS integration; shared with the Android versi
                  state, hashes, caches)
     model.rs     profiles, clients and their locale folders, manifest, events
     i18n.rs      UI language, t! / tf!
-app/crates/guardd/       the Android daemon; design and protocol:
-                 docs/Patch-Guard-Android-Plan.md §5-7; build: sh tools/build_guardd.sh
+app/crates/guardd/       the Android daemon, see [[Patch-Guard-Android]]
 ```
-
-### Android: two ways to run the daemon (app 0.6.0+)
-
-| | Android 11 and newer | Android 7–10 |
-| --- | --- | --- |
-| Daemon runs as | `shell`, started over ADB (`guardd start`) | the app itself (`guardd start --in-app <folder>`) |
-| Opens `Android/data` through | the `shell` user | the storage permission (`requestLegacyExternalStorage`) |
-| Setup | pairing with Wireless debugging | storage; usage access and no battery saving recommended |
-| Kept alive by | nothing, it is detached from the app | `GuardService` (foreground service); it dies with the app |
-| Game open? | the daemon looks itself | the app tells it (`set_game`, repeated every 15 s, forgotten after 30 s) |
-| "Close the game and install" | the daemon force-stops the game | `killBackgroundProcesses`, then `set_game closed` |
-
-- Up to Android 10 the game counts as open while on screen and for 2 minutes after. Without usage access it is
-  unknown, and nothing is installed until the user asks for it.
-- Since 0.6.0 both setups are an onboarding with one step per page (`presentation/setup/Onboarding.kt`, pages in
-  `SetupPage.kt`): `docs/Patch-Guard-Android-Onboarding-Plan.md`.
-- The choice is `AndroidAppInfo.DAEMON_IN_APP` (`SDK_INT <= 29`), used in `di/Modules.kt`.
-- Test results and limits: `docs/Patch-Guard-Android-Legacy-Plan.md`. Not tested on a real phone with Android 10 or
-  older yet.
 
 `app/src/lib.rs` re-exports the core modules, so desktop code still writes `crate::guard`,
 `crate::store`… The feature `test-util` (dev-dependencies only) gives other crates' tests a
@@ -175,20 +155,7 @@ the installer, its `.sig` and `patch-guard-update.json(.sig)` from the previous 
 - Why it is required, not optional: the manifest's hashes decide what gets written into the game
   folder, and the installer runs on the player's PC. A signature ties both to the owner's key.
 
-### APK signing key (Android)
-
-- Keystore made 2026-12-24 with `keytool` (RSA 4096, PKCS12, alias `patch-guard`, valid until 2076). It is only on
-  the owner's PC: `~\.wwm-patch-guard\android-release.p12` + `android-release.password`
-  (`android-release.p12.base64` is the same keystore as text for the secret). **Copy both to offline
-  storage**: without them no update can be installed over an existing app, every user has to
-  uninstall and pair again.
-- CI: secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` of the environment `release`, used
-  only by the `sign` job. Without them the release goes out without a new APK (a warning in the run).
-  The certificate's SHA-256 is pinned as `ANDROID_CERT` in `release-patch.yml`, so an APK signed with
-  another key is never published.
-- A debug build has another key: uninstall it before installing the released APK.
-- Google's developer verification does not cover APKs downloaded directly yet; the global rollout is
-  planned for 2027. Then: register ($25, identity check) or let users turn on Android's "advanced flow".
+The APK has a key of its own: [[Patch-Guard-Android]] §"APK signing key".
 
 ## Self-update (v0.5+)
 

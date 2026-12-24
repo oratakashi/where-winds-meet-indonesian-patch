@@ -23,7 +23,8 @@ never hand-edit the generated progress tables, and don't commit/push unless the 
   changed the keystream: recover it from the running client (`cn find-dict`) and re-encrypt
   `cn/keystream_v2.bin.gpg` before going on.
 - Check **where** the launcher put the files (v2.5 moved them to `HD\oversea\v2\locale\`). A new
-  folder also needs a Patch Guard change (`app/src/core/model.rs`, `locations.rs`) and the README.
+  folder also needs a Patch Guard change (`app/crates/guard-core/src/model.rs`, `app/src/core/locations.rs`; on
+  Android `ANDROID_LOCALE*` in the same `model.rs` and a new APK) and the README.
 
 ## 1. Measure (read-only)
 
