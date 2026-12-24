@@ -10,6 +10,7 @@ import com.oratakashi.wwm.guard.data.daemon.StartReply
 import com.oratakashi.wwm.guard.data.daemon.Transcript
 import com.oratakashi.wwm.guard.data.daemon.readFrame
 import com.oratakashi.wwm.guard.data.daemon.wireJson
+import com.oratakashi.wwm.guard.domain.model.AppRelease
 import com.oratakashi.wwm.guard.domain.model.Change
 import com.oratakashi.wwm.guard.domain.model.DaemonLink
 import com.oratakashi.wwm.guard.domain.model.Done
@@ -73,6 +74,7 @@ class DaemonClientTest {
         assertEquals(listOf(GuardedFile.State.Patched, GuardedFile.State.Busy), s.files.map { it.state })
         assertEquals("why", s.files[1].detail)
         assertEquals(1798073774L, s.lastCheck)
+        assertEquals(AppRelease(4, "0.3.0-beta"), s.appRelease)
         assertEquals(GuardTask("Mengunduh 40%", 40), s.task)
         val files = mapOf(
             "translate_words_map_en" to FileChange(Change.NoMatch, "why"),

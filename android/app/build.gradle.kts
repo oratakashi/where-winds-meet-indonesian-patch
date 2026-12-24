@@ -22,8 +22,8 @@ android {
         minSdk = 30
         // 37 would need ACCESS_LOCAL_NETWORK to find the device's own ADB service.
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 4
+        versionName = "0.3.0-beta"
         // The only ABI the daemon is built for.
         ndk { abiFilters += "arm64-v8a" }
         buildConfigField("String", "DAEMON_VERSION", "\"$daemonVersion\"")
@@ -122,6 +122,8 @@ dependencies {
 
 // Read by ContractTest, ThemeTokensTest and ArchitectureTest, outside the usual inputs.
 tasks.withType<Test>().configureEach {
+    // The report stays on the CI machine: say in the log which check failed.
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     inputs.file(rootDir.parentFile.resolve("app/crates/guardd/testdata/contract.json"))
     inputs.file(rootDir.parentFile.resolve("app/src/fluent/theme.rs"))
     inputs.dir("src/main")

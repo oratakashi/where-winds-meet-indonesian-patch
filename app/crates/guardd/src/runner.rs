@@ -112,10 +112,11 @@ pub fn first_snapshot(cfg: &Config) -> Snapshot {
         task: None,
         incidents: Vec::new(),
         last_check: 0,
+        app_release: None,
     }
 }
 
-impl<R: Remote> Runner<R> {
+impl<R: Remote + Clone + Send + 'static> Runner<R> {
     pub fn new(set: Settings, cfg: Config, remote: R, system: Arc<dyn System>, shared: Arc<Shared>) -> Runner<R> {
         let denied = Arc::new(Mutex::new(Vec::new()));
         let host = GameHost { system: system.clone(), denied: denied.clone() };
@@ -386,6 +387,9 @@ impl<R: Remote> Runner<R> {
         let opts = Opts { force_remote: force_remote || release_due, ..Opts::default() };
         let dir = self.cfg.dirs.first().map(|d| d.path.clone());
         let (reports, events) = self.guard.check_all(&self.cfg, opts, force);
+        if opts.force_remote {
+            self.look_for_app();
+        }
         let game = self.system.game_state();
         let files = reports.into_iter().next().map(|r: DirReport| r.files).unwrap_or_default();
         self.note(&events);
@@ -408,6 +412,16 @@ impl<R: Remote> Runner<R> {
             s.last_check = now;
         });
         self.tell_app();
+    }
+
+    /// Beside the guard: on a bad network this takes minutes, and it is only news.
+    fn look_for_app(&self) {
+        let (remote, shared) = (self.guard.remote().clone(), self.shared.clone());
+        std::thread::spawn(move || {
+            if let Some(app) = remote.android_app() {
+                shared.update(|s| s.app_release = Some(app));
+            }
+        });
     }
 
     /// Turn what the pass found for one file into an incident, if the user has to know: only
@@ -547,7 +561,7 @@ mod tests {
         vec![(state.to_string(), files)]
     }
 
-    fn run<T: Remote>(r: &mut Runner<T>, cmd: Cmd) -> CmdResult {
+    fn run<T: Remote + Clone + Send + 'static>(r: &mut Runner<T>, cmd: Cmd) -> CmdResult {
         let (tx, rx) = channel();
         assert_eq!(r.command(cmd, Box::new(move |x| tx.send(x).unwrap())), None);
         rx.recv().unwrap()
@@ -641,6 +655,28 @@ mod tests {
         r.game(GameState::Closed);
         d.pass(false, None);
         assert_eq!(incidents(&r), one("installed", 1));
+    }
+
+    #[test]
+    fn the_app_on_the_release_never_holds_up_a_pass_and_is_remembered_while_offline() {
+        let r = Rig::new();
+        // The thread that looks holds a third one.
+        let looked = || {
+            while Arc::strong_count(&r.release.0) > 2 {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        let slow = r.release.1.lock().unwrap();
+        let mut d = r.patched();
+        assert_eq!(r.shared.snapshot()["app_release"], json!(null));
+        drop(slow);
+        looked();
+        let offer = json!({"version_code": 4, "version": "0.3.0-beta"});
+        assert_eq!(r.shared.snapshot()["app_release"], offer);
+        *r.release.0.lock().unwrap() = None;
+        d.pass(true, None);
+        looked();
+        assert_eq!(r.shared.snapshot()["app_release"], offer);
     }
 
     #[test]

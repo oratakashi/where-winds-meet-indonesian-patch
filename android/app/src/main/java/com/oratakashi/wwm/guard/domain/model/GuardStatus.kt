@@ -16,6 +16,8 @@ data class GuardStatus(
     val incidents: List<Incident>,
     /** Unix seconds, `null` before the first check. */
     val lastCheck: Long?,
+    /** `null` until the daemon has read it once. */
+    val appRelease: AppRelease? = null,
 ) {
     val allPatched get() = files.isNotEmpty() && files.all { it.state == GuardedFile.State.Patched }
 

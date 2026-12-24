@@ -108,7 +108,7 @@
     <string name="last_seen_missing">Terakhir dicek belum terpasang lengkap pada %1$s.</string>
     <string name="guard_paused_text">File game tidak diubah sampai dilanjutkan.</string>
     <string name="guard_close_text">Game sedang terbuka. Patch dipasang otomatis setelah game ditutup.</string>
-    <string name="guard_unknown_text">Versi file game belum ada patch-nya. File tidak diubah, dan patch dipasang otomatis setelah rilisnya tersedia.</string>
+    <string name="guard_unknown_text">Patch untuk versi file game ini tidak ada. Kalau game belum diperbarui, buka game dan perbarui dulu. Kalau sudah, tunggu: patch dipasang otomatis setelah rilisnya tersedia. File game tidak diubah.</string>
     <string name="force_button">Pasang paksa</string>
     <string name="force_title">Pasang paksa?</string>
     <string name="force_text">Pasang rilis terbaru walau versi file game tidak dikenali? Lakukan ini hanya kalau game sudah versi terbaru, misalnya file itu patch lama yang dipasang manual. File yang ada sekarang disimpan sebagai cadangan.</string>
@@ -117,6 +117,9 @@
     <string name="settings_guard">Penjaga</string>
     <string name="settings_pause">Jeda penjaga</string>
     <string name="settings_pause_hint">Hanya memantau; tidak mengubah file game.</string>
+    <string name="update_title">Versi baru Patch Guard tersedia</string>
+    <string name="update_text">Unduh versi %1$s, lalu pasang di atas app ini. Pengaturan dan pairing tetap tersimpan.</string>
+    <string name="update_download">Unduh</string>
     <string name="settings_update">Perbarui terjemahan otomatis</string>
     <string name="settings_update_hint">Pasang build terjemahan baru untuk versi game yang sama.</string>
     <string name="settings_auto">Sambungkan otomatis</string>

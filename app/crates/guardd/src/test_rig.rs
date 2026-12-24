@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 use wwm_guard_core::model::{Archive, FileEntry, MANIFEST_SCHEMA, Manifest, Profile};
-use wwm_guard_core::remote::Remote;
+use wwm_guard_core::remote::{AppRelease, Remote};
 use wwm_guard_core::store::{Store, sha256_bytes};
 
 pub const MAIN: &str = "translate_words_map_en";
@@ -67,8 +67,9 @@ impl System for Device {
 /// name -> (original, patched)
 type Build = BTreeMap<&'static str, (Vec<u8>, Vec<u8>)>;
 
+/// `1`: held by a test, looking for the app takes that long.
 #[derive(Clone, Default)]
-pub struct Release(pub Arc<Mutex<Option<Build>>>);
+pub struct Release(pub Arc<Mutex<Option<Build>>>, pub Arc<Mutex<()>>);
 
 impl Release {
     pub fn publish(&self, files: &[(&'static str, &str, &str)]) {
@@ -115,6 +116,11 @@ impl Remote for Release {
         let zip = Release::zip(self.0.lock().unwrap().as_ref().ok_or("offline")?);
         fs::write(dest, &zip).map_err(|e| e.to_string())?;
         Ok(sha256_bytes(&zip))
+    }
+
+    fn android_app(&self) -> Option<AppRelease> {
+        let _slow = self.1.lock().unwrap();
+        self.0.lock().unwrap().as_ref().map(|_| AppRelease { version_code: 4, version: "0.3.0-beta".into() })
     }
 }
 

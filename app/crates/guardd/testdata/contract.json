@@ -112,6 +112,10 @@
         }
       }
     ],
-    "last_check": 1798073774
+    "last_check": 1798073774,
+    "app_release": {
+      "version_code": 4,
+      "version": "0.3.0-beta"
+    }
   }
 }

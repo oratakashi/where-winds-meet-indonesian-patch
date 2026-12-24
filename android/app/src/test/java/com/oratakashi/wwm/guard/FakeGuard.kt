@@ -131,4 +131,4 @@ class FakeNotifier : GuardNotifier {
     override fun guardOn() { said += "on" }
 }
 
-class FakeApp(override val daemonVersion: String = "1", override var language: String = "id") : AppInfo
+class FakeApp(override val versionCode: Int = 1, override val daemonVersion: String = "1", override var language: String = "id") : AppInfo

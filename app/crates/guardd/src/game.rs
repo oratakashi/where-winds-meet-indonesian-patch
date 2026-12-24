@@ -62,7 +62,9 @@ pub fn listed_activity(dump: &str, package: &str) -> Option<bool> {
         return None;
     }
     let component = format!(" {package}/");
-    Some(dump.lines().any(|l| l.contains("ActivityRecord{") && l.contains(&component)))
+    // `source=` is the screen rotation history: it names activities that are long gone.
+    let mut lines = dump.lines().filter(|l| !l.trim_start().starts_with("source="));
+    Some(lines.any(|l| l.contains("ActivityRecord{") && l.contains(&component)))
 }
 
 /// The locale folders the game may use, best first. `storage` is `/storage/emulated/0`.
@@ -128,6 +130,8 @@ mod tests {
         let task = "  mLastFocusedRootTask=Task{4dcc22a #46 type=standard A=10367:com.netease.yysls}";
         assert_eq!(listed_activity(&list(&format!("{other}\n{game}")), GAME), Some(true));
         assert_eq!(listed_activity(&list(&format!("{other}\n{task}")), GAME), Some(false));
+        let rotation = "        source=ActivityRecord{207902254 u0 com.netease.yysls/com.netease.ntunisdk.external.protocol.ProtocolLauncher t52} SCREEN_ORIENTATION_SENSOR_LANDSCAPE";
+        assert_eq!(listed_activity(&list(&format!("{other}\n{rotation}")), GAME), Some(false));
         assert_eq!(listed_activity(&list(""), GAME), None, "there is always a launcher");
         assert_eq!(listed_activity("Can't find service: activity", GAME), None);
     }

@@ -108,7 +108,7 @@
     <string name="last_seen_missing">Last seen not fully installed at %1$s.</string>
     <string name="guard_paused_text">The game files are left alone until you resume.</string>
     <string name="guard_close_text">The game is open. The patch is installed automatically once it is closed.</string>
-    <string name="guard_unknown_text">There is no patch for this version of the game files yet. They are left alone, and the patch is installed once it is released.</string>
+    <string name="guard_unknown_text">There is no patch for this version of the game files. If the game has an update waiting, open it and update first. If not, just wait: the patch is installed once it is released. The files are left alone.</string>
     <string name="force_button">Install anyway</string>
     <string name="force_title">Install anyway?</string>
     <string name="force_text">Install the latest release although the version of the game files is not known? Only do this when the game is up to date, for example when the file is an old patch installed by hand. The current file is kept as a backup.</string>
@@ -117,6 +117,9 @@
     <string name="settings_guard">Guard</string>
     <string name="settings_pause">Pause the guard</string>
     <string name="settings_pause_hint">Only watch; never change the game files.</string>
+    <string name="update_title">A new version of Patch Guard is available</string>
+    <string name="update_text">Download version %1$s and install it over this app. Your settings and pairing are kept.</string>
+    <string name="update_download">Download</string>
     <string name="settings_update">Update the translation automatically</string>
     <string name="settings_update_hint">Install new translation builds for the same game version.</string>
     <string name="settings_auto">Connect automatically</string>

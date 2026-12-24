@@ -8,6 +8,7 @@
 use crate::model::{Archive, MANIFEST_SCHEMA, Manifest, Profile};
 use crate::signature::{self, Signed};
 use crate::store::{HashingWriter, is_sha256_hex};
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -24,6 +25,20 @@ pub trait Remote {
         dest: &Path,
         on_progress: &mut dyn FnMut(u64),
     ) -> Result<String, String>;
+
+    /// The Android app this release offers. `None` also when it cannot be read: it is only
+    /// news for the user, never a reason for a check to fail.
+    fn android_app(&self) -> Option<AppRelease> {
+        None
+    }
+}
+
+/// `patch-guard-android.json`, signed like the manifest.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
+pub struct AppRelease {
+    /// Android's own number for "newer".
+    pub version_code: u64,
+    pub version: String,
 }
 
 /// The release Patch Guard updates itself from.
@@ -34,6 +49,7 @@ const SIG_MAX: u64 = 4096;
 const DEFAULT_BASE: &str =
     "https://github.com/oratakashi/where-winds-meet-indonesian-patch/releases/download";
 
+#[derive(Clone)]
 pub struct HttpRemote {
     base: String,
     agent: ureq::Agent,
@@ -154,6 +170,13 @@ impl Remote for HttpRemote {
     ) -> Result<String, String> {
         self.download_hashed(profile.release_tag(), &archive.name, archive.size, dest, on_progress)
     }
+
+    fn android_app(&self) -> Option<AppRelease> {
+        let json = self.get_bytes(LATEST_TAG, ANDROID_JSON, 4096).ok()?;
+        let sig = self.get_bytes(LATEST_TAG, &format!("{ANDROID_JSON}.sig"), SIG_MAX).ok()?;
+        signature::verify(&json, &String::from_utf8_lossy(&sig), ANDROID_JSON).ok()?;
+        serde_json::from_slice(&json).ok()
+    }
 }
 
 /// Copy at most `limit` bytes from `from` to `to`, calling `on_progress` with the total
@@ -185,6 +208,8 @@ pub fn copy_with_progress(
 /// to different builds. A signature mismatch is retried a few times before it counts.
 const SIG_TRIES: u32 = 3;
 const SIG_RETRY_WAIT: Duration = Duration::from_secs(3);
+
+const ANDROID_JSON: &str = "patch-guard-android.json";
 
 /// The name `manifest.json`'s signature must have been made for.
 const MANIFEST_JSON: &str = "manifest.json";

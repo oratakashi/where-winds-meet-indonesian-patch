@@ -92,15 +92,15 @@ every supported way to install the patch, from download to the first Indonesian 
 ### Which platform works best?
 
 > [!IMPORTANT]
-> **Game v2.5 moved the locale folder on the official launcher** to
-> `LocalData\Patch\HD\oversea\v2\locale\` (it was `...\HD\oversea\locale\`). Steam and Android have not
+> **Game v2.5 moved the locale folder on the official launcher and on Android** to
+> `LocalData\Patch\HD\oversea\v2\locale\` (it was `...\HD\oversea\locale\`). Steam has not
 > been checked on v2.5 yet: if the folder below has no `translate_words_map_en*` files, look for a
 > `v2` folder next to `locale`. Always copy into the folder that already holds those files.
 
 | Platform | Locale folder | Full patch (`_diff` text) | After a game update |
 |---|---|---|---|
 | [PC — Official launcher](#pc--official-wwm-launcher) | `<InstallDir>\<variant>\LocalData\Patch\HD\oversea\v2\locale\` | ✅ Yes | Reinstall |
-| [Android](#android) | `Android/data/com.netease.yysls/files/LocalData/Patch/HD/oversea/locale/` | ✅ Yes | Reinstall |
+| [Android](#android) | `Android/data/com.netease.yysls/files/LocalData/Patch/HD/oversea/v2/locale/` | ✅ Yes | Reinstall |
 | [PC — Steam](#pc--steam) | `<SteamLibrary>\steamapps\common\Where Winds Meet\Package\HD\oversea\locale\` | ⚠️ Partial — `_diff` text stays English | Usually survives; reinstall after a Steam update |
 | [PC — China client](#pc--china-client-燕云十六声) ⚠️ unmaintained | `<InstallDir>\yysls_fast\LocalData\Patch\HD\v2\locale\` | ✅ Yes (except cutscene subtitles) | Reinstall |
 
@@ -144,8 +144,33 @@ Settings → **Perbarui Patch Guard otomatis**, or check by hand with **Periksa 
 
 It only copies files — it does not touch the game process, memory or network traffic. It runs on
 Windows only: the official launcher and Steam (on Steam only the `Package` locale folder; the
-`LocalData\Patch` overlay is restored on every launch, see the Steam note below). Android needs
-the manual install.
+`LocalData\Patch` overlay is restored on every launch, see the Steam note below). For phones and
+tablets there is an Android version:
+
+### Auto-reinstall — WWM Patch Guard for Android (beta)
+
+> [!WARNING]
+> **Beta.** So far it has been tested on one tablet (Samsung Galaxy Tab A11+, Android 17) and one
+> emulator (MuMu Player, Android 15). Phones of other brands may stop it in the background. Whether the game
+> looks for debugging or changed files is not known; use it at your own risk (see the [Disclaimer](#disclaimer)).
+
+The same guard for Android 11 and newer (64-bit ARM, `arm64-v8a`), **without root**. It is not on Google Play.
+
+1. On the phone, download **[`wwm-patch-guard.apk`](../../releases/download/latest/wwm-patch-guard.apk)**
+   and open it. Allow your browser to install apps if Android asks.
+2. The app shows the steps with an animation: turn on **Developer options**, **USB debugging** and
+   **Wireless debugging** (needs Wi-Fi), then type the pairing code into the app's notification.
+   This is done once.
+3. The patch is installed as soon as the game is closed. Set **Game Language = English** in the game.
+
+When an update puts the original files back, Patch Guard installs the patch again and tells you;
+if the game is open, it asks you to close it first. If the update changed those files, it waits for a
+patch release built for them, as on Windows. Keep **USB debugging** on: turning it off stops
+the guard. After a restart of the phone, open the app and tap **Sambungkan**, or allow the automatic
+connection in its settings.
+
+**App updates:** the Home page says when a new version is out. Download it and install it over the old
+one. **To uninstall,** first use **Kembalikan file asli** in the settings if you want the English files back.
 
 ### PC — Official WWM Launcher
 
@@ -164,7 +189,7 @@ the manual install.
 > ▶ **Video walkthrough:** [Installing the patch on Android](https://youtu.be/YdXcBQAXvmg)
 
 The locale folder is
-`Internal Storage/Android/data/com.netease.yysls/files/LocalData/Patch/HD/oversea/locale/`
+`Internal Storage/Android/data/com.netease.yysls/files/LocalData/Patch/HD/oversea/v2/locale/`
 (the package name may vary by region — look for the folder with `translate_words_map_en*` files).
 **No root needed**, but Android 11+ hides `Android/data` from most file managers.
 
@@ -225,12 +250,12 @@ Some OEM skins (MIUI/HyperOS, One UI, ColorOS…) are stricter — if this doesn
 9. Back up the originals to the PC:
    ```bat
    mkdir backup
-   adb pull /sdcard/Android/data/com.netease.yysls/files/LocalData/Patch/HD/oversea/locale/ backup
+   adb pull /sdcard/Android/data/com.netease.yysls/files/LocalData/Patch/HD/oversea/v2/locale/ backup
    ```
 10. Push the patched files (one line at a time):
     ```bat
-    adb push translate_words_map_en /sdcard/Android/data/com.netease.yysls/files/LocalData/Patch/HD/oversea/locale/
-    adb push translate_words_map_en_diff /sdcard/Android/data/com.netease.yysls/files/LocalData/Patch/HD/oversea/locale/
+    adb push translate_words_map_en /sdcard/Android/data/com.netease.yysls/files/LocalData/Patch/HD/oversea/v2/locale/
+    adb push translate_words_map_en_diff /sdcard/Android/data/com.netease.yysls/files/LocalData/Patch/HD/oversea/v2/locale/
     ```
     Each should report `1 file pushed`. On *"No such file or directory"*, find your package folder
     with `adb shell ls /sdcard/Android/data/ | findstr netease` and adjust the path.
@@ -317,8 +342,9 @@ platform table above.
 
 Expected — every update (even hotfixes) restores the original files on the official launcher,
 Android and the China client (the latter is no longer maintained, so no new build will come).
-Reinstall the latest release, or on Windows let
-[WWM Patch Guard](#auto-reinstall--wwm-patch-guard-windows) do it automatically.
+Reinstall the latest release, or let WWM Patch Guard do it automatically
+([Windows](#auto-reinstall--wwm-patch-guard-windows),
+[Android, beta](#auto-reinstall--wwm-patch-guard-for-android-beta)).
 </details>
 
 <details>
