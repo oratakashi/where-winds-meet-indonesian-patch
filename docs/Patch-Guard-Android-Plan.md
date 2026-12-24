@@ -919,8 +919,12 @@ dibangun dengan `sh tools/build_guardd.sh`. Hasil uji di Tab A11+ (Android 17, d
   terjadwal, juga sesaat setelah game ditutup paksa. Proses seperti itu dianggap "game tertutup" hanya
   kalau puncak memorinya di bawah 200 MB (terukur 129 MB; game 380 MB) **dan** `dumpsys activity
   activities` memastikan game tidak punya activity. Selain itu tetap dianggap berjalan.
-- Belum diuji: bertahan semalaman, dan `reexec` di perangkat (butuh app terpasang; di CI Linux sudah ada
-  test-nya).
+- **Bertahan semalaman (24 Desember 2026):** proses yang sama hidup 9 jam 40 menit dengan CPU sekitar
+  0,2%, dan setelahnya masih memasang ulang file asli dalam 18 detik. Tablet tersambung ke USB saat
+  diperiksa dan baterainya tetap 80%, jadi bertahan dengan baterai saja (Doze penuh) belum terbukti.
+- Build setelah review PR 53 diuji ulang di tablet yang sama dengan hasil sama (pasang ulang 28 detik).
+- Belum diuji: semalaman tanpa USB, dan `reexec` di perangkat (butuh app terpasang; di CI Linux sudah
+  ada test-nya).
 
 Menguji tanpa app, dari folder `app/` di Git Bash (`export MSYS_NO_PATHCONV=1` dulu):
 
