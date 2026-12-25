@@ -18,7 +18,7 @@ fixed (`sh tools/parity_check.sh` shows it). `sh tools/wwm.sh toolchain` says wh
 
 - `translation_work/unique_strings.jsonl` — the unique strings: the original
   429,887 ordered by descending frequency (idx 0–429,886), then one block
-  appended per game update ([[Update-1]] … [[Update-4]]; current total in
+  appended per game update ([[Update-1]] … [[Update-5]]; current total in
   [[Current-Status]], idx ranges in [[Phase-Roadmap]]). Never regenerate it with
   `translation_work/build_unique.py` (that would renumber every idx); new
   strings are only ever appended by `sh tools/wwm.sh rebuild-unique`.

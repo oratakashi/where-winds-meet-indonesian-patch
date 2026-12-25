@@ -1,6 +1,6 @@
 # Current Status
 
-**Last updated: 2026-12-13 — session 162: Update-4B complete; every block is translated (game v2.5).** This is the single source of truth for "how
+**Last updated: 2026-12-25 — session 163: game v2.5.2 set up; Update-5 (Jiangnan) is the active block, next idx 784,807.** This is the single source of truth for "how
 far are we" — it gets overwritten each session, not appended to. For the
 full timeline, see [[Session-History]]; for the phase plan, see
 [[Phase-Roadmap]]; for the resume checklist, see [[Resume-Procedure]]; for the
@@ -19,11 +19,11 @@ fails a PR whose block is stale (`progress --check`).
 
 | Measure | Done | Total | % |
 | --- | ---: | ---: | ---: |
-| **Unique strings translated (all)** | **784,807** | **784,807** | **100.00%** |
+| **Unique strings translated (all)** | **784,807** | **792,814** | **98.99%** |
 | ↳ original corpus (Phases 0–17) | 429,887 | 429,887 | 100.00% |
-| ↳ game-update strings (Update-N) | 354,920 | 354,920 | 100.00% |
-| **In-game text coverage** — `translate_words_map_en` entries (`strings.jsonl`) | **1,031,315** | **1,031,315** | **100.00%** |
-| **In-game text coverage** — `translate_words_map_en_diff` entries (`strings_diff.jsonl`) | **322,736** | **322,736** | **100.00%** |
+| ↳ game-update strings (Update-N) | 354,920 | 362,927 | 97.79% |
+| **In-game text coverage** — `translate_words_map_en` entries (`strings.jsonl`) | **1,329,234** | **1,335,865** | **99.50%** |
+| **In-game text coverage** — `translate_words_map_en_diff` entries (`strings_diff.jsonl`) | **1,359** | **7,534** | **18.04%** |
 
 Unique strings = rows of `unique_strings.jsonl` with a translation in `locale/`. In-game coverage counts every entry of the dumped file whose text has a translation — higher than the unique share because the earliest phases hold the most frequent strings.
 
@@ -36,6 +36,7 @@ Unique strings = rows of `unique_strings.jsonl` with a translation in `locale/`.
 | **Qingzhou** (Update-2) | 461,704–535,918 | done | — | 74,215 / 74,215 | 100.00% |
 | **Hutuo** (Update-3) | 535,919–736,933 | done | — | 201,015 / 201,015 | 100.00% |
 | **Hangzhou** (Update-4) | 736,934–784,806 | done | — | 47,873 / 47,873 | 100.00% |
+| **Jiangnan** (Update-5) | 784,807–792,813 | not started | 784,807 | 0 / 8,007 | 0.00% |
 
 <!-- progress:end -->
 
@@ -70,8 +71,36 @@ in the `_diff` coverage row. See [[Update-3]] and [[Update-3H]].
 
 **Game v2.5 [Blossoms in Bloom]** (2026-12-10, session 160) added **Update-4A/4B**
 (idx 736,934–784,806, 47,873 strings, region Hangzhou). **Update-4A is complete (session 161,
-`locale/update4a.jsonl`) and Update-4B is complete (session 162, `locale/update4b.jsonl`)**, so
-nothing is left to translate until the next game update. See [[Update-4]], [[Update-4A]] and [[Update-4B]].
+`locale/update4a.jsonl`) and Update-4B is complete (session 162, `locale/update4b.jsonl`)**.
+See [[Update-4]], [[Update-4A]] and [[Update-4B]].
+
+**Game v2.5.2 [Blossoms in Bloom]** (2026-12-25, session 163) added **Update-5** (idx 784,807–792,813,
+8,007 strings, region Jiangnan), the **active block**: not started, next idx **784,807**, output
+`locale/update5.jsonl` (created by the first translation session). See [[Update-5]].
+
+## 2026-12-25 — Session 163: game v2.5.2 [Blossoms in Bloom] → Update-5 setup
+
+No translation in this session — migration only.
+
+| v2.5.2 file | Entries | Tombstones | Change vs v2.5 (2026-12-10) | Unique texts not yet in the dictionary |
+| --- | ---: | ---: | --- | ---: |
+| `translate_words_map_en` | 1,335,865 (5,220 blocks; v2.5: 1,031,315 / 4,030) | 0 | +306,981 keys, −2,431 keys, 23,086 values changed | 3,906 |
+| `translate_words_map_en_diff` | 8,212 (index total 1,336,919) | 678 | +6,218 keys, −323,129 keys, 1,957 values changed | 4,153 |
+| **Combined (deduplicated)** | | | | **8,007** (~0.96M characters) |
+
+- NetEase folded the v2.5 `_diff` into the base: 298,158 of the 306,981 new base keys and 21,818 of the
+  23,086 changed values equal the v2.5 `_diff`, which was already translated. The base therefore starts
+  at 99.50%. The new `_diff` is small (7,534 live entries) and almost all new text, hence 18.04%.
+- Same container v2 and same keystream as v2.5; no codec change and no new or removed file variant.
+- The launcher's folder did not move again (`LocalData\Patch\HD\oversea\v2\locale\`) and its installed files are
+  byte-identical to the ones in the repo. Steam also uses a `v2` folder: `Package\HD\oversea\v2\locale\`. The
+  owner's Steam copy was still on v2.5, so the v2.5.2 files are not checked on Steam or Android.
+- `rebuild-unique` appended **8,007** strings as idx 784,807–792,813 (old rows untouched);
+  `unique_strings.jsonl` is ~84.9 MB (GitHub rejects 100 MB).
+- Added **Update-5** (region Jiangnan) to `tools/profiles.json`; `release-patch.yml` names v2.5.2. The
+  dumps and file lists in CI are unchanged.
+
+Overall: 784,807 / 792,814 unique strings (98.99%), in-game coverage 99.50% (base) / 18.04% (`_diff`).
 
 ## 2026-12-10 — Session 160: game v2.5 [Blossoms in Bloom] → Update-4 setup
 
@@ -88,7 +117,7 @@ No translation in this session — migration only.
   (`.github/actions/wwm-keystream`).
 - **New folder** on the official launcher: `LocalData\Patch\HD\oversea\v2\locale\`. Patch Guard
   needs 0.7.2 for it. Android moved to `.../HD/oversea/v2/locale/` too (checked 2026-12-23, same files as on
-  PC). Steam is not checked on v2.5 yet.
+  PC). Steam: `Package\HD\oversea\v2\locale\` (checked 2026-12-25).
 - **In-game test** (official launcher): a small patch ("Continue" → "Lanjutkan", 907 entries) loaded
   and stayed installed across two launches. With the full patch, cutscene
   subtitles show in Indonesian too (the CN cutscene limitation does not apply to global).

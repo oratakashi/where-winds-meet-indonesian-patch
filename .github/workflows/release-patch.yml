@@ -3,7 +3,7 @@ name: release-patch
 # Membangun ulang file translate_words_map_* hasil terjemahan setiap push ke main,
 # lalu mempublikasikannya sebagai satu GitHub Release "rolling" (tag tetap: latest)
 # supaya pemain punya SATU link download yang selalu berisi build terbaru.
-# Target: game v2.5 [Blossoms in Bloom] — hanya translate_words_map_en + _diff
+# Target: game v2.5.2 [Blossoms in Bloom] — hanya translate_words_map_en + _diff
 # (__small/__small_diff sudah tidak dikirim NetEase sejak v2.3). v2.5 mengubah keduanya ke
 # container v2 (kamus terenkripsi): job build-patch butuh secret repo CN_KEYSTREAM_PASSPHRASE
 # untuk membuka cn/keystream_v2.bin.gpg (keystream yang sama dengan client CN).
@@ -375,20 +375,20 @@ jobs:
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           tag_name: latest
-          name: "Patch Terjemahan Indonesia — WWM v2.5 Blossoms in Bloom (build terbaru)"
+          name: "Patch Terjemahan Indonesia — WWM v2.5.2 Blossoms in Bloom (build terbaru)"
           make_latest: "true"
           target_commitish: ${{ github.sha }}
           body: |
             Build otomatis dari commit ${{ github.sha }} (${{ github.event.head_commit.timestamp }}).
 
-            **Untuk Where Winds Meet versi 2.5 [Blossoms in Bloom].** Download
+            **Untuk Where Winds Meet versi 2.5.2 [Blossoms in Bloom].** Download
             **`wwm-indonesian-patch.zip`** lalu ekstrak — isinya `translate_words_map_en` dan
             `translate_words_map_en_diff`. Salin ulang keduanya.
 
             > [!IMPORTANT]
-            > v2.5 mengganti format file dan, di launcher resmi, **memindahkan foldernya** ke
-            > `LocalData\Patch\HD\oversea\v2\locale\` (dulu `...\oversea\locale\`). Jangan pasang
-            > build ini di game versi 2.4. Teks baru v2.5 masih tampil dalam bahasa Inggris sampai
+            > Pasang build ini hanya di game versi 2.5.2. Sejak v2.5 folder di launcher resmi adalah
+            > `LocalData\Patch\HD\oversea\v2\locale\` (dulu `...\oversea\locale\`). Teks baru
+            > v2.5.2 (region Jiangnan) masih tampil dalam bahasa Inggris sampai
             > selesai diterjemahkan.
 
             Ini adalah build **terbaru dari `main`** (rolling release). File di release ini selalu

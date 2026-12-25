@@ -448,8 +448,9 @@ survived; it is only replaced by a Steam depot update.
 **Game v2.5 moved the folder on the official launcher** (checked on `wwm_lite`, 2026-12-10): base and
 `_diff` are in `LocalData\Patch\HD\oversea\v2\locale\`, and `HD\oversea\locale\` only keeps
 `patch_version.json`. A repacked v2 file loads and stays patched across launches. Android moved to
-`.../HD/oversea/v2/locale/` too (checked 2026-12-23; same files as on PC). Steam has not been
-checked on v2.5 yet; the paths in this section are the v2.4 ones.
+`.../HD/oversea/v2/locale/` too (checked 2026-12-23; same files as on PC). Steam moved
+to `Package\HD\oversea\v2\locale\` with its overlay in `LocalData\Patch\HD\oversea\v2\locale\` (checked
+2026-12-25 on a v2.5 install); the paths in this section are the v2.4 ones.
 
 **Practical implication**:
 

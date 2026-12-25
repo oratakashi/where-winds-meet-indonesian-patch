@@ -46,8 +46,9 @@
 
 ## Translation Progress
 
-The patch targets **game v2.5 [Blossoms in Bloom]** (2026-12-10) and all of its text is translated. Names and
-some game terms stay in English on purpose. Each new game update adds new text, which shows in English until it is
+The patch targets **game v2.5.2 [Blossoms in Bloom]** (2026-12-25). Everything up to v2.5 is translated; the
+text new in v2.5.2 (region Jiangnan) is still in English for now. Names and some game terms stay in English on purpose.
+Each new game update adds new text, which shows in English until it is
 translated (the China client is no longer maintained, so it keeps some Chinese).
 New releases are built automatically whenever translations are added.
 
@@ -62,7 +63,7 @@ No Python or tools needed — just copy two files into the game folder. WWM Patc
 on [Windows](#auto-reinstall--wwm-patch-guard-windows) and [Android (beta)](#auto-reinstall--wwm-patch-guard-for-android-beta).
 
 1. Download the patch for your client and extract the zip:
-   - Global: **[`wwm-indonesian-patch.zip`](../../releases/download/latest/wwm-indonesian-patch.zip)** — current target: game v2.5 [Blossoms in Bloom] (do not install it on game v2.4: the file format changed)
+   - Global: **[`wwm-indonesian-patch.zip`](../../releases/download/latest/wwm-indonesian-patch.zip)** — current target: game v2.5.2 [Blossoms in Bloom] (do not install it on an older game version)
    - China: **[`wwm-cn-indonesian-patch.zip`](../../releases/download/cn-latest/wwm-cn-indonesian-patch.zip)** — ⚠️ no longer maintained (last build only)
 2. Follow the steps for your platform below.
 
@@ -93,16 +94,15 @@ every supported way to install the patch, from download to the first Indonesian 
 ### Which platform works best?
 
 > [!IMPORTANT]
-> **Game v2.5 moved the locale folder on the official launcher and on Android** to
-> `LocalData\Patch\HD\oversea\v2\locale\` (it was `...\HD\oversea\locale\`). Steam has not
-> been checked on v2.5 yet: if the folder below has no `translate_words_map_en*` files, look for a
-> `v2` folder next to `locale`. Always copy into the folder that already holds those files.
+> **Game v2.5 moved the locale folder.** On the official launcher and on Android it is now
+> `LocalData\Patch\HD\oversea\v2\locale\` (it was `...\HD\oversea\locale\`), on Steam
+> `Package\HD\oversea\v2\locale\`. Always copy into the folder that already holds those files.
 
 | Platform | Locale folder | Full patch (`_diff` text) | After a game update |
 |---|---|---|---|
 | [PC — Official launcher](#pc--official-wwm-launcher) | `<InstallDir>\<variant>\LocalData\Patch\HD\oversea\v2\locale\` | ✅ Yes | Reinstall |
 | [Android](#android) | `Android/data/com.netease.yysls/files/LocalData/Patch/HD/oversea/v2/locale/` | ✅ Yes | Reinstall |
-| [PC — Steam](#pc--steam) | `<SteamLibrary>\steamapps\common\Where Winds Meet\Package\HD\oversea\locale\` | ⚠️ Partial — `_diff` text stays English | Usually survives; reinstall after a Steam update |
+| [PC — Steam](#pc--steam) | `<SteamLibrary>\steamapps\common\Where Winds Meet\Package\HD\oversea\v2\locale\` | ⚠️ Partial — `_diff` text stays English | Usually survives; reinstall after a Steam update |
 | [PC — China client](#pc--china-client-燕云十六声) ⚠️ unmaintained | `<InstallDir>\yysls_fast\LocalData\Patch\HD\v2\locale\` | ✅ Yes (except cutscene subtitles) | Reinstall |
 
 ### Auto-reinstall — WWM Patch Guard (Windows)
@@ -112,7 +112,7 @@ every supported way to install the patch, from download to the first Indonesian 
 Game updates and in-game hot-patches put the original files back, sometimes without the launcher
 showing any update. **WWM Patch Guard** is a small tray app that watches the game's locale folder
 and puts the patch back by itself. It is built for the **official launcher (global)** and also
-guards a **Steam** install — there only the `Package\HD\oversea\locale` folder, since Steam's
+guards a **Steam** install — there only the `Package\HD\oversea\v2\locale` folder, since Steam's
 in-game patcher re-downloads the `LocalData\Patch` overlay on every launch. The China client can't be
 guarded any more: its frozen `cn-latest` release is not signed, and Patch Guard only reads signed releases.
 
@@ -289,7 +289,7 @@ To restore the originals, repeat step 10 with the files from `backup\locale\`.
 > ▶ **Video walkthrough:** [Installing the patch on Steam](https://youtu.be/FeVPKZ69nW4)
 
 1. In Steam, right-click **Where Winds Meet** → **Manage → Browse Local Files**.
-2. Open `Package\HD\oversea\locale\`.
+2. Open `Package\HD\oversea\v2\locale\` (before v2.5: `Package\HD\oversea\locale\`).
 3. Back up `translate_words_map_en` and `translate_words_map_en_diff`, then extract the ZIP here
    and overwrite them.
 4. Launch the game and set **Settings → Language → Game Language = English**.
@@ -351,7 +351,7 @@ The China client is the exception: keep it on Chinese.
 <summary><b>Some text is still in English (or Chinese). Is the patch broken?</b></summary>
 
 No. Names and some game terms stay in English on purpose, every new game update adds text that still has to be
-translated, and on Steam the `_diff` layer (most of the text new in v2.5) is restored on every launch. Check [Translation Progress](#translation-progress) and the
+translated, and on Steam the `_diff` layer (part of the text new in v2.5.2) is restored on every launch. Check [Translation Progress](#translation-progress) and the
 platform table above.
 </details>
 

@@ -56,7 +56,7 @@ translate_words_map_en  <──patch──────────────�
 
 - **Steam**
   ```
-  <SteamLibrary>\steamapps\common\Where Winds Meet\Package\HD\oversea\locale\translate_words_map_en
+  <SteamLibrary>\steamapps\common\Where Winds Meet\Package\HD\oversea\v2\locale\translate_words_map_en
   ```
 - **Official NetEase launcher** (`<variant>` is the downloaded game folder, e.g. `wwm_lite`)
   ```
@@ -281,7 +281,7 @@ cargo packager --release --formats nsis  # release exe + NSIS installer
 Installed games are found by `locations.rs`: Steam through the registry (`SteamPath`) →
 `steamapps\libraryfolders.vdf` → `appmanifest_3564740.acf`, the NetEase launchers through their
 uninstall entries (`wwm_launcher_uninstall`, `yysls_launcher_uninstall`). A Steam install is
-guarded in `Package\HD\oversea\locale` only. The guard rules live in `app/crates/guard-core` (shared with
+guarded in `Package\HD\oversea\v2\locale` only. The guard rules live in `app/crates/guard-core` (shared with
 the [Android version](#patch-guard-for-android-android)), the background engine in `app/src/core/` (no UI code); `shell/` is the tray, single instance and autostart; `fluent/` the WinUI-style controls;
 the window is a navigation pane plus one file per page in `pages/` (Home, Settings, History). The
 history is kept in `history.json`.

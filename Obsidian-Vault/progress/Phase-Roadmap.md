@@ -11,7 +11,8 @@ session-by-session timeline, see [[Session-History]].
 The original 429,887 unique strings (461,704 after [[Update-1]], 534,257
 after [[Update-2]] for game v2.3, 535,919 after the v2.3 hotfix, 733,662
 after [[Update-3]] for game v2.4, 736,934 after the additional v2.4
-update, 784,807 after [[Update-4]] for game v2.5) are too
+update, 784,807 after [[Update-4]] for game v2.5, 792,814 after [[Update-5]]
+for game v2.5.2) are too
 much for one session (even several small ones). To keep each session light and the output careful (not just
 haphazard translation), the work is split into **phases** based on `idx`
 ranges in `translation_work/unique_strings.jsonl` (already sorted by
@@ -56,6 +57,7 @@ for at the start of each session (see [[Current-Status]] §Batch size).
 | Update-3H (done, v2.4 additional update) | 733,662 – 736,933 | 3,272 | additional (`_diff` only) | — | — | `locale/update3h.jsonl` |
 | Update-4A (done) | 736,934 – 766,933 | 30,000 | additional (v2.5) | — | — | `locale/update4a.jsonl` |
 | Update-4B (done) | 766,934 – 784,806 | 17,873 | additional (v2.5) | — | — | `locale/update4b.jsonl` |
+| **Update-5 (active)** | 784,807 – 792,813 | 8,007 | additional (v2.5.2) | — | — | `locale/update5.jsonl` |
 
 \* Percentage of the 963,050 total lines in the pre-update `strings.jsonl`,
 based on its frequency distribution. Figures from Phase 2 onward are rough
@@ -68,7 +70,8 @@ the matched share; 2026-09-24: 64.2% of the base file's 826,388 entries;
 both; 2026-11-13, game v2.4 before any Update-3 work: 76.86% of 1,116,561 base
 entries and 95.35% of 333,110 live `_diff` entries; 2026-11-26, additional v2.4
 update before any Update-3H work: 100% of the base and 97.62% of 340,001 live
-`_diff` entries).
+`_diff` entries; 2026-12-25, game v2.5.2 before any Update-5 work: 99.50% of
+1,335,865 base entries and 18.04% of 7,534 live `_diff` entries).
 
 **Update-1** (formerly labeled "Phase 9") was added on 2026-09-16 after a
 game update — it is not part of the original 429,887 unique strings.
@@ -122,6 +125,11 @@ container v2. The base shrank to 1,031,315 entries and absorbed most of the v2.4
 `_diff` (325,123 entries) holds nearly all the new text. `rebuild-unique` appended **47,873** strings
 as idx 736,934–784,806, split into **Update-4A** (30,000) and **Update-4B** (17,873). Before any
 Update-4 work: 99.88% (base) / 71.21% (`_diff`). See [[Update-4]].
+
+**Update-5** (2026-12-25) is **game v2.5.2 [Blossoms in Bloom]** (region Jiangnan). The base grew to
+1,335,865 entries by absorbing the v2.5 `_diff`; the new `_diff` has only 8,212 entries. `rebuild-unique`
+appended **8,007** strings as idx 784,807–792,813, one block. Before any Update-5 work: 99.50% (base) /
+18.04% (`_diff`). See [[Update-5]].
 
 **Naming convention going forward:** a game-update string batch (appended by
 `rebuild_unique_strings.py`, always a disjoint idx block above the current
