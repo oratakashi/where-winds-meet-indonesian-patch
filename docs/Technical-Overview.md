@@ -25,9 +25,10 @@ its known limitations. This is a summary; the exhaustive reverse-engineered spec
 | **In-place value editing** | Supported | Preserves control bytes, slot indices and hash structures |
 | **Arbitrary key insertion** | Unsupported | Requires reversing the proprietary 64-bit hash derivation |
 
-**Snapshot.** Entry counts change with every game update. The current target, **game v2.5
-[Blossoms in Bloom]** (December 2026), has **1,031,315 entries across 4,030 blocks** in the
-primary map plus a `_diff` with 325,123 entries (2,387 tombstones), both in container v2. v2.4 had
+**Snapshot.** Entry counts change with every game update. The current target, **game v2.5.2
+[Blossoms in Bloom]** (2026-12-25), has **1,335,865 entries across 5,220 blocks** in the
+primary map plus a `_diff` with 8,212 entries (678 tombstones), both in container v2. v2.5 had
+1,031,315 entries across 4,030 blocks and a 325,123-entry `_diff`. v2.4 had
 1,116,561 entries across 4,363 blocks and a 334,882-entry `_diff`, with no `__small`
 tables. The v2.3 hotfix had 1,122,784 entries across 4,387 blocks and a 12,934-entry `_diff`. The
 September 2026 (v2.2) release had 826,388 entries across 3,230 blocks, a sparse `_diff` (212,117
@@ -126,10 +127,10 @@ an absolute offset from the block or string-blob start produces corrupted, overl
 
 The game keeps two copies of `translate_words_map_en_diff`:
 
-- `Package\HD\oversea\locale\` — never re-verified on Steam.
+- `Package\HD\oversea\locale\` (`oversea\v2\locale\` since v2.5) — never re-verified on Steam.
 - `LocalData\Patch\HD\oversea\locale\` — the overlay the game actually loads for the `_diff` layer.
   **Since v2.5 the official launcher uses `LocalData\Patch\HD\oversea\v2\locale\`** for the base and
-  `_diff`, and Android the same folder under `Android/data` (Steam on v2.5: not checked yet).
+  `_diff`, and Android the same folder under `Android/data` (Steam: `Package\HD\oversea\v2\locale\`, checked 2026-12-25).
 
 | Client | Normal launch | Game update (incl. hotfixes) |
 |---|---|---|

@@ -2012,3 +2012,12 @@ subagents at the owner's request. QA 0 findings. Every block of the dictionary i
 Overall: 784,807 / 784,807 unique strings (100.00%), in-game coverage 100.00% (base) / 100.00% (`_diff`).
 
 See [[Update-4B]].
+
+
+## 2026-12-25 — Session 163: game v2.5.2 [Blossoms in Bloom] → Update-5 setup
+
+No translation — migration only. The base grew to 1,335,865 entries (+306,981 / −2,431 keys, 23,086 values changed) by absorbing the v2.5 `_diff`; the new `_diff` has 8,212 entries, 678 tombstones. Same keystream, same file variants. `rebuild-unique` appended **8,007** strings as idx 784,807–792,813 = **Update-5** (region Jiangnan).
+
+Overall: 784,807 / 792,814 unique strings (98.99%), in-game coverage 99.50% (base) / 18.04% (`_diff`).
+
+See [[Update-5]].

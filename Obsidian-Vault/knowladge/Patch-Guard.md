@@ -37,8 +37,8 @@ Game v2.5 (2026-12-10) moved the launcher's locale files from `oversea\locale` t
   those put a missing file back when its folder still exists, which would leave stale files there.
 - "Berhenti menjaga" queued for the old folder applies to the new one; a queued force install
   does not (the user confirmed it for another file).
-- **Steam:** the `LocalData` overlay is never guarded, old or v2. `Package\HD\oversea\v2\locale` is
-  a guess (Steam was not checked on v2.5 when 0.7.2 was written) and only used when it holds the
+- **Steam:** the `LocalData` overlay is never guarded, old or v2. `Package\HD\oversea\v2\locale` was
+  a guess in 0.7.2, confirmed on a v2.5 Steam install (2026-12-25), and is only used when it holds the
   files.
 
 Rules (`crates/guard-core/src/guard.rs`, unit-tested):
