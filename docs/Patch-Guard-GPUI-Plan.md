@@ -1,6 +1,7 @@
 # Plan: WWM Patch Guard — Tauri → GPUI
 
-Status: **diimplementasikan di branch `gpui-port`** (dibuat dan dikerjakan 2026-11-22). Target rilis: Patch Guard **v0.4.0**.
+Status: **selesai dan dirilis di Patch Guard v0.4.0** (dikerjakan 2026-11-22). Ringkasan yang berlaku sekarang ada di
+[halaman vault](../Obsidian-Vault/knowladge/Patch-Guard.md); plan ini menyimpan alasan dan keadaan saat port dikerjakan.
 Lihat bagian "Hasil implementasi" di akhir dokumen untuk apa yang sudah diuji dan apa yang belum.
 
 ## Tujuan

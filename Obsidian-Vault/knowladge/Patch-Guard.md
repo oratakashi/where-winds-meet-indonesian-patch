@@ -15,7 +15,7 @@ releases carry), [[Patch-Guard-Android]] (the Android version). Developer quick 
 | --- | --- | --- |
 | Official launcher (global, `wwm_lite`) | `LocalData\Patch\HD\oversea\v2\locale` (game v2.5+), `LocalData\Patch\HD\oversea\locale` before | The patch holds here between updates; every server update restores the originals (whole `pkg_en` re-hashed). |
 | Steam | `Package\HD\oversea\locale` **only** (or `Package\HD\oversea\v2\locale` if that is where the files are) | Steam's in-game patcher re-downloads the `LocalData\Patch` overlay on every launch. `Package\…` is only replaced by a Steam depot update. |
-| China client (frozen) | `LocalData\Patch\HD\v2\locale` | Only while its originals still match the frozen `cn-latest` release. |
+| China client (frozen) | `LocalData\Patch\HD\v2\locale` | Not working now: `cn-latest` has no signed manifest (see "Signing"). With one, only while the originals still match that release. |
 
 `core/locations.rs` finds installs: Steam via registry `SteamPath` → `libraryfolders.vdf` →
 `appmanifest_3564740.acf`; the NetEase launchers via their uninstall registry entries.
@@ -141,7 +141,7 @@ the installer, its `.sig` and `patch-guard-update.json(.sig)` from the previous 
   There is deliberately **no expiry date**: `cn-latest` is frozen and app releases can be months
   apart, so an expiring signature would break working installs; the player's clock is not used
   either (a wrong clock must not block the guard).
-- `cn-latest` has **no `manifest.json.sig`** (last built 2026-10-21, before signing): v0.5+ cannot
+- `cn-latest` has **no `manifest.json.sig`** (last built 2026-11-22, unsigned): v0.5+ cannot
   read it. Dispatch `release-patch-cn.yml` once if CN guarding should work again.
 - **Rotation (planned)**: (1) every shipped build already trusts the backup key; (2) generate a new
   backup pair, put its `.pub` in `app/signing/` as the new backup and the old backup as active,
@@ -390,8 +390,8 @@ UI thread blocked on a mutex the guard thread held across a slow disk write. Rul
 | 0.5.0 | Self-update (VS Code style) and minisign signatures; unsigned manifests are rejected |
 | 0.6.0 | Indonesian/English UI; short error TTL, signature retry, cache re-verification; failed self-updates are reported |
 | 0.6.1 | Update helper takes no paths and re-verifies the signed update before installing; signatures bound to their file name, manifest anti-rollback, active + backup key; installing on quit/start is opt-in (`auto_install_app`); CI signs in a separate `sign` job (environment `release`) |
-| 0.6.3 | Bugs: Berhenti menjaga restores the folder first and drops its backups, a broken `config.json` is kept as `.bad` and reported, durable JSON saves, leftover temp copies removed, a helper that cannot start is not retried every start, SID in the single-instance names |
 | 0.6.2 | Background cost: no copying over a locked game file (backoff instead), hashes kept across restarts, 30 s delay at autostart, background thread priority, quiet polls, offline backoff |
+| 0.6.3 | Bugs: Berhenti menjaga restores the folder first and drops its backups, a broken `config.json` is kept as `.bad` and reported, durable JSON saves, leftover temp copies removed, a helper that cannot start is not retried every start, SID in the single-instance names |
 | 0.6.4 | Dependency security: transitive `url` 2.5.8 → 2.5.9 (RUSTSEC-2026-0592, unbounded recursion in `Url::origin()` on nested `blob:` URLs); `cargo audit` in CI |
 | 0.7.0 | Download / install progress: Home **Aktivitas** card with a status line per patch and app update (`Mengunduh 25%`, `Memverifikasi`, `Memasang`, `Selesai`) |
 | 0.7.1 | Responsiveness while patching: disk writes off the locks (persist thread), rationed progress refreshes, hashes computed while downloading/extracting, normal I/O priority for user-requested passes |

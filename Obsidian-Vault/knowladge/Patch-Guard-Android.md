@@ -12,6 +12,7 @@ plans (Indonesian):
 | `docs/Patch-Guard-Android-Legacy-Plan.md` | Android 7–10 without ADB, and its test results |
 | `docs/Patch-Guard-Android-Onboarding-Plan.md` | The setup pages and their pictures |
 | `README.md` → "WWM Patch Guard for Android (beta)" | Steps for players |
+| [Video tutorial](https://youtu.be/SxHu-j5SL9Q) (Indonesian, 2026-12-24) | The same steps on screen |
 
 ## Two parts
 

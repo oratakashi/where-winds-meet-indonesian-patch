@@ -46,9 +46,9 @@
 
 ## Translation Progress
 
-The patch targets **game v2.5 [Blossoms in Bloom]** (2026-12-10). Everything up to v2.4 is translated; the
-47,873 strings new in v2.5 are being translated and show in English until then. Each new game update adds new text,
-which shows in English until it is translated (the China client is no longer maintained, so it keeps some Chinese).
+The patch targets **game v2.5 [Blossoms in Bloom]** (2026-12-10) and all of its text is translated. Names and
+some game terms stay in English on purpose. Each new game update adds new text, which shows in English until it is
+translated (the China client is no longer maintained, so it keeps some Chinese).
 New releases are built automatically whenever translations are added.
 
 - **Global client:** [`Current-Status.md`](Obsidian-Vault/progress/Current-Status.md)
@@ -83,11 +83,12 @@ every supported way to install the patch, from download to the first Indonesian 
 | 🛡️ **WWM Patch Guard** (Windows) | [▶ Watch on YouTube](https://youtu.be/wc1SCwodB0Q) | The easiest option — install once and the patch keeps itself in place after game updates |
 | 🖥️ **PC — Official launcher** | [▶ Watch on YouTube](https://youtu.be/8Aame524aJU) | A manual install on the NetEase launcher, with full text coverage |
 | 🎮 **PC — Steam** | [▶ Watch on YouTube](https://youtu.be/FeVPKZ69nW4) | A manual install on the Steam build |
-| 📱 **Android** | [▶ Watch on YouTube](https://youtu.be/YdXcBQAXvmg) | Installing on a phone or tablet |
+| 🛡️ **WWM Patch Guard** (Android, beta) | [▶ Watch on YouTube](https://youtu.be/SxHu-j5SL9Q) | The easiest option on a phone or tablet — the app installs the patch and puts it back after game updates |
+| 📱 **Android — manual** | [▶ Watch on YouTube](https://youtu.be/YdXcBQAXvmg) | Copying the files yourself on a phone or tablet |
 
 > [!TIP]
-> On Windows, start with the **WWM Patch Guard** video — it is the quickest setup and saves you
-> from reinstalling by hand after every update.
+> On Windows and Android, start with the **WWM Patch Guard** video — it is the quickest setup and
+> saves you from reinstalling by hand after every update.
 
 ### Which platform works best?
 
@@ -112,9 +113,8 @@ Game updates and in-game hot-patches put the original files back, sometimes with
 showing any update. **WWM Patch Guard** is a small tray app that watches the game's locale folder
 and puts the patch back by itself. It is built for the **official launcher (global)** and also
 guards a **Steam** install — there only the `Package\HD\oversea\locale` folder, since Steam's
-in-game patcher re-downloads the `LocalData\Patch` overlay on every launch. It can
-also guard a China client folder, as long as its original files still match the frozen
-`cn-latest` release.
+in-game patcher re-downloads the `LocalData\Patch` overlay on every launch. The China client can't be
+guarded any more: its frozen `cn-latest` release is not signed, and Patch Guard only reads signed releases.
 
 1. Download **[`wwm-patch-guard-setup.exe`](../../releases/download/latest/wwm-patch-guard-setup.exe)**
    (it sits next to the patch zip in the [`latest` release](../../releases/tag/latest)) and run it.
@@ -138,9 +138,10 @@ How it decides what to do:
 - Patch releases and app updates are **signed**; anything without a valid signature is ignored.
 
 **App updates:** a new Patch Guard version is downloaded in the background and verified. The Home
-page then shows **Restart sekarang** (also in the tray menu); if you don't click it, the update is
-installed when you quit Patch Guard or the next time it starts. You can turn this off under
-Settings → **Perbarui Patch Guard otomatis**, or check by hand with **Periksa update**.
+page then shows **Restart sekarang** (also in the tray menu), and the update is installed when you click it.
+To install it without asking, when you quit Patch Guard or the next time it starts, turn on
+Settings → **Pasang update Patch Guard otomatis** (off by default). To stop the background download, turn off
+**Perbarui Patch Guard otomatis**; **Periksa update** checks by hand.
 
 It only copies files — it does not touch the game process, memory or network traffic. It runs on
 Windows only: the official launcher and Steam (on Steam only the `Package` locale folder; the
@@ -148,6 +149,8 @@ Windows only: the official launcher and Steam (on Steam only the `Package` local
 tablets there is an Android version:
 
 ### Auto-reinstall — WWM Patch Guard for Android (beta)
+
+> ▶ **Video walkthrough:** [Installing the patch with WWM Patch Guard on Android](https://youtu.be/SxHu-j5SL9Q)
 
 > [!WARNING]
 > **Beta.** So far it has been tested on one tablet (Samsung Galaxy Tab A11+, Android 17) and one
@@ -172,7 +175,7 @@ if the game is open, it asks you to close it first. If the update changed those 
 patch release built for them, as on Windows.
 
 - **Android 11 and newer:** keep **USB debugging** on; turning it off stops the guard. After a restart of the
-  phone, open the app and tap **Sambungkan**, or allow the automatic connection in its settings.
+  phone, open the app and tap **Sambungkan**, or turn on **Sambungkan otomatis** in its settings (Android 13+).
 - **Android 7–10:** the guard starts by itself after a restart and shows a permanent notification. The patch
   comes back about two minutes after you leave the game. Without usage access, tap **Tutup game dan pasang**
   (*Close the game and install*) instead.
@@ -201,7 +204,7 @@ one. **To uninstall,** first use **Kembalikan file asli** in the settings if you
 
 ### Android
 
-> ▶ **Video walkthrough:** [Installing the patch on Android](https://youtu.be/YdXcBQAXvmg)
+> ▶ **Video walkthrough:** [Installing the patch on Android by hand](https://youtu.be/YdXcBQAXvmg)
 
 The locale folder is
 `Internal Storage/Android/data/com.netease.yysls/files/LocalData/Patch/HD/oversea/v2/locale/`
@@ -306,7 +309,7 @@ To restore the originals, repeat step 10 with the files from `backup\locale\`.
 > that move faster than the translation phases can follow. Use the global client instead.
 
 The China client had its own patch and release. Lines shared with the global game use the global
-translation; CN-only lines are still being translated.
+translation; the CN-only lines of its last supported version are translated too.
 
 1. Close the game **and** the launcher.
 2. Open `<InstallDir>\yysls_fast\LocalData\Patch\HD\v2\locale\` (e.g. `D:\yysls\yysls_fast\...`).
@@ -347,8 +350,8 @@ The China client is the exception: keep it on Chinese.
 <details>
 <summary><b>Some text is still in English (or Chinese). Is the patch broken?</b></summary>
 
-No. Text new in v2.5 is still being translated, every new game update adds more, and on Steam the `_diff`
-layer is restored on every launch. Check [Translation Progress](#translation-progress) and the
+No. Names and some game terms stay in English on purpose, every new game update adds text that still has to be
+translated, and on Steam the `_diff` layer (most of the text new in v2.5) is restored on every launch. Check [Translation Progress](#translation-progress) and the
 platform table above.
 </details>
 

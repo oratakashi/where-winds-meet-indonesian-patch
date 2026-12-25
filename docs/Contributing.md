@@ -11,6 +11,8 @@ Found a wrong, awkward or broken line in-game? Open an
 - where it appears (menu, quest, item, NPC dialogue),
 - your client (Steam, official launcher, Android; the China client is no longer maintained) and the patch release date.
 
+The same goes for problems with **WWM Patch Guard**: add its version, and on Android the phone model and Android version.
+
 ## Work on the code or translations
 
 1. Set up the toolkit: [Developer Guide](Developer-Guide.md#prerequisites).
@@ -27,6 +29,8 @@ Found a wrong, awkward or broken line in-game? Open an
    sh tools/wwm.sh progress --write
    ```
    CI runs the same checks on every PR that touches `locale/` (and `cn/` for the China client).
+   `progress` needs the [dictionary keystream](Developer-Guide.md#2-set-up-the-dictionary-keystream-game-v25),
+   which only the owner can hand out; without it, run just `qa`. CI also skips `progress` on PRs from forks.
 5. Changing the tooling? Every tool exists in Rust (`rust/`) **and** Python — change both, then run
    `cd rust && cargo test` and `sh tools/parity_check.sh` (CI's `rust-ci` does the same). See
    [Rust Toolchain](Rust-Toolchain.md).

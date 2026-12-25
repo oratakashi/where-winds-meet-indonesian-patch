@@ -16,11 +16,10 @@ fixed (`sh tools/parity_check.sh` shows it). `sh tools/wwm.sh toolchain` says wh
 
 ## How these files relate
 
-- `translation_work/unique_strings.jsonl` — 534,257 unique strings (idx
-  0–534,256): the original 429,887 ordered by descending frequency (idx
-  0–429,886), plus 31,817 appended after the 2026-09 update (idx
-  429,887–461,703 — see [[Update-1]]) and 72,553 appended for game v2.3
-  (idx 461,704–534,256 — see [[Update-2]]). Never regenerate it with
+- `translation_work/unique_strings.jsonl` — the unique strings: the original
+  429,887 ordered by descending frequency (idx 0–429,886), then one block
+  appended per game update ([[Update-1]] … [[Update-4]]; current total in
+  [[Current-Status]], idx ranges in [[Phase-Roadmap]]). Never regenerate it with
   `translation_work/build_unique.py` (that would renumber every idx); new
   strings are only ever appended by `sh tools/wwm.sh rebuild-unique`.
 - `locale/phase*.jsonl` / `locale/update*.jsonl` — translation output, append-only,
@@ -43,7 +42,7 @@ fixed (`sh tools/parity_check.sh` shows it). `sh tools/wwm.sh toolchain` says wh
    specific file under `knowladge/glossary/` (see [[Glossary]] for the
    index) when Quick-Reference doesn't cover a case in the batch, you need
    the reasoning/history behind a rule, or the term is on the "not yet
-   locked" list — don't open all nine topic files by default, that's the
+   locked" list — don't open all ten topic files by default, that's the
    overhead Quick-Reference exists to avoid.
 3. Check the last completed idx: `wc -l locale/phase{N}.jsonl` (if the file
    doesn't exist yet, this phase hasn't started — next idx = the phase's
@@ -149,7 +148,7 @@ the `TOKEN` constant in `tools/qa_check.py` (mirrored byte-for-byte in
 `rust/crates/wwm-tools/src/qa.rs`; change both together); don't write a separate one.
 
 Some placeholders are **not** caught by the `TOKEN` regex but must still be
-preserved character-for-character: `$VAR$`/`$P`/`$N`-style variables,
+preserved character-for-character: `$P`/`$N`-style variables,
 `@T[...]`/`@t[...]` date placeholders, `$link<...>^ID^$` link blocks, and
 literal duration shorthand outside of tags. See [[Placeholders-And-Formatting]]
 and the relevant `translation_logs/Phase-N` file for the full list — these
@@ -176,8 +175,8 @@ no longer shipped since game v2.3). For a single
 file, `expand` + `patch` does the same via an
 intermediate JSONL (and `patch` refuses a JSONL whose `h`
 doesn't match the target file, i.e. one dumped from another game version).
-Only the `Package\...` copy of the base file (and, up to v2.2, `__small`) stays patched
-in a live install — see [[Format-Spec]] §7.
+On the official launcher and Android every patched file holds until the next game update; on Steam
+only the `Package\...` copy of the base file does — see [[Format-Spec]] §7.
 
 See [[Phase-Roadmap]] for the reasoning behind picking a stopping point
 before 100% coverage is reached.
