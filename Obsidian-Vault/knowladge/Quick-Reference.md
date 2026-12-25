@@ -1,7 +1,7 @@
 # Quick Reference — Read This First
 
 Part of [[Glossary]]. A condensed cheat-sheet of the locked rules used most often, so a
-session can read **one file** instead of opening all nine files in `knowladge/glossary/`.
+session can read **one file** instead of opening all ten files in `knowladge/glossary/`.
 This covers the large majority of cases. Open a specific topic file only when: the case
 isn't covered here, you need the reasoning/history behind a rule, or the term is on the
 "not yet locked" list at the bottom.
@@ -124,8 +124,8 @@ parentheses (ordinary notes, not code) are translated structurally.
 ## 6. Placeholders & tokens — QA-critical, read before translating any `#`/`%`/`{`/`<`/`$`
 
 Baseline: every token must appear the same number of times as in the source (`tools/qa_check.py`'s
-`TOKEN` regex: `#[0-9a-fA-F]{6}|#[A-Za-z]|%[sd]|\{[^}]*\}|<[^>]*>` — hex is tried before the
-1-letter code). The check counts tokens, not their order, so moving a token to fit Indonesian word
+`TOKEN` regex: `#aabbcc` colors, `#X` codes, `%s`/`%d`, `{...}`, `<...>` and `$NAME$` / `$NAME:fmt$`
+variables; hex is tried before the 1-letter code). The check counts tokens, not their order, so moving a token to fit Indonesian word
 order is fine. Validate a batch with `sh tools/wwm.sh qa --locale locale/phaseN.jsonl`.
 
 - `<...>` tag rules (four distinct cases):
@@ -150,7 +150,7 @@ order is fine. Validate a batch with `sh tools/wwm.sh qa --locale locale/phaseN.
   `Nd`(days)→`Nh`, `Ns`→`Nd`, `%sh`→`%sj`, `%dm%ds`→`%dm%dd` (minutes `m` untouched),
   `{}s`→`{}d` — same `s`→`d`(hari)/`h`→`j`(jam) shorthand wherever it appears, including
   inside color tags or attached to a `{}`/`%s` placeholder.
-- Untagged placeholders, preserve exactly regardless: `$STEADY_MIN_...$`, `$P`, `$N`,
+- Placeholders the check does not see, preserve exactly regardless: `$P`, `$N`,
   `$link<text>^ID^$` (opaque, everything inside preserved as one unit), `$S...$E` (content
   inside IS translated, only the `$S`/`$E` markers stay), `@T[...]` (runtime date, preserve
   character-for-character).

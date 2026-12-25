@@ -234,8 +234,7 @@ skipped before (Phase 7–17 logs were missing and had to be reconstructed retro
 history on 2026-09-26) — don't let it happen again.
 
 Local sessions are enforced by two hooks as well:
-- `.Codex/settings.json` registers a **Stop hook** (`sh tools/wwm.sh hook stop` → Rust `wwm hook stop`, or
-  `tools/hooks/claude_stop_check.py` when the binary is missing/stale; it never builds): if
+- `.codex/hooks.json` registers a **Stop hook** (`tools/hooks/claude_stop_check.py`; it never builds): if
   `locale/` has uncommitted changes and the progress block is stale, Codex is blocked from ending
   the turn until it runs `progress --write` and reports the overall line.
 - `.githooks/pre-commit` runs `tools/wwm.sh qa --locale` + `progress --check` on any commit that

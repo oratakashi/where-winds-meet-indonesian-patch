@@ -268,7 +268,8 @@ differ (a JSONL dumped from another game version), and also refuses a
 **Game v2.5 moved the folder** (official launcher, checked 2026-12-10): the base and `_diff` are now
 in `LocalData\Patch\HD\oversea\v2\locale\`; the old `HD\oversea\locale\` only keeps
 `patch_version.json`. Repacked v2 files were loaded by the client and stayed patched across two
-launches. Steam and Android have not been checked on v2.5. The paths below are the v2.4 ones.
+launches. Android moved to `.../HD/oversea/v2/locale/` too (checked 2026-12-23, same files as on PC). Steam has
+not been checked on v2.5. The paths below are the v2.4 ones.
 
 Not a format property, but it decides which patched files are useful:
 

@@ -9,6 +9,8 @@ follow the [installation guide in the README](../README.md#player-installation-g
 - [Daily Translation Workflow (Cheat Sheet)](#daily-translation-workflow-cheat-sheet)
 - [Handling Game Updates & File Variants](#handling-game-updates--file-variants)
 - [China Client (`--profile cn`)](#china-client---profile-cn)
+- [WWM Patch Guard (`app/`)](#wwm-patch-guard-app)
+- [Patch Guard for Android (`android/`)](#patch-guard-for-android-android)
 - [Repository Structure](#repository-structure)
 
 Related: [Rust Toolchain](Rust-Toolchain.md) · [Technical Overview](Technical-Overview.md) · [Translation Guidelines](Translation-Guidelines.md) ·
@@ -285,15 +287,17 @@ the window is a navigation pane plus one file per page in `pages/` (Home, Settin
 history is kept in `history.json`.
 
 Since v0.5 it updates itself (`core/update.rs`): it downloads a newer installer from the `latest`
-release in the background, verifies it, and installs it when the user clicks **Restart sekarang**,
-quits from the tray, or starts again. Every release file it trusts is signed with minisign:
+release in the background, verifies it, and installs it when the user clicks **Restart sekarang**
+(on quit or the next start only with the opt-in `auto_install_app`). Every release file it trusts is signed with minisign:
 `manifest.json.sig` (unsigned manifests are rejected), `wwm-patch-guard-setup.exe.sig` and
-`patch-guard-update.json(.sig)`. The public key is `app/signing/patch-guard.pub`. CI signs with the
+`patch-guard-update.json(.sig)`. The trusted public keys are `app/signing/patch-guard.pub` (active) and
+`patch-guard-backup.pub` (backup). CI signs with the
 secrets `PATCH_GUARD_SIGN_KEY` / `PATCH_GUARD_SIGN_KEY_PASSWORD` (the latter optional, unset when the key has no password).
 
-To try it without touching a real install, set `WWM_PATCH_GUARD_BASE_URL` to a local server that
+To try it without touching a real install, use a debug build (release builds ignore these variables) and
+set `WWM_PATCH_GUARD_BASE_URL` to a local server that
 serves `<url>/latest/manifest.json` + `manifest.json.sig` plus the release zip it names
-(`archive.name`), `WWM_PATCH_GUARD_DATA_DIR` to a scratch folder, and (debug builds only)
+(`archive.name`), `WWM_PATCH_GUARD_DATA_DIR` to a scratch folder, and
 `WWM_PATCH_GUARD_PUBKEY` to a test key's public key. Releasing: bump the version in
 `app/Cargo.toml` and push to main. When `app/` changed, `release-patch.yml` rebuilds the
 installer, signs it, writes `patch-guard-update.json` and attaches them to the `latest` release;
@@ -346,8 +350,9 @@ signing key and what is not tested yet:
 ├── cn/                              # China client: binaries, locale/, tools/, overrides.jsonl
 ├── Obsidian-Vault/                  # Documentation, glossary, progress and session logs
 ├── docs/                            # Developer, technical and contributor docs (this folder)
-├── .github/workflows/               # QA + rolling release builds (global and CN), rust-ci (tests + parity)
+├── .github/workflows/               # QA + rolling releases (global and CN), rust-ci, app-ci, android-ci, dependency-audit
 ├── .github/actions/wwm-toolchain/   # CI: pick Rust or Python, cache the `wwm` binary, Python fallback
+├── .github/actions/wwm-keystream/   # CI: decrypt the container v2 keystream
 ├── .githooks/pre-commit             # QA + progress check on translation commits
 ├── requirements.txt                 # zstandard (Python failsafe)
 └── LICENSE                          # GNU GPL v3

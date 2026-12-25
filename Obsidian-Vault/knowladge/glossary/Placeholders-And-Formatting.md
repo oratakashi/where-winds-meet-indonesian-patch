@@ -6,10 +6,10 @@ Read this file before translating anything containing `#`, `%`, `{`, `<`, or `$`
 
 ## The baseline rule
 
-Format/placeholder tokens (`{0}`, `{}`, `%s`, `%d`, `#E`, `#aabbcc`, `#X`, `<...>`) must be
+Format/placeholder tokens (`{0}`, `{}`, `%s`, `%d`, `#E`, `#aabbcc`, `#X`, `<...>`, `$NAME:fmt$`) must be
 preserved exactly, same count as the source (order may change to fit Indonesian word order —
 the check compares token counts, not positions). This is automatically checked by
-`tools/qa_check.py`'s `TOKEN` regex: `#[0-9a-fA-F]{6}|#[A-Za-z]|%[sd]|\{[^}]*\}|<[^>]*>`, both
+the `TOKEN` regex in `tools/qa_check.py` (the only copy to trust), both
 by `--locale` mode (per batch, against `unique_strings.jsonl`) and by the dump-vs-dump mode.
 
 The 6-digit hex alternative is tried **before** the 1-letter code on purpose. Until 2026-09-24
@@ -92,8 +92,8 @@ consistently:
 
 ## Untagged placeholders (not caught by the `TOKEN` regex — preserve exactly anyway)
 
-- `$STEADY_MIN_PRO_ATK_C:.1f$`, `$P`, `$N`, and literals like `Xd, Xh` — runtime
-  substitution variables, not ordinary text. *(Phase 4)*
+- `$P`, `$N`, and literals like `Xd, Xh` — runtime substitution variables, not ordinary text.
+  (`$STEADY_MIN_PRO_ATK_C:.1f$`-style variables are checked by `TOKEN` now.) *(Phase 4)*
 - **`$link<text>^ID^$`** — a special link placeholder; everything between `$link` and
   `^ID^$` (including any English text inside it) MUST be preserved 100% identical, treated
   as one opaque unit. *(Phase 5 closing / Phase 6 opening, idx 49000–50999)*

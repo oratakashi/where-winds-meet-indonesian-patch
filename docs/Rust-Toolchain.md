@@ -96,6 +96,9 @@ Every workflow that runs the tooling (`translation-qa`, `release-patch`, `transl
 
 On the Rust path the `strings.jsonl` / `strings_diff.jsonl` dump steps are skipped: `progress`,
 `rebuild-unique` and the CN bridge decode the tracked binaries in memory when a dump is missing.
+Since game v2.5 that needs the keystream, which
+[`.github/actions/wwm-keystream`](../.github/actions/wwm-keystream/action.yml) decrypts from a repo secret; PRs without
+the secret (forks, Dependabot) skip the progress check and the parity run.
 
 **Forcing Python for every run** (e.g. if a Rust bug is found): repository *Settings → Secrets and
 variables → Actions → Variables* → `WWM_TOOLCHAIN` = `python`. Delete the variable to go back to
