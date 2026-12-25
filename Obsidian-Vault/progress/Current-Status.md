@@ -1,6 +1,6 @@
 # Current Status
 
-**Last updated: 2026-12-25 — session 163: game v2.5.2 set up; Update-5 (Jiangnan) is the active block, next idx 784,807.** This is the single source of truth for "how
+**Last updated: 2026-12-25 — session 164: Update-5 (Jiangnan) translated; all blocks are at 100%, no active block.** This is the single source of truth for "how
 far are we" — it gets overwritten each session, not appended to. For the
 full timeline, see [[Session-History]]; for the phase plan, see
 [[Phase-Roadmap]]; for the resume checklist, see [[Resume-Procedure]]; for the
@@ -19,11 +19,11 @@ fails a PR whose block is stale (`progress --check`).
 
 | Measure | Done | Total | % |
 | --- | ---: | ---: | ---: |
-| **Unique strings translated (all)** | **784,807** | **792,814** | **98.99%** |
+| **Unique strings translated (all)** | **792,814** | **792,814** | **100.00%** |
 | ↳ original corpus (Phases 0–17) | 429,887 | 429,887 | 100.00% |
-| ↳ game-update strings (Update-N) | 354,920 | 362,927 | 97.79% |
-| **In-game text coverage** — `translate_words_map_en` entries (`strings.jsonl`) | **1,329,234** | **1,335,865** | **99.50%** |
-| **In-game text coverage** — `translate_words_map_en_diff` entries (`strings_diff.jsonl`) | **1,359** | **7,534** | **18.04%** |
+| ↳ game-update strings (Update-N) | 362,927 | 362,927 | 100.00% |
+| **In-game text coverage** — `translate_words_map_en` entries (`strings.jsonl`) | **1,335,865** | **1,335,865** | **100.00%** |
+| **In-game text coverage** — `translate_words_map_en_diff` entries (`strings_diff.jsonl`) | **7,534** | **7,534** | **100.00%** |
 
 Unique strings = rows of `unique_strings.jsonl` with a translation in `locale/`. In-game coverage counts every entry of the dumped file whose text has a translation — higher than the unique share because the earliest phases hold the most frequent strings.
 
@@ -36,7 +36,7 @@ Unique strings = rows of `unique_strings.jsonl` with a translation in `locale/`.
 | **Qingzhou** (Update-2) | 461,704–535,918 | done | — | 74,215 / 74,215 | 100.00% |
 | **Hutuo** (Update-3) | 535,919–736,933 | done | — | 201,015 / 201,015 | 100.00% |
 | **Hangzhou** (Update-4) | 736,934–784,806 | done | — | 47,873 / 47,873 | 100.00% |
-| **Jiangnan** (Update-5) | 784,807–792,813 | not started | 784,807 | 0 / 8,007 | 0.00% |
+| **Jiangnan** (Update-5) | 784,807–792,813 | done | — | 8,007 / 8,007 | 100.00% |
 
 <!-- progress:end -->
 
@@ -75,8 +75,8 @@ in the `_diff` coverage row. See [[Update-3]] and [[Update-3H]].
 See [[Update-4]], [[Update-4A]] and [[Update-4B]].
 
 **Game v2.5.2 [Blossoms in Bloom]** (2026-12-25, session 163) added **Update-5** (idx 784,807–792,813,
-8,007 strings, region Jiangnan), the **active block**: not started, next idx **784,807**, output
-`locale/update5.jsonl` (created by the first translation session). See [[Update-5]].
+8,007 strings, region Jiangnan). **Update-5 is complete (session 164, `locale/update5.jsonl`)**, so every block of
+the dictionary is at 100% and so is the in-game coverage of `translate_words_map_en` and `_diff`. See [[Update-5]].
 
 ## 2026-12-25 — Session 163: game v2.5.2 [Blossoms in Bloom] → Update-5 setup
 

@@ -57,7 +57,7 @@ for at the start of each session (see [[Current-Status]] §Batch size).
 | Update-3H (done, v2.4 additional update) | 733,662 – 736,933 | 3,272 | additional (`_diff` only) | — | — | `locale/update3h.jsonl` |
 | Update-4A (done) | 736,934 – 766,933 | 30,000 | additional (v2.5) | — | — | `locale/update4a.jsonl` |
 | Update-4B (done) | 766,934 – 784,806 | 17,873 | additional (v2.5) | — | — | `locale/update4b.jsonl` |
-| **Update-5 (active)** | 784,807 – 792,813 | 8,007 | additional (v2.5.2) | — | — | `locale/update5.jsonl` |
+| Update-5 (done) | 784,807 – 792,813 | 8,007 | additional (v2.5.2) | — | — | `locale/update5.jsonl` |
 
 \* Percentage of the 963,050 total lines in the pre-update `strings.jsonl`,
 based on its frequency distribution. Figures from Phase 2 onward are rough

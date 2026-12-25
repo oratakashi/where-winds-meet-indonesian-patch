@@ -9,6 +9,10 @@ see [[Current-Status]].
 
 
 
+## 2026-12-25 — Session 164: Update-5 (idx 784,807–792,813)
+
+Translated the whole Update-5 block (8,007 rows) with 10 parallel subagents (owner's request), merged in idx order into `locale/update5.jsonl` and unified a few terms. `qa --locale "locale/*.jsonl"` clean (0 PROMPT_LEAK / MARKUP / EMPTY on 792,814 rows). Overall: 792,814 / 792,814 unique strings (100.00%), in-game coverage 100.00% (base) / 100.00% (`_diff`). Details: [[Update-5]].
+
 ## 2026-11-26 — Session 159: Update-3H (idx 733,662–736,933)
 
 Translated the whole Update-3H block (3,272 rows): 63 number-only variants filled automatically from existing translations, 3,209 by 6 parallel subagents (user-authorized). Merged in idx order into `locale/update3h.jsonl`; gear labels and recurring terms harmonised across chunks. `qa --locale "locale/*.jsonl"` clean (0 PROMPT_LEAK / MARKUP / EMPTY / IDX). Overall: 736,934 / 736,934 unique strings (100.00%), in-game coverage 100.00% (base) / 100.00% (`_diff`). Details: [[Update-3H]].

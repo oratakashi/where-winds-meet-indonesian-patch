@@ -20,8 +20,16 @@ block. See [[Phase-Roadmap]] for how it fits and [[Session-History]] for the tim
 
 ## Batches
 
-_None yet. Next idx: 784,807._
+- **idx 784,807–792,813** (8,007 rows, whole block) — 2026-12-25, session 164. Translated by 10
+  subagents (owner's request), merged and checked; QA 0 findings on all 792,814 locale rows.
+  7,450 rows changed; 557 kept verbatim (names, titles, developer labels).
 
 ## Decisions & notes
 
-_None yet._
+- "Tide Inquiry Ceremony" and "Physique" stay English ("fisik" also occurs for the latter in running
+  text, as in older blocks); "Postur Tubuh" was replaced.
+- Social-deduction mode (Game of Fates): role and faction names (Court, Assassin, Hunter, …) stay English.
+- The style prompt at idx 792804 stays English, like the leaked prompts in [[Update-4B]].
+- Idx 785967, 786020 and 786068 lack the closing `]` in the source; the effect text is translated and
+  the bracket stays missing.
+- Parallel chunks may still differ in small wording (e.g. "Senior Brother" vs "Kakak Seperguruan").
