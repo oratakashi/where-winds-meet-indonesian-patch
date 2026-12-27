@@ -1,21 +1,22 @@
 name: release-patch-cn
 
 # WWM China (燕云十六声): rebuild translate_words_map_zh_cn* with the Indonesian
-# translation on every relevant push to main and publish them as one rolling GitHub
+# translation on every push to main that touches cn/ and publish them as one rolling GitHub
 # Release (fixed tag: cn-latest), separate from the global release (tag: latest).
 #
-# A CN build depends on the global translation too: CN entries reuse it through the
-# keyHash/text bridge (tools/bridge.py), so global locale/ changes also trigger it.
+# CN entries also reuse the global translation through the keyHash/text bridge
+# (tools/bridge.py), but global-only changes do NOT trigger this; dispatch it by hand.
 #
-# MAINTENANCE ENDED (2026-11): the CN patch is no longer maintained, so the push trigger
-# below was removed — the cn-latest release is frozen. The workflow stays manual
-# (workflow_dispatch) only, in case maintenance resumes.
+# The CN translation itself is no longer maintained (2026-11).
 #
 # Needs the CN_KEYSTREAM_PASSPHRASE secret: the CN files' zstd dictionary is encrypted
 # (Format-Spec.md §8); the keystream is committed only as cn/keystream_v2.bin.gpg.
 #
 # Tooling: Rust `wwm` by default, Python as failsafe (tools/wwm.sh, .github/actions/wwm-toolchain).
 on:
+  push:
+    branches: [main]
+    paths: ["cn/**"]
   workflow_dispatch:
     inputs:
       toolchain:
@@ -123,8 +124,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           body: |
             > [!CAUTION]
-            > **Patch WWM China (燕云十六声) ini sudah TIDAK DIMAINTAIN LAGI.** Build ini adalah build
-            > terakhir dan tidak akan ada update terjemahan maupun penyesuaian ke versi game CN yang baru.
+            > **Patch WWM China (燕云十六声) ini sudah TIDAK DIMAINTAIN LAGI.** Tidak akan ada update terjemahan maupun penyesuaian ke versi game CN yang baru.
             > Alasan:
             > - Player Indonesia yang bermain WWM CN sedikit.
             > - Scope terjemahan terbatas — subtitle cutscene/story tidak bisa diterjemahkan.
@@ -142,7 +142,7 @@ jobs:
 
             Teks yang juga ada di versi global memakai terjemahan Indonesia versi global; teks khusus
             versi China diterjemahkan langsung dari Mandarin, tetapi belum selesai dan tidak akan dilanjutkan, jadi sebagian teks
-            masih tampil dalam bahasa Mandarin. File di release ini tidak lagi diperbarui otomatis.
+            masih tampil dalam bahasa Mandarin.
 
             ${{ steps.progress.outputs.line }}
 

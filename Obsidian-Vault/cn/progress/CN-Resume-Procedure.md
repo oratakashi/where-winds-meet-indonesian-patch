@@ -45,7 +45,7 @@ Translating and validating only needs `cn/translation_work/unique_strings.jsonl`
 
 ## Building a playable CN patch
 
-Every push to `main` that touches `cn/` (or the global translation, which CN reuses) rebuilds
+Every push to `main` that touches `cn/` rebuilds (a global-translation change alone does not: dispatch by hand)
 the rolling GitHub Release **`cn-latest`** via `.github/workflows/release-patch-cn.yml` — players
 download from there. To build locally:
 

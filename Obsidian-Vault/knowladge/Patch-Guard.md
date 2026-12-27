@@ -89,7 +89,7 @@ folder name kept Tauri's identifier, so config and history carried over.
 ## Release assets
 
 Built by `.github/workflows/release-patch.yml` on every push to `main` (rolling tag `latest`);
-`release-patch-cn.yml` (manual only) builds `cn-latest`.
+`release-patch-cn.yml` (pushes touching `cn/`, or dispatch) builds `cn-latest`.
 
 | Asset | Written by | Read by Patch Guard as |
 | --- | --- | --- |

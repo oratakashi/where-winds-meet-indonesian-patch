@@ -120,7 +120,7 @@ cd rust && cargo test                            # Rust unit + integration tests
 > [!WARNING]
 > **Maintenance ended (2026-11):** the China profile is no longer maintained — few Indonesian CN
 > players, limited scope (no cutscene subtitles) and CN updates too fast for the phases to keep
-> up. The `cn-latest` release is frozen and `release-patch-cn.yml` is manual-only. Don't start new
+> up. `release-patch-cn.yml` rebuilds `cn-latest` on pushes to `main` that touch `cn/` (or by dispatch). Don't start new
 > CN translation sessions or CN game-update migrations unless the owner says maintenance resumes.
 > The commands below are kept for reference only.
 
@@ -176,7 +176,7 @@ sh tools/wwm.sh cn name-check [--idx A-B] [--fix]
   secrets; with the secret also decrypts and parses the CN binaries) + `release-patch-cn.yml`
   (rolling release, tag `cn-latest`; decrypts `cn/keystream_v2.bin.gpg` with the
   `CN_KEYSTREAM_PASSPHRASE` secret, runs `patch-all --profile cn`). A global
-  `locale/` change also rebuilds `cn-latest`, because CN reuses it through the bridge.
+  `locale/` change does not trigger it (CN reuses it through the bridge: dispatch by hand).
 - The CN binaries `cn/translate_words_map_zh_cn*` are tracked (like the global ones) so CI can
   build them; the keystream is only ever committed encrypted. After a CN game update, re-encrypt
   only if the keystream changed: `gpg --batch --pinentry-mode loopback --passphrase-file

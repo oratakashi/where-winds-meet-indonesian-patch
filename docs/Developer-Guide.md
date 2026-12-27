@@ -238,7 +238,7 @@ A new `locale/updateN.jsonl` must also be registered in the profile's `phases` i
 > [!WARNING]
 > **Maintenance ended (2026-11):** the China profile is no longer maintained — few Indonesian CN
 > players, limited scope (no cutscene subtitles) and CN updates too fast for the phases to keep
-> up. The `cn-latest` release is frozen and `release-patch-cn.yml` is manual-only. Don't start new
+> up. `release-patch-cn.yml` rebuilds `cn-latest` on pushes to `main` that touch `cn/` (or by dispatch). Don't start new
 > CN translation sessions or CN game-update migrations unless the owner says maintenance resumes.
 > The tooling below is kept for reference.
 
