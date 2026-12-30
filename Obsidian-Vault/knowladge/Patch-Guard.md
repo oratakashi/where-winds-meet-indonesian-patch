@@ -272,6 +272,13 @@ The guard runs from login until "Keluar", so it must stay out of the game's way:
 - A cached patched build (`patched/<sha>`) is re-hashed before it is installed (`Guard::cached`,
   hash cached per size + mtime). A damaged copy is deleted and downloaded again, so it never
   turns the game file into "unknown".
+- The game file is hashed again, from disk, right before the patch is written over it (0.7.6). The
+  patcher may have replaced it during the download; then nothing is written, the file shows as busy
+  and the next pass judges it again.
+- A cached original (`originals/<sha>`) is flushed to disk and checked against its name when made,
+  checked again before the next install (a damaged one is made again from the original) and before
+  a restore (0.7.6). A damaged or lost one is never written into the game folder: the error says to
+  repair the game from its launcher, and **Berhenti menjaga** still releases that folder.
 - **Berhenti menjaga** (v0.6.3) asks first, then the guard thread restores that folder's
   originals and only then drops it from the config and forgets its `backups` / `installed` /
   hash entries (so `originals/<sha>` is pruned). If a file cannot be restored (the game holds
@@ -399,3 +406,4 @@ UI thread blocked on a mutex the guard thread held across a slow disk write. Rul
 | 0.7.3 | UI closer to WinUI 3; dead connections after sleep no longer stall the guard; uninstalling does not put an old original over a newer game file |
 | 0.7.4 | The page title stays in place while the page scrolls |
 | 0.7.5 | No visible change: the unused Linux tray backend is gone, and with it `glib` 0.18 (GHSA-wrw7-89jp-8q8g) |
+| 0.7.6 | A game file replaced during a download is no longer overwritten; a damaged cached original is no longer restored |

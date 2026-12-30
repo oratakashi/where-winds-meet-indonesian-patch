@@ -326,6 +326,27 @@ pub fn is_sha256_hex(s: &str) -> bool {
     s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
+/// [`copy_atomic`] for a cached original: `dest` is replaced only by a copy that hashes to `sha`,
+/// with the data on disk before the rename. `false`: the copy held something else and `dest` is
+/// as it was (folders with the same original share it). Not for game files, the flush can stall
+/// for seconds.
+pub fn copy_durable(src: &Path, dest: &Path, sha: &str) -> io::Result<bool> {
+    let tmp = temp_path(dest);
+    let res = fs::File::create(&tmp).and_then(|mut out| {
+        io::copy(&mut fs::File::open(src)?, &mut out)?;
+        out.sync_all()?;
+        drop(out);
+        if sha256_file(&tmp)? != sha {
+            return Ok(false);
+        }
+        fs::rename(&tmp, dest).map(|()| true)
+    });
+    if !matches!(res, Ok(true)) {
+        let _ = fs::remove_file(&tmp);
+    }
+    res
+}
+
 /// The temp file [`copy_atomic`] writes next to `dest`: `.<name>.wwmpg-tmp`.
 pub fn temp_path(dest: &Path) -> PathBuf {
     let name = dest.file_name().unwrap_or_default().to_string_lossy();

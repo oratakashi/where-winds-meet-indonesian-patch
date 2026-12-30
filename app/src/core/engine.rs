@@ -454,12 +454,12 @@ impl Worker {
             let mut removed = false;
             for path in std::mem::take(&mut batch.remove) {
                 let Some(dir) = cfg.dirs.iter().find(|d| d.path == path).cloned() else { continue };
-                let (ev, errs) = guard.remove_dir(&dir);
+                let (ev, errs, gone) = guard.remove_dir(&dir);
                 events.extend(ev);
-                if !errs.is_empty() {
-                    lines.extend(
-                        errs.into_iter().map(|e| (tf!("engine.could_not_restore", e = e), None)),
-                    );
+                lines.extend(
+                    errs.into_iter().map(|e| (tf!("engine.could_not_restore", e = e), None)),
+                );
+                if !gone {
                     lines.push((tf!("engine.folder_still_guarded", path = path.display()), None));
                     continue;
                 }
