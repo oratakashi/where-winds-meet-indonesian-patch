@@ -57,6 +57,7 @@ on:
       - "translate_words_map_en*"
       - "tools/**"
       - "rust/**"
+      - "rust-toolchain.toml"
       - "wwm_locmap.py"
       - "app/**"
       - "android/**"
@@ -117,6 +118,7 @@ jobs:
           filters: |
             app:
               - "app/**"
+              - "rust-toolchain.toml"
             android:
               - "android/**"
               - "app/crates/**"
@@ -124,6 +126,7 @@ jobs:
               - "app/signing/**"
               - "app/Cargo.*"
               - "tools/build_guardd.sh"
+              - "rust-toolchain.toml"
               - ".github/workflows/android-ci.yml"
 
   build-app:
@@ -140,7 +143,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch
         with:
-          toolchain: stable
+          toolchain: 1.99.1
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -152,7 +155,7 @@ jobs:
 
       # The guard rules (what may be written over which file) are covered here.
       - name: Test
-        run: cargo test -p wwm-guard-core -p wwm-guardd -p wwm-patch-guard --lib
+        run: cargo test --locked -p wwm-guard-core -p wwm-guardd -p wwm-patch-guard --lib
 
       # Native GPUI app (no WebView2): cargo-packager builds the release exe and wraps it in
       # an NSIS installer (config: [package.metadata.packager] in app/Cargo.toml).
@@ -200,6 +203,8 @@ jobs:
         id: tc
         with:
           toolchain: ${{ (inputs.toolchain != 'auto' && inputs.toolchain) || vars.WWM_TOOLCHAIN || 'rust' }}
+          # A release is never built by the fallback nobody asked for (python stays selectable).
+          allow_fallback: "false"
 
       # Gate QA: sama dengan translation-qa.yml. Gagal di sini = job ini gagal, jadi `sign`
       # dan `publish` tidak berjalan dan release `latest` tidak berubah.

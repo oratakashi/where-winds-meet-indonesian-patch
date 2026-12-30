@@ -47,6 +47,8 @@ jobs:
         id: tc
         with:
           toolchain: ${{ (inputs.toolchain != 'auto' && inputs.toolchain) || vars.WWM_TOOLCHAIN || 'rust' }}
+          # A release is never built by the fallback nobody asked for (python stays selectable).
+          allow_fallback: "false"
 
       - name: Decrypt CN dictionary keystream
         run: |

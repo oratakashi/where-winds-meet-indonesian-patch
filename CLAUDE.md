@@ -244,7 +244,9 @@ context — only use one if the user explicitly asks for it by name.
 - `tools/wwm.sh` — the dispatcher (Rust or Python, see Toolchain above); `tools/parity_check.sh` —
   Rust-vs-Python check on the real data; `.github/actions/wwm-toolchain` — the CI side: picks the
   toolchain (dispatch input → repo variable `WWM_TOOLCHAIN` → `rust`), caches the binary per
-  `rust/` source hash, and falls back to Python with a warning when the Rust build fails.
+  `rust/` source hash, and falls back to Python with a warning when the Rust build fails (the
+  release workflows pass `allow_fallback: false` and fail instead). The Rust version is pinned once,
+  in the root `rust-toolchain.toml`; the `toolchain:` inputs in the workflows must match it.
 - `wwm_locmap.py` — the container/shard codec (`read_container`/`write_container`,
   `parse_shard`/`rebuild_shard`) plus a thin CLI (`info`/`dump`/`patch`) over it.
 - `tools/qa_check.py` — a standalone validator that diffs an original JSONL dump against a

@@ -65,7 +65,7 @@ abstract class BuildGuardd : DefaultTask() {
         val sh = if (File.separatorChar == '\\' && git.isFile) git.path else "sh"
         exec.exec {
             workingDir = root
-            commandLine(sh, "tools/build_guardd.sh", "--release")
+            commandLine(sh, "tools/build_guardd.sh", "--release", "--locked")
         }
         root.resolve("app/target/aarch64-linux-android/release/wwm-guardd")
             .copyTo(out.get().file("arm64-v8a/libwwmguardd.so").asFile, overwrite = true)
@@ -82,6 +82,7 @@ val buildGuardd = tasks.register<BuildGuardd>("buildGuardd") {
         root.resolve("app/Cargo.toml"),
         root.resolve("app/Cargo.lock"),
         root.resolve("tools/build_guardd.sh"),
+        root.resolve("rust-toolchain.toml"),
     )
 }
 

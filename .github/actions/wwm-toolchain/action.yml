@@ -2,7 +2,8 @@ name: wwm-toolchain
 description: >
   Pick the toolchain for tools/wwm.sh: the Rust `wwm` binary (default; cached per
   source hash, built on a miss) or the Python scripts. If the Rust build fails, the
-  job falls back to Python with a warning — a failing QA/progress check never does.
+  job falls back to Python with a warning (or fails, with allow_fallback: false) — a
+  failing QA/progress check never causes a fallback.
   Exports WWM_TOOLCHAIN (and WWM_BIN on the Rust path) for every later step.
 
 inputs:
@@ -10,6 +11,10 @@ inputs:
     description: "rust | python (callers pass: dispatch input || vars.WWM_TOOLCHAIN || 'rust')"
     required: false
     default: rust
+  allow_fallback:
+    description: "false = fail instead of using Python when Rust was requested but is unavailable (releases)"
+    required: false
+    default: "true"
 
 outputs:
   toolchain:
@@ -35,7 +40,7 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: rust/target/release/wwm${{ runner.os == 'Windows' && '.exe' || '' }}
-        key: wwm-bin-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/rust-toolchain.toml', 'rust/crates/**') }}
+        key: wwm-bin-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust-toolchain.toml', 'rust/crates/**') }}
 
     - name: Cache Rust dependencies
       if: steps.want.outputs.toolchain == 'rust' && steps.cache.outputs.cache-hit != 'true'
@@ -43,8 +48,8 @@ runs:
       with:
         workspaces: rust
 
-    # Runners ship rustup; rust/rust-toolchain.toml selects stable. Never fails the job:
-    # a failed build falls back to Python below.
+    # Runners ship rustup; rust-toolchain.toml selects the version. This step never fails:
+    # "Select toolchain" below decides what a failed build means.
     - name: Build wwm (cache miss)
       id: build
       if: steps.want.outputs.toolchain == 'rust' && steps.cache.outputs.cache-hit != 'true'
@@ -66,6 +71,9 @@ runs:
         if [ "$t" = rust ]; then
           if [ -f "$bin" ] && "$bin" --version; then
             echo "WWM_BIN=$bin" >> "$GITHUB_ENV"
+          elif [ "${{ inputs.allow_fallback }}" != true ]; then
+            echo "::error::Rust toolchain unavailable (build ${{ steps.build.outputs.ok || 'skipped' }}) and allow_fallback is false"
+            exit 1
           else
             echo "::warning::Rust toolchain unavailable (build ${{ steps.build.outputs.ok || 'skipped' }}) — falling back to Python"
             t=python
