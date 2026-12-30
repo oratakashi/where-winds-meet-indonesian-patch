@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -29,7 +30,7 @@ internal class AdbDaemonLauncher(
 ) : DaemonLauncher {
     override suspend fun launch(): Outcome<Unit> {
         if (!session.paired.first()) return Outcome.Fail(GuardError.NotPaired)
-        val port = withTimeoutOrNull(findMs) { connectPort.filterNotNull().first() }
+        val port = withTimeoutOrNull(findMs) { connectPort.filterNotNull().firstOrNull() }
             ?: return Outcome.Fail(GuardError.WirelessDebuggingOff)
         val request = wireJson.encodeToString(StartRequest(key.publicBase64, language()))
         val line = try {

@@ -15,7 +15,7 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -31,7 +31,7 @@ internal class AndroidWirelessDebugging(
 
     override suspend fun allow(): Outcome<Unit> {
         if (allowed()) return Done
-        val port = withTimeoutOrNull(FIND_MS) { connectPort.filterNotNull().first() }
+        val port = withTimeoutOrNull(FIND_MS) { connectPort.filterNotNull().firstOrNull() }
             ?: return Outcome.Fail(GuardError.WirelessDebuggingOff)
         // Always prints a line: the transport waits for one.
         val command = "pm grant --user 0 ${context.packageName} $WRITE_SECURE_SETTINGS 2>&1; echo"

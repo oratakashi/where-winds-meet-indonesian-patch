@@ -135,3 +135,4 @@ Released versions are in bold.
 | 0.5.0-beta | 0.5.0 | Android 7–10 without ADB |
 | **0.6.0-beta** (`versionCode` 7, 2026-12-24) | 0.5.0 | Setup as an onboarding with one step per page, update banner on top of Home |
 | **0.6.1-beta** (`versionCode` 8) | 0.5.1 | A game file replaced during a download is no longer overwritten; a damaged cached original is no longer restored |
+| **0.6.2-beta** (`versionCode` 9) | 0.5.1 | No more crash when Android cannot start looking for the Wireless debugging port |
