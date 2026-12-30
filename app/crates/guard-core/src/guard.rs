@@ -17,8 +17,8 @@ use crate::model::{
 };
 use crate::remote::{Remote, extract};
 use crate::store::{
-    Config, GuardDir, HashCache, HashEntry, State, Store, copy_atomic, entry_key, sha256_file,
-    temp_path,
+    Config, GuardDir, HashCache, HashEntry, State, Store, copy_atomic, copy_durable, entry_key,
+    sha256_file, temp_path,
 };
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -79,6 +79,8 @@ pub struct Guard<R: Remote> {
     /// Path -> sha256 of what the guard last wrote there. A file with exactly that content is
     /// complete, so it needs no time to settle.
     wrote: HashMap<String, String>,
+    /// The file being checked changed between its hash and the write that was about to happen.
+    replaced: bool,
     /// The last manifest fetch per profile, when it happened, and the language a failure was
     /// phrased in (a failure is not reused after a language switch).
     manifests: HashMap<Profile, (Instant, Result<Manifest, String>, Lang)>,
@@ -108,6 +110,7 @@ impl<R: Remote> Guard<R> {
             hashes,
             hashes_dirty: false,
             wrote: HashMap::new(),
+            replaced: false,
             manifests: HashMap::new(),
             manifest_failures: HashMap::new(),
             locked_now: false,
@@ -224,17 +227,25 @@ impl<R: Remote> Guard<R> {
     /// not our patch any more (a game update replaced it) is left alone, without an error.
     /// Returns what was restored and what could not be.
     pub fn uninstall(&mut self, dirs: &[GuardDir]) -> (Vec<Event>, Vec<String>) {
+        let (events, errors, _) = self.restore(dirs);
+        (events, errors)
+    }
+
+    /// [`uninstall`](Self::uninstall), plus whether trying again could restore more. It cannot
+    /// for a damaged or lost cached original: only the game's launcher repairs that file.
+    fn restore(&mut self, dirs: &[GuardDir]) -> (Vec<Event>, Vec<String>, bool) {
         let mut events = Vec::new();
         let mut errors = Vec::new();
+        let mut retry = false;
         for d in dirs {
             for name in d.profile.files() {
                 let path = d.path.join(name);
                 let pkey = path_key(&path);
                 let Some(backup) = self.state.backups.get(&pkey).cloned() else { continue };
                 let src = self.store.original_path(&backup);
-                if !src.is_file() {
-                    continue;
-                }
+                // Hashed before the game file is looked at, so nothing slow sits between that
+                // look and the copy.
+                let held = sha256_file(&src);
                 // A file missing from a folder that is still there is put back too (the backup
                 // is the only copy of it); a folder that is gone (game uninstalled) has nothing
                 // to restore.
@@ -248,15 +259,30 @@ impl<R: Remote> Guard<R> {
                         Ok(_) => {}
                         Err(e) => {
                             errors.push(format!("{}: {e}", path.display()));
+                            retry = true;
                             continue;
                         }
                     }
                 } else if !d.path.is_dir() {
                     continue;
                 }
+                match held {
+                    Ok(sha) if sha == backup => {}
+                    // There, but unreadable right now (an antivirus scan).
+                    Err(e) if e.kind() != io::ErrorKind::NotFound => {
+                        errors.push(format!("{}: {e}", src.display()));
+                        retry = true;
+                        continue;
+                    }
+                    _ => {
+                        errors.push(format!("{}: {}", path.display(), t!("guard.backup_damaged")));
+                        continue;
+                    }
+                }
                 // Asked for every file: the game may be opened while the first one is copied.
                 if !self.host.replaceable(&path) {
                     errors.push(format!("{}: {}", path.display(), t!("guard.file_is_in_use")));
+                    retry = true;
                     continue;
                 }
                 match copy_atomic(&src, &path) {
@@ -266,12 +292,15 @@ impl<R: Remote> Guard<R> {
                         self.dirty = true;
                         events.push(Event::Uninstalled { profile: d.profile, name: name.to_string() });
                     }
-                    Err(e) => errors.push(format!("{}: {e}", path.display())),
+                    Err(e) => {
+                        errors.push(format!("{}: {e}", path.display()));
+                        retry = true;
+                    }
                 }
             }
         }
         self.flush();
-        (events, errors)
+        (events, errors, retry)
     }
 
     /// Whether `sha`, the content of a guarded file, is a patch: the build last installed
@@ -288,14 +317,15 @@ impl<R: Remote> Guard<R> {
 
     /// Stop guarding `dir`: put its originals back, then forget everything kept for it
     /// (backups, installed builds, hashes), so the cached originals are pruned. When a file
-    /// cannot be restored (the game holds it) nothing is forgotten and the errors are returned:
-    /// the folder must stay guarded until it can be.
-    pub fn remove_dir(&mut self, dir: &GuardDir) -> (Vec<Event>, Vec<String>) {
-        let (events, errors) = self.uninstall(std::slice::from_ref(dir));
-        if errors.is_empty() {
+    /// cannot be restored yet (the game holds it) nothing is forgotten: the folder must stay
+    /// guarded until it can be. Returns the events, the errors and whether it was removed; it is,
+    /// despite errors, when no retry could fix them.
+    pub fn remove_dir(&mut self, dir: &GuardDir) -> (Vec<Event>, Vec<String>, bool) {
+        let (events, errors, retry) = self.restore(std::slice::from_ref(dir));
+        if !retry {
             self.forget_dir(dir);
         }
-        (events, errors)
+        (events, errors, !retry)
     }
 
     /// Forget everything kept for `dir` without touching the folder: the game moved its files
@@ -337,6 +367,7 @@ impl<R: Remote> Guard<R> {
         opts: Opts,
         force_install: bool,
     ) -> Outcome {
+        self.replaced = false;
         let path = dir.join(name);
         let meta = match fs::metadata(&path) {
             Ok(m) if m.is_file() => m,
@@ -455,6 +486,8 @@ impl<R: Remote> Guard<R> {
                 t!("guard.translation_updated").into(),
                 Some(Event::Installed { profile, name: local.name.clone() }),
             ),
+            // Not our patch any more: saying "patched" would be a lie.
+            Err(f) if self.replaced => f,
             Err((_, why, _)) => (Status::Patched, tf!("guard.translation_update_failed", why = why), None),
         }
     }
@@ -561,7 +594,8 @@ impl<R: Remote> Guard<R> {
         let res = self.install_now(path, cur_sha, entry);
         let end = match &res {
             Ok(()) => Stage::Done,
-            Err((Status::Busy, _, _)) => Stage::Waiting,
+            // "Waiting" means for the game to close; a replaced file may have no release yet.
+            Err((Status::Busy, _, _)) if !self.replaced => Stage::Waiting,
             Err((_, why, _)) => Stage::Failed { error: why.clone() },
         };
         self.finish(profile, end);
@@ -573,8 +607,15 @@ impl<R: Remote> Guard<R> {
         let ours = self.state.installed.get(&pkey).is_some_and(|s| s == cur_sha);
         if !ours && cur_sha != entry.patched_sha256 {
             let backup = self.store.original_path(cur_sha);
-            if !backup.is_file() {
-                copy_atomic(path, &backup).map_err(write_failure)?;
+            // One that is already there may be damaged (disk error, power cut).
+            if !sha256_file(&backup).is_ok_and(|sha| sha == cur_sha) {
+                let sha = copy_durable(path, &backup)
+                    .and_then(|()| sha256_file(&backup))
+                    .map_err(write_failure)?;
+                if sha != cur_sha {
+                    let _ = fs::remove_file(&backup);
+                    return Err(self.file_replaced(path));
+                }
             }
             self.state.backups.insert(pkey.clone(), cur_sha.to_string());
             self.dirty = true;
@@ -597,6 +638,13 @@ impl<R: Remote> Guard<R> {
             }
             self.dirty = false;
         }
+        // The download and the backup took a while: the patcher may have replaced the file since
+        // it was hashed. Read it again, never from the cache.
+        // shortcut: a write between this read and the rename still slips through; closing that
+        // needs a lock on the game file held across both.
+        if !sha256_file(path).is_ok_and(|now| now == cur_sha) {
+            return Err(self.file_replaced(path));
+        }
         if let Err(e) = copy_atomic(&src, path) {
             self.locked_now = true;
             return Err(write_failure(e));
@@ -609,6 +657,14 @@ impl<R: Remote> Guard<R> {
         self.state.installed.insert(pkey, entry.patched_sha256.clone());
         self.dirty = true;
         Ok(())
+    }
+
+    /// `path` no longer holds what it was judged by (or cannot be read): write nothing, the next
+    /// pass looks again.
+    fn file_replaced(&mut self, path: &Path) -> Outcome {
+        self.replaced = true;
+        self.forget_hash(path);
+        (Status::Busy, t!("guard.file_changed").into(), None)
     }
 
     fn remote_entry(
@@ -785,6 +841,8 @@ mod tests {
         fetches: Cell<u32>,
         /// The signing time the next manifest carries.
         signed_at: Cell<u64>,
+        /// Written to a game file while the download runs (the patcher is faster).
+        during: RefCell<Option<(PathBuf, Vec<u8>)>>,
     }
 
     impl Fake {
@@ -829,6 +887,9 @@ mod tests {
             on_progress: &mut dyn FnMut(u64),
         ) -> Result<String, String> {
             self.downloads.set(self.downloads.get() + 1);
+            if let Some((path, data)) = self.during.borrow_mut().take() {
+                fs::write(path, data).unwrap();
+            }
             let data = self.served.borrow().clone().unwrap();
             // Two chunks, so the test sees a percentage in between.
             on_progress(data.len() as u64 / 2);
@@ -1180,7 +1241,7 @@ mod tests {
         let backup = r.guard.store.original_path(&sha(b"orig-v1"));
         assert!(backup.is_file());
         let dir = r.cfg.dirs[0].clone();
-        let (evs, errs) = r.guard.remove_dir(&dir);
+        let (evs, errs, _) = r.guard.remove_dir(&dir);
         assert_eq!((evs.len(), errs.len()), (1, 0));
         assert_eq!(r.content(), b"orig-v1");
         let key = path_key(&r.file);
@@ -1197,7 +1258,7 @@ mod tests {
         r.check();
         fs::remove_file(&r.file).unwrap();
         let dir = r.cfg.dirs[0].clone();
-        let (evs, errs) = r.guard.remove_dir(&dir);
+        let (evs, errs, _) = r.guard.remove_dir(&dir);
         assert_eq!((evs.len(), errs.len()), (1, 0));
         assert_eq!(r.content(), b"orig-v1");
     }
@@ -1209,7 +1270,7 @@ mod tests {
         r.check();
         let dir = r.cfg.dirs[0].clone();
         fs::remove_dir_all(&dir.path).unwrap();
-        let (evs, errs) = r.guard.remove_dir(&dir);
+        let (evs, errs, _) = r.guard.remove_dir(&dir);
         assert_eq!((evs.len(), errs.len()), (0, 0));
         assert!(!dir.path.exists(), "a removed game folder is not created again");
         assert!(r.guard.store.load_state().backups.is_empty());
@@ -1291,7 +1352,7 @@ mod tests {
         r.check();
         r.overwrite(b"orig-v2");
         let dir = r.cfg.dirs[0].clone();
-        assert_eq!(r.guard.remove_dir(&dir), (vec![], vec![]));
+        assert_eq!(r.guard.remove_dir(&dir), (vec![], vec![], true));
         assert_eq!(r.content(), b"orig-v2");
         let saved = r.guard.store.load_state();
         assert!(saved.backups.is_empty() && saved.installed.is_empty(), "still forgotten");
@@ -1318,6 +1379,108 @@ mod tests {
         assert_eq!(r.content(), b"patched-v1");
         r.guard.uninstall(&r.cfg.dirs);
         assert_eq!(r.content(), b"old patch installed by hand");
+    }
+
+    /// The patcher puts `orig-v2` there while the next download runs.
+    fn replace_during_download(r: &Rig) {
+        *r.guard.remote.during.borrow_mut() = Some((r.file.clone(), b"orig-v2".to_vec()));
+    }
+
+    /// Every cached original still holds what its name says.
+    fn backups_are_sound(r: &Rig) {
+        let dir = r.guard.store.base().join("originals");
+        for f in fs::read_dir(dir).into_iter().flatten().flatten() {
+            assert_eq!(sha(&fs::read(f.path()).unwrap()), f.file_name().to_string_lossy());
+        }
+    }
+
+    #[test]
+    fn a_file_replaced_during_the_download_is_not_overwritten() {
+        let mut r = Rig::new(b"orig-v1");
+        let seen = record(&mut r);
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        replace_during_download(&r);
+        assert_eq!(r.check(), (Status::Busy, vec![]));
+        assert_eq!(r.content(), b"orig-v2");
+        assert!(matches!(seen.borrow().last(), Some(Stage::Failed { .. })), "not \"waiting\"");
+        backups_are_sound(&r);
+        // The new file is judged like any other on the next pass.
+        r.guard.remote.publish(b"orig-v2", b"patched-v2");
+        assert_eq!(r.check(), (Status::Patched, vec![installed()]));
+        assert_eq!(r.content(), b"patched-v2");
+    }
+
+    #[test]
+    fn a_translation_update_does_not_overwrite_a_replaced_file() {
+        let mut r = Rig::new(b"orig-v1");
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        r.check();
+        r.guard.remote.publish(b"orig-v1", b"patched-v1b");
+        replace_during_download(&r);
+        assert_eq!(r.check(), (Status::Busy, vec![]));
+        assert_eq!(r.content(), b"orig-v2");
+        backups_are_sound(&r);
+    }
+
+    #[test]
+    fn a_force_install_does_not_overwrite_a_replaced_file() {
+        let mut r = Rig::new(b"unknown file");
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        replace_during_download(&r);
+        let (status, events) = r.check_with(Opts { force_remote: true, ..Opts::default() }, true);
+        assert_eq!((status, events), (Status::Busy, vec![]));
+        assert_eq!(r.content(), b"orig-v2");
+        backups_are_sound(&r);
+    }
+
+    /// Patched, then the cached original is damaged.
+    fn with_damaged_backup() -> (Rig, PathBuf) {
+        let mut r = Rig::new(b"orig-v1");
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        r.check();
+        let backup = r.guard.store.original_path(&sha(b"orig-v1"));
+        fs::write(&backup, b"").unwrap();
+        (r, backup)
+    }
+
+    #[test]
+    fn a_damaged_or_lost_backup_is_never_written_into_the_game() {
+        let (mut r, backup) = with_damaged_backup();
+        for lost in [false, true] {
+            if lost {
+                fs::remove_file(&backup).unwrap();
+            }
+            let (events, errors) = r.guard.uninstall(&r.cfg.dirs);
+            assert_eq!((events.len(), errors.len()), (0, 1), "lost: {lost}");
+            assert_eq!(r.content(), b"patched-v1");
+        }
+    }
+
+    #[test]
+    fn a_damaged_backup_is_no_error_when_nothing_needs_restoring() {
+        let (mut r, _) = with_damaged_backup();
+        r.overwrite(b"orig-v2");
+        let (events, errors) = r.guard.uninstall(&r.cfg.dirs);
+        assert_eq!((events.len(), errors.len()), (0, 0));
+        assert_eq!(r.content(), b"orig-v2");
+    }
+
+    #[test]
+    fn a_folder_with_a_damaged_backup_can_still_be_removed() {
+        let (mut r, _) = with_damaged_backup();
+        let dir = r.cfg.dirs[0].clone();
+        let out = r.guard.remove_dir(&dir);
+        assert_eq!((out.0.len(), out.1.len()), (0, 1));
+        assert!(!r.guard.store.load_state().backups.contains_key(&path_key(&r.file)));
+        assert_eq!(r.content(), b"patched-v1");
+    }
+
+    #[test]
+    fn a_damaged_backup_is_made_again_from_the_original() {
+        let (mut r, backup) = with_damaged_backup();
+        r.overwrite(b"orig-v1");
+        assert_eq!(r.check().0, Status::Patched);
+        assert_eq!(fs::read(backup).unwrap(), b"orig-v1");
     }
 
     #[test]

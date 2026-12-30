@@ -326,6 +326,22 @@ pub fn is_sha256_hex(s: &str) -> bool {
     s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
+/// [`copy_atomic`] for a file that must survive a power cut (a cached original): the data is
+/// on disk before the rename. Not for game files, the flush can stall for seconds.
+pub fn copy_durable(src: &Path, dest: &Path) -> io::Result<()> {
+    let tmp = temp_path(dest);
+    let res = fs::File::create(&tmp).and_then(|mut out| {
+        io::copy(&mut fs::File::open(src)?, &mut out)?;
+        out.sync_all()?;
+        drop(out);
+        fs::rename(&tmp, dest)
+    });
+    if res.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    res
+}
+
 /// The temp file [`copy_atomic`] writes next to `dest`: `.<name>.wwmpg-tmp`.
 pub fn temp_path(dest: &Path) -> PathBuf {
     let name = dest.file_name().unwrap_or_default().to_string_lossy();
