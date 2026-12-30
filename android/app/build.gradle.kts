@@ -82,6 +82,7 @@ val buildGuardd = tasks.register<BuildGuardd>("buildGuardd") {
         root.resolve("app/Cargo.toml"),
         root.resolve("app/Cargo.lock"),
         root.resolve("tools/build_guardd.sh"),
+        root.resolve("rust-toolchain.toml"),
     )
 }
 
