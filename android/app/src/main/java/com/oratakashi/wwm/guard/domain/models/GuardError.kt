@@ -10,6 +10,9 @@ sealed interface GuardError {
     /** The device's own ADB service was not found. */
     data object WirelessDebuggingOff : GuardError
 
+    /** Android could not even start looking for that service: says nothing about the network. */
+    data object DiscoveryFailed : GuardError
+
     /** Android asks whether to trust this Wi-Fi network, and nobody has said yes. */
     data object NetworkNotTrusted : GuardError
     data object AdbUnreachable : GuardError

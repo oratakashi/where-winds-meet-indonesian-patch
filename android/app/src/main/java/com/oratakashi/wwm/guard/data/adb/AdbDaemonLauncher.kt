@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -29,8 +30,10 @@ internal class AdbDaemonLauncher(
 ) : DaemonLauncher {
     override suspend fun launch(): Outcome<Unit> {
         if (!session.paired.first()) return Outcome.Fail(GuardError.NotPaired)
-        val port = withTimeoutOrNull(findMs) { connectPort.filterNotNull().first() }
+        // The flow ends without a port only when discovery could not start.
+        val port = withTimeoutOrNull(findMs) { connectPort.filterNotNull().firstOrNull() ?: NO_DISCOVERY }
             ?: return Outcome.Fail(GuardError.WirelessDebuggingOff)
+        if (port == NO_DISCOVERY) return Outcome.Fail(GuardError.DiscoveryFailed)
         val request = wireJson.encodeToString(StartRequest(key.publicBase64, language()))
         val line = try {
             withTimeoutOrNull(START_MS) {
@@ -49,6 +52,7 @@ internal class AdbDaemonLauncher(
 
     private companion object {
         const val TAG = "PatchGuard"
+        const val NO_DISCOVERY = -1
 
         /** A daemon that is being replaced gets 25 seconds to finish its file. */
         const val START_MS = 40_000L

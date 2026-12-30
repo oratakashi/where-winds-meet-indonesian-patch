@@ -96,7 +96,7 @@ fun message(error: GuardError): String = when (error) {
     GuardError.PairingRejected -> stringResource(R.string.pairing_rejected_text)
     GuardError.WirelessDebuggingOff -> stringResource(R.string.error_wireless_off)
     GuardError.NetworkNotTrusted -> stringResource(R.string.error_network)
-    GuardError.AdbUnreachable -> stringResource(R.string.error_adb)
+    GuardError.DiscoveryFailed, GuardError.AdbUnreachable -> stringResource(R.string.error_adb)
     is GuardError.StartFailed -> stringResource(R.string.error_start, error.detail)
     GuardError.DaemonUnavailable -> stringResource(R.string.error_daemon)
     is GuardError.Refused -> error.message
