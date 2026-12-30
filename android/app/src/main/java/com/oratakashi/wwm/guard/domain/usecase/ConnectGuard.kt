@@ -65,14 +65,21 @@ class ConnectGuard(
     /** On a network that is new to it, Android opens no port until the user has agreed. */
     private suspend fun startOnceAllowed(network: Long?): Outcome<Unit> {
         val off = Outcome.Fail(GuardError.WirelessDebuggingOff)
+        val blind = Outcome.Fail(GuardError.DiscoveryFailed)
+        var result: Outcome<Unit> = off
         return withTimeoutOrNull(ANSWER_MS) {
-            var result = ensureRunning()
-            while (result == off) {
+            result = ensureRunning()
+            while (result == off || result == blind) {
                 delay(PAUSE_MS)
                 result = ensureRunning()
             }
             result
-        } ?: if (device.read().wifiNetwork == network) Outcome.Fail(GuardError.NetworkNotTrusted) else off
+        } ?: when {
+            // Not looking is not the same as finding no port.
+            result == blind -> blind
+            device.read().wifiNetwork == network -> Outcome.Fail(GuardError.NetworkNotTrusted)
+            else -> off
+        }
     }
 
     private suspend fun cleanUp() {

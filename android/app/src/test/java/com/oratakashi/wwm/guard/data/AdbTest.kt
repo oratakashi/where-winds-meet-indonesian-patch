@@ -53,7 +53,7 @@ class AdbTest {
         val nothing = flow<Int?> { emit(null); awaitCancellation() }
         assertEquals(Outcome.Fail(GuardError.WirelessDebuggingOff), launcher(nothing).launch())
         // Discovery that cannot start ends the flow without ever naming a port.
-        assertEquals(Outcome.Fail(GuardError.WirelessDebuggingOff), launcher(flowOf(null)).launch())
+        assertEquals(Outcome.Fail(GuardError.DiscoveryFailed), launcher(flowOf(null)).launch())
         assertTrue(adb.runs.isEmpty())
 
         assertEquals(Done, launcher(found).launch())

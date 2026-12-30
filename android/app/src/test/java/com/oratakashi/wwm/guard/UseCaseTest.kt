@@ -201,6 +201,16 @@ class UseCaseTest {
     }
 
     @Test
+    fun discoveryThatCannotStartIsRetriedAndNotARefusal() = runTest {
+        device.state = device.state.copy(wirelessDebugging = false)
+        prefs.autoConnect.value = true
+        guard.launchResult = Outcome.Fail(GuardError.DiscoveryFailed)
+        assertEquals(Outcome.Fail(GuardError.DiscoveryFailed), connect(byUser = false))
+        assertTrue(guard.launches > 1)
+        assertNull(prefs.refusedNetwork.value)
+    }
+
+    @Test
     fun wifiThatDropsIsNotARefusal() = runTest {
         device.state = device.state.copy(wirelessDebugging = false)
         prefs.autoConnect.value = true
