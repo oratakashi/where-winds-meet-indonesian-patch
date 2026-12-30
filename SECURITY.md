@@ -61,8 +61,8 @@ Patch Guard decides what is written into a game folder and, on Windows, installs
 
 - A tampered or swapped release file: the manifest and the Windows update are only used with a valid
   minisign signature that names that file, and a manifest older than one already used is refused.
-- Damage to game files: a file whose hash matches no known original is not overwritten unless you
-  confirm a forced install.
+- Damage to game files: a file that is neither a known original nor a patch Patch Guard recognises
+  is not overwritten unless you confirm a forced install.
 - Network attackers: release builds download over HTTPS only.
 - Other apps on Android: app and daemon talk over `127.0.0.1` and both prove who they are with a
   P-256 signature on every connection. No command takes a URL, package name or shell text, and a
