@@ -608,14 +608,10 @@ impl<R: Remote> Guard<R> {
         if !ours && cur_sha != entry.patched_sha256 {
             let backup = self.store.original_path(cur_sha);
             // One that is already there may be damaged (disk error, power cut).
-            if !sha256_file(&backup).is_ok_and(|sha| sha == cur_sha) {
-                let sha = copy_durable(path, &backup)
-                    .and_then(|()| sha256_file(&backup))
-                    .map_err(write_failure)?;
-                if sha != cur_sha {
-                    let _ = fs::remove_file(&backup);
-                    return Err(self.file_replaced(path));
-                }
+            if !sha256_file(&backup).is_ok_and(|sha| sha == cur_sha)
+                && !copy_durable(path, &backup, cur_sha).map_err(write_failure)?
+            {
+                return Err(self.file_replaced(path));
             }
             self.state.backups.insert(pkey.clone(), cur_sha.to_string());
             self.dirty = true;
@@ -1481,6 +1477,22 @@ mod tests {
         r.overwrite(b"orig-v1");
         assert_eq!(r.check().0, Status::Patched);
         assert_eq!(fs::read(backup).unwrap(), b"orig-v1");
+    }
+
+    /// Folders with the same original share one cached copy: a new copy that turns out to hold
+    /// something else must not cost them the old one.
+    #[test]
+    fn a_copy_that_does_not_match_leaves_the_cached_original() {
+        let mut r = Rig::new(b"orig-v1");
+        r.guard.remote.publish(b"orig-v1", b"patched-v1");
+        let backup = r.guard.store.original_path(&sha(b"orig-v1"));
+        fs::create_dir_all(backup.parent().unwrap()).unwrap();
+        // Stands for a copy another folder relies on that does not read right just now.
+        fs::write(&backup, b"kept").unwrap();
+        replace_during_download(&r);
+        assert_eq!(r.check().0, Status::Busy);
+        assert_eq!(fs::read(&backup).unwrap(), b"kept");
+        assert!(!temp_path(&backup).exists());
     }
 
     #[test]
