@@ -8,6 +8,7 @@ on:
   pull_request:
     paths:
       - "rust/**"
+      - "rust-toolchain.toml"
       - "tools/**"
       - "wwm_locmap.py"
       - "cn/tools/**"
@@ -19,6 +20,7 @@ on:
     branches: [main]
     paths:
       - "rust/**"
+      - "rust-toolchain.toml"
       - "tools/**"
       - "wwm_locmap.py"
       - "cn/tools/**"

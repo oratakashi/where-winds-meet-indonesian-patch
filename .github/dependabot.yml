@@ -14,3 +14,31 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: ci
+
+  - package-ecosystem: cargo
+    directories: ["/app", "/rust"]
+    schedule:
+      interval: monthly
+    groups:
+      cargo:
+        patterns: ["*"]
+    ignore:
+      # Pre-1.0 UI API, pinned exactly; upgraded by hand.
+      - dependency-name: "gpui-pre*"
+
+  # A JitPack bump also needs new hashes in android/gradle/verification-metadata.xml.
+  - package-ecosystem: gradle
+    directory: "/android"
+    schedule:
+      interval: monthly
+    groups:
+      gradle:
+        patterns: ["*"]
+    ignore:
+      # Speaks ADB with the device's keys: upgraded by hand.
+      - dependency-name: "com.github.MuntashirAkon:libadb-android"
+
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: monthly

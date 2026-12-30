@@ -1,0 +1,5 @@
+# One toolchain for app/, rust/ and CI (rustup searches upward from the working directory).
+# The `toolchain:` inputs in .github/workflows must name the same version.
+[toolchain]
+channel = "1.99.1"
+components = ["rustfmt", "clippy"]

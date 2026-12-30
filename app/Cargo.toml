@@ -60,7 +60,7 @@ product-name = "WWM Patch Guard"
 identifier = "com.oratakashi.wwm"
 publisher = "oratakashi"
 homepage = "https://github.com/oratakashi/where-winds-meet-indonesian-patch"
-before-packaging-command = "cargo build --release"
+before-packaging-command = "cargo build --release --locked"
 binaries = [{ path = "wwm-patch-guard", main = true }]
 icons = ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"]
 formats = ["nsis"]

@@ -89,8 +89,9 @@ Every workflow that runs the tooling (`translation-qa`, `release-patch`, `transl
    sources). On a miss, build it (`Swatinem/rust-cache` keeps dependencies warm). The binary is
    only rebuilt when `rust/` changes, so a normal translation push pays nothing for it.
 3. **Fallback:** if the build fails or the binary does not run, the action prints a warning and
-   switches to **Python** (`setup-python` + `pip install`). A failing QA or progress check is a
-   real failure and is never retried with Python.
+   switches to **Python** (`setup-python` + `pip install`). The release workflows pass
+   `allow_fallback: false` and fail there instead. A failing QA or progress check is a real
+   failure and is never retried with Python.
 4. Exports `WWM_TOOLCHAIN` / `WWM_BIN` for every later `sh tools/wwm.sh …` step and writes the
    toolchain used to the job summary.
 
@@ -164,8 +165,7 @@ script (same libzstd parameters), so a Rust-built release is the same release.
 ```text
 rust/
 ├── Cargo.toml              # workspace (edition 2024), release profile with LTO
-├── rust-toolchain.toml     # stable + rustfmt + clippy
-└── crates/
+└── crates/                 # Rust version: ../rust-toolchain.toml, shared with app/
     ├── wwm-locmap/         # codec: container v1/v2, shard parse/rebuild (port of wwm_locmap.py)
     ├── wwm-tools/          # one module per Python script; py.rs = Python-compatible formatting
     │   └── src/cn/         # term_lookup, name_check, find_dict

@@ -1,0 +1,42 @@
+name: gradle-dependencies
+
+# Sends the resolved Gradle dependency graph of android/ to GitHub, so Dependabot alerts cover it
+# (there is no lockfile to read). Alerts themselves are a repository setting. A pull request that
+# touches the build only generates the graph, to show that resolution still works.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**/*.gradle.kts"
+      - "android/gradle/**"
+      - ".github/workflows/gradle-dependencies.yml"
+  pull_request:
+    paths:
+      - "android/**/*.gradle.kts"
+      - "android/gradle/**"
+      - ".github/workflows/gradle-dependencies.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: gradle-dependencies-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # dependency submission API
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the runner's JDK 21
+        run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+
+      - uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          build-root-directory: android
+          # The default provider is a commercial library; this one is MIT.
+          cache-provider: basic
+          dependency-graph: ${{ github.event_name == 'pull_request' && 'generate-and-upload' || 'generate-and-submit' }}
