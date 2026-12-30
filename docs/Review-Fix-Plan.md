@@ -1,6 +1,6 @@
 # Plan perbaikan hasil review (commit `c0e7e98`)
 
-Status: **PR A (#64) dan PR B (#65) sudah merge, PR C di branch `chore/supply-chain`; sisanya belum.** Sumber: dokumen "Hand-off Review" (T1–T13).
+Status: **PR A (#64), B (#65), dan C (#67) sudah merge, PR I di branch `docs/security-policy`; sisanya belum.** Sumber: dokumen "Hand-off Review" (T1–T13).
 Nomor baris mengacu ke `c0e7e98`.
 
 ## Hasil verifikasi
