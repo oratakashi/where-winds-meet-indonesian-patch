@@ -41,6 +41,7 @@ pub mod glyph {
 }
 
 pub type Handler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+type ToggleHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
 pub fn icon(glyph: &'static str, size: f32, color: Hsla, cx: &App) -> Div {
     div()
@@ -288,7 +289,7 @@ pub struct Toggle {
     id: ElementId,
     label: SharedString,
     on: bool,
-    on_change: Option<Rc<dyn Fn(bool, &mut Window, &mut App)>>,
+    on_change: Option<ToggleHandler>,
 }
 
 impl Toggle {

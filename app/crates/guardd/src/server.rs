@@ -594,7 +594,8 @@ mod tests {
         // An answer that does not fit ends the connection instead of getting lost.
         let (full, _queue) = sync_channel(1);
         let mut client = TcpStream::connect(l.local_addr().unwrap()).unwrap();
-        let (served, _) = (0..2).map(|_| l.accept().unwrap()).last().unwrap();
+        l.accept().unwrap(); // the other end of `stream` above, still pending
+        let (served, _) = l.accept().unwrap();
         assert!(post(&full, &served, vec![1]) && !post(&full, &served, vec![2]));
         client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
         assert!(matches!(client.read(&mut [0; 1]), Ok(0)));

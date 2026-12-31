@@ -376,10 +376,11 @@ impl<R: Remote> Guard<R> {
             Ok(m) if m.is_file() => m,
             _ => return (Status::Missing, t!("guard.file_not_in_this").into(), None),
         };
-        if let Ok(age) = meta.modified().and_then(|t| t.elapsed().map_err(io::Error::other)) {
-            if age < self.settle && !self.is_own_write(&path, &meta) {
-                return (Status::Busy, t!("guard.being_written_checking_again").into(), None);
-            }
+        if let Ok(age) = meta.modified().and_then(|t| t.elapsed().map_err(io::Error::other))
+            && age < self.settle
+            && !self.is_own_write(&path, &meta)
+        {
+            return (Status::Busy, t!("guard.being_written_checking_again").into(), None);
         }
         let sha = match self.hash(&path, &meta) {
             Ok(s) => s,

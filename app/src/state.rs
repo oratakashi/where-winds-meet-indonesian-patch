@@ -27,13 +27,15 @@ pub struct Found {
     pub guarded: bool,
 }
 
+type ConfirmAction = Rc<dyn Fn(&mut AppState, &mut Context<AppState>)>;
+
 /// A question shown as a `ContentDialog`; `action` runs on the primary button.
 #[derive(Clone)]
 pub struct Confirm {
     pub title: SharedString,
     pub body: SharedString,
     pub primary: SharedString,
-    pub action: Rc<dyn Fn(&mut AppState, &mut Context<AppState>)>,
+    pub action: ConfirmAction,
 }
 
 pub struct AppState {
@@ -158,10 +160,10 @@ impl AppState {
     }
 
     pub fn answer(&mut self, yes: bool, cx: &mut Context<Self>) {
-        if let Some(c) = self.confirm.take() {
-            if yes {
-                (c.action)(self, cx);
-            }
+        if let Some(c) = self.confirm.take()
+            && yes
+        {
+            (c.action)(self, cx);
         }
         cx.notify();
     }
