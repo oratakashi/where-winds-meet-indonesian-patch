@@ -1,6 +1,6 @@
 # Plan perbaikan hasil review (commit `c0e7e98`)
 
-Status: **PR A (#64), B (#65), C (#67), I (#73), G (#75), D (#77), F (#79), dan H (#80) sudah merge; T8 (PR E) ditutup setelah diukur (#78); J belum.** Sumber: dokumen "Hand-off Review" (T1–T13).
+Status: **PR A (#64), B (#65), C (#67), I (#73), G (#75), D (#77), F (#79), H (#80), dan J (#81) sudah merge; T8 (PR E) ditutup setelah diukur (#78).** Sumber: dokumen "Hand-off Review" (T1–T13).
 Nomor baris mengacu ke `c0e7e98`.
 
 ## Hasil verifikasi
@@ -185,6 +185,9 @@ Butuh job emulator di CI.
 
 Ekstrak per tahap (kumpulkan batch, restore/lepas folder, cek, publikasi). Tanpa perubahan
 perilaku. Urutan lock tetap config lalu snapshot.
+
+- Hasil: `run` tinggal loop; tahapnya `next_batch`, `begin_pass`, `release`, `publish`, plus setup
+  `report_progress` dan `watcher`. Tanpa perubahan versi.
 
 ---
 
