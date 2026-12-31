@@ -139,7 +139,10 @@
     <string name="settings_auto_hint">After a reboot, Patch Guard starts by itself as soon as there is Wi-Fi.</string>
     <string name="settings_auto_old">Needs Android 13 or newer.</string>
     <string name="settings_auto_title">Allow automatic connections?</string>
-    <string name="settings_auto_text">The app gets the system permission WRITE_SECURE_SETTINGS over ADB. That permission can change many system settings, but the app only uses it to turn Wireless debugging on for a moment and off again. During that time, devices paired before can connect over Wi-Fi. Wi-Fi and Wireless debugging have to be on now. When Android asks, tick “Always allow on this network”; automatic connections do not work without it.</string>
+    <string name="settings_auto_text">The app gets the system permission WRITE_SECURE_SETTINGS over ADB. That permission can change many system settings, but the app only uses it to turn Wireless debugging on for a moment and off again. During that time, devices paired before can connect over Wi-Fi. Wi-Fi and Wireless debugging have to be on now. When Android asks, tick “Always allow on this network”; automatic connections do not work without it. Turning automatic connections off removes it again.</string>
+    <string name="settings_permission">The permission for automatic connections is still on</string>
+    <string name="settings_permission_hint">The app still holds the WRITE_SECURE_SETTINGS permission. To remove it, turn on Wi-Fi and Wireless debugging, then press Remove. From a computer: adb shell pm revoke com.oratakashi.wwm.guard android.permission.WRITE_SECURE_SETTINGS</string>
+    <string name="settings_permission_button">Remove</string>
     <string name="settings_app">App</string>
     <string name="settings_language">Bahasa / Language</string>
     <string name="settings_language_system">Follows the system language on this Android version.</string>

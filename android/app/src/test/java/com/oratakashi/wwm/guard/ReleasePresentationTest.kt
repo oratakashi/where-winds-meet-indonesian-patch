@@ -9,6 +9,8 @@ import com.oratakashi.wwm.guard.domain.models.Outcome
 import com.oratakashi.wwm.guard.domain.models.RestoreResult
 import com.oratakashi.wwm.guard.domain.models.then
 import com.oratakashi.wwm.guard.domain.repository.GuardRepository
+import com.oratakashi.wwm.guard.domain.repository.PairingRepository
+import com.oratakashi.wwm.guard.domain.repository.PreferencesRepository
 import com.oratakashi.wwm.guard.domain.usecase.ConnectGuard
 import com.oratakashi.wwm.guard.domain.usecase.EnsureDaemonRunning
 import com.oratakashi.wwm.guard.domain.usecase.ReportStatus
@@ -24,6 +26,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -44,6 +47,9 @@ class ReleasePresentationTest {
 
     @After
     fun resetMain() = Dispatchers.resetMain()
+
+    private fun connector(prefs: PreferencesRepository, device: FakeDevice) =
+        FakeGuard().let { ConnectGuard(it, EnsureDaemonRunning(it, it), device, device, prefs) }
 
     @Test
     fun updateAppearsOnlyForANewerConnectedRelease() = runTest {
@@ -91,7 +97,7 @@ class ReleasePresentationTest {
                 if (calls++ == 0) Outcome.Ok(first) else pending.await()
         }
         val device = FakeDevice()
-        val model = SettingsViewModel(guard, FakePairing(), FakePreferences(), device, device, FakeApp())
+        val model = SettingsViewModel(guard, FakePairing(), FakePreferences(), device, device, FakeApp(), connector(FakePreferences(), device))
         backgroundScope.launch { model.state.collect {} }
         runCurrent()
         model.restore()
@@ -107,6 +113,122 @@ class ReleasePresentationTest {
         assertNull(model.state.value.restored)
         assertFalse(model.state.value.busy)
         assertEquals(GuardError.DaemonUnavailable, model.state.value.error)
+    }
+
+    @Test
+    fun turningAutomaticConnectionsOffRemovesThePermission() = runTest {
+        val prefs = FakePreferences().apply { autoConnect.value = true }
+        val device = FakeDevice()
+        // Removing it may end the app: the choice has to be saved before that.
+        var savedFirst = false
+        device.onDisallow = { savedFirst = !prefs.autoConnect.value }
+        val model = SettingsViewModel(FakeGuard(), FakePairing(), prefs, device, device, FakeApp(), connector(prefs, device))
+        backgroundScope.launch { model.state.collect {} }
+        model.stopAutoConnect()
+        runCurrent()
+        assertTrue(savedFirst)
+        assertFalse(device.granted)
+        assertFalse(model.state.value.permissionLeft)
+    }
+
+    @Test
+    fun aPermissionThatCannotBeRemovedIsShownUntilItIs() = runTest {
+        val prefs = FakePreferences().apply { autoConnect.value = true }
+        val device = FakeDevice().apply { revocable = false }
+        val model = SettingsViewModel(FakeGuard(), FakePairing(), prefs, device, device, FakeApp(), connector(prefs, device))
+        backgroundScope.launch { model.state.collect {} }
+        model.stopAutoConnect()
+        runCurrent()
+        assertFalse(prefs.autoConnect.value)
+        assertTrue(model.state.value.permissionLeft)
+        assertNull("the row says it", model.state.value.error)
+
+        model.revokeDebugging()
+        runCurrent()
+        assertEquals(GuardError.WirelessDebuggingOff, model.state.value.error)
+
+        device.revocable = true
+        model.revokeDebugging()
+        runCurrent()
+        assertFalse(model.state.value.permissionLeft)
+        assertNull(model.state.value.error)
+    }
+
+    @Test
+    fun forgettingRemovesThePermissionWhileThereIsStillAKey() = runTest {
+        val device = FakeDevice()
+        var grantedAtForget: Boolean? = null
+        val pairing = object : PairingRepository by FakePairing() {
+            override suspend fun forget() { grantedAtForget = device.granted }
+        }
+        val model = SettingsViewModel(FakeGuard(), pairing, FakePreferences(), device, device, FakeApp(), connector(FakePreferences(), device))
+        model.forget {}
+        runCurrent()
+        assertEquals(false, grantedAtForget)
+    }
+
+    @Test
+    fun aPermissionRemovedFromAComputerClearsTheWarning() = runTest {
+        val device = FakeDevice()
+        val model = SettingsViewModel(FakeGuard(), FakePairing(), FakePreferences(), device, device, FakeApp(), connector(FakePreferences(), device))
+        backgroundScope.launch { model.state.collect {} }
+        runCurrent()
+        assertTrue(model.state.value.permissionLeft)
+
+        device.granted = false
+        model.refresh()
+        runCurrent()
+        assertFalse(model.state.value.permissionLeft)
+    }
+
+    @Test
+    fun thePermissionStaysWhileTheSwitchIsOurs() = runTest {
+        // A connection is being made: without the permission the switch would stay on.
+        val prefs = FakePreferences().apply {
+            autoConnect.value = true
+            debuggingIsOurs.value = true
+        }
+        val device = FakeDevice()
+        val model = SettingsViewModel(FakeGuard(), FakePairing(), prefs, device, device, FakeApp(), connector(prefs, device))
+        backgroundScope.launch { model.state.collect {} }
+        model.stopAutoConnect()
+        runCurrent()
+        model.revokeDebugging()
+        runCurrent()
+        model.forget {}
+        runCurrent()
+        assertFalse(prefs.autoConnect.value)
+        assertTrue(device.granted)
+    }
+
+    @Test
+    fun theSwitchCannotBeTakenWhileThePermissionIsBeingRemoved() = runTest {
+        val saved = FakePreferences().apply { autoConnect.value = true }
+        val marking = CompletableDeferred<Unit>()
+        val prefs = object : PreferencesRepository by saved {
+            override suspend fun setDebuggingIsOurs(ours: Boolean) {
+                if (ours) marking.await()
+                saved.setDebuggingIsOurs(ours)
+            }
+        }
+        val adb = CompletableDeferred<Unit>()
+        val device = FakeDevice().apply {
+            state = state.copy(wirelessDebugging = false)
+            onDisallow = { adb.await() }
+        }
+        val guard = FakeGuard()
+        val connect = ConnectGuard(guard, EnsureDaemonRunning(guard, guard), device, device, prefs)
+        val model = SettingsViewModel(guard, FakePairing(), prefs, device, device, FakeApp(), connect)
+
+        launch { connect() }
+        runCurrent() // It has read the choice; the switch is not marked as ours yet.
+        model.stopAutoConnect()
+        runCurrent()
+        marking.complete(Unit)
+        runCurrent() // The switch is on and the daemon is starting.
+        adb.complete(Unit)
+        advanceUntilIdle()
+        assertFalse("left on", device.state.wirelessDebugging)
     }
 
     @Test

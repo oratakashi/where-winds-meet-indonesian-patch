@@ -29,19 +29,24 @@ internal class AndroidWirelessDebugging(
     override fun allowed() = supported &&
         context.checkSelfPermission(WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
-    override suspend fun allow(): Outcome<Unit> {
-        if (allowed()) return Done
+    override suspend fun allow() = change("grant", wanted = true)
+
+    override suspend fun disallow() = change("revoke", wanted = false)
+
+    /** `pm grant` or `pm revoke` of the permission, over ADB. */
+    private suspend fun change(verb: String, wanted: Boolean): Outcome<Unit> {
+        if (allowed() == wanted) return Done
         val port = withTimeoutOrNull(FIND_MS) { connectPort.filterNotNull().firstOrNull() }
             ?: return Outcome.Fail(GuardError.WirelessDebuggingOff)
         // Always prints a line: the transport waits for one.
-        val command = "pm grant --user 0 ${context.packageName} $WRITE_SECURE_SETTINGS 2>&1; echo"
+        val command = "pm $verb --user 0 ${context.packageName} $WRITE_SECURE_SETTINGS 2>&1; echo"
         val said = try {
             withTimeoutOrNull(FIND_MS) { runInterruptible(Dispatchers.IO) { transport.run(port, command, "") } }
         } catch (e: IOException) {
-            Log.w("PatchGuard", "grant", e)
+            Log.w("PatchGuard", verb, e)
             null
         } ?: return Outcome.Fail(GuardError.AdbUnreachable)
-        return if (allowed()) Done else Outcome.Fail(GuardError.StartFailed(said.take(200)))
+        return if (allowed() == wanted) Done else Outcome.Fail(GuardError.StartFailed(said.take(200)))
     }
 
     override fun set(on: Boolean): Boolean = try {

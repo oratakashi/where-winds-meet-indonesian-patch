@@ -13,6 +13,7 @@ import com.oratakashi.wwm.guard.domain.repository.GuardRepository
 import com.oratakashi.wwm.guard.domain.repository.PairingRepository
 import com.oratakashi.wwm.guard.domain.repository.PreferencesRepository
 import com.oratakashi.wwm.guard.domain.repository.WirelessDebugging
+import com.oratakashi.wwm.guard.domain.usecase.ConnectGuard
 import com.oratakashi.wwm.guard.presentation.common.Actions
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,8 @@ data class SettingsState(
     val status: GuardStatus? = null,
     val autoConnect: Boolean = false,
     val autoConnectSupported: Boolean = true,
+    /** The app still holds the permission although automatic connections are off. */
+    val permissionLeft: Boolean = false,
     val notifications: Boolean = true,
     /** Nothing about ADB then. */
     val daemonInApp: Boolean = false,
@@ -44,10 +47,11 @@ class SettingsViewModel(
     private val debugging: WirelessDebugging,
     private val device: DeviceStateRepository,
     private val app: AppInfo,
+    private val connect: ConnectGuard,
 ) : ViewModel() {
     private val actions = Actions(viewModelScope)
     private val restored = MutableStateFlow<RestoreResult?>(null)
-    private val now = MutableStateFlow(device.read())
+    private val now = MutableStateFlow(read())
 
     val state: StateFlow<SettingsState> =
         combine(guard.link, prefs.autoConnect, actions.state, restored, now) { link, auto, a, r, n ->
@@ -55,9 +59,10 @@ class SettingsViewModel(
                 status = (link as? DaemonLink.Connected)?.status,
                 autoConnect = auto,
                 autoConnectSupported = debugging.supported,
-                notifications = n.notifications,
+                permissionLeft = !auto && debugging.allowed(),
+                notifications = n.first.notifications,
                 daemonInApp = app.daemonInApp,
-                usageAccess = n.usageAccess,
+                usageAccess = n.first.usageAccess,
                 busy = a.busy,
                 error = a.error,
                 restored = r,
@@ -65,8 +70,11 @@ class SettingsViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsState())
 
     fun refresh() {
-        now.value = device.read()
+        now.value = read()
     }
+
+    /** With the permission: it can be taken from a computer, and [device] would not show that. */
+    private fun read() = device.read() to debugging.allowed()
 
     fun setPaused(on: Boolean) = actions.run({ guard.configure(paused = on) }) { restored.value = null }
 
@@ -79,7 +87,14 @@ class SettingsViewModel(
 
     fun allowAutoConnect() = actions.run({ debugging.allow() }) { prefs.setAutoConnect(true) }
 
-    fun stopAutoConnect() = actions.run({ Done }) { prefs.setAutoConnect(false) }
+    /** The choice first: taking the permission away may end the app. What stays is shown. */
+    fun stopAutoConnect() = actions.run({
+        prefs.setAutoConnect(false)
+        connect.disallow()
+        Done
+    })
+
+    fun revokeDebugging() = actions.run({ connect.disallow() })
 
     fun restore() = actions.run({
         restored.value = null
@@ -94,6 +109,7 @@ class SettingsViewModel(
         withContext(NonCancellable) {
             guard.stop() // May be off already.
             prefs.setAutoConnect(false)
+            connect.disallow() // While there is still a key for ADB; best effort.
             pairing.forget()
             done()
         }

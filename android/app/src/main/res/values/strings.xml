@@ -139,7 +139,10 @@
     <string name="settings_auto_hint">Setelah perangkat dinyalakan ulang, Patch Guard menyala sendiri begitu ada Wi-Fi.</string>
     <string name="settings_auto_old">Butuh Android 13 atau lebih baru.</string>
     <string name="settings_auto_title">Izinkan sambungan otomatis?</string>
-    <string name="settings_auto_text">App akan mendapat izin sistem WRITE_SECURE_SETTINGS lewat ADB. Izin itu bisa mengubah banyak pengaturan sistem, tetapi app hanya memakainya untuk menyalakan Wireless debugging sebentar, lalu mematikannya lagi. Selama itu, perangkat yang sudah pernah dipasangkan bisa menyambung lewat Wi-Fi. Wi-Fi dan Wireless debugging harus aktif sekarang. Kalau Android bertanya, centang “Selalu izinkan di jaringan ini”; tanpa itu, sambungan otomatis tidak jalan.</string>
+    <string name="settings_auto_text">App akan mendapat izin sistem WRITE_SECURE_SETTINGS lewat ADB. Izin itu bisa mengubah banyak pengaturan sistem, tetapi app hanya memakainya untuk menyalakan Wireless debugging sebentar, lalu mematikannya lagi. Selama itu, perangkat yang sudah pernah dipasangkan bisa menyambung lewat Wi-Fi. Wi-Fi dan Wireless debugging harus aktif sekarang. Kalau Android bertanya, centang “Selalu izinkan di jaringan ini”; tanpa itu, sambungan otomatis tidak jalan. Izin itu dicabut lagi saat sambungan otomatis dimatikan.</string>
+    <string name="settings_permission">Izin sambungan otomatis masih aktif</string>
+    <string name="settings_permission_hint">App masih memegang izin WRITE_SECURE_SETTINGS. Untuk mencabutnya, nyalakan Wi-Fi dan Wireless debugging lalu tekan Cabut. Dari komputer: adb shell pm revoke com.oratakashi.wwm.guard android.permission.WRITE_SECURE_SETTINGS</string>
+    <string name="settings_permission_button">Cabut</string>
     <string name="settings_app">Aplikasi</string>
     <string name="settings_language">Bahasa / Language</string>
     <string name="settings_language_system">Mengikuti bahasa sistem di versi Android ini.</string>
