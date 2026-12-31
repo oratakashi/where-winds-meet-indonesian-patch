@@ -82,6 +82,13 @@ cd app && cargo test -p wwm-guard-core -p wwm-guardd -p wwm-patch-guard --lib
 
 - `ArchitectureTest` checks the import rules between packages, `ResourcesTest` that Indonesian (`values`) and English
   (`values-en`) have the same keys, `KoinModulesTest` the dependency graph.
+- **Instrumented tests** (`app/src/androidTest`): `AdbIdentityStore`, `KeystoreAppKey`, the boot job and what
+  the manifest gives the receivers. CI runs `./gradlew api30DebugAndroidTest -PtestAbi=x86_64` (Gradle downloads
+  the emulator); on an emulator that is already running: `connectedDebugAndroidTest -PtestAbi=x86_64`. They
+  delete the app's Keystore keys and uninstall it, so never on a device in use. Not covered: `PairingService`,
+  `GuardService`, `BootReceiver.onReceive` (only the system may send its actions), anything with a daemon.
+- **RSA keys on old Conscrypt:** up to at least Android 12, `generatePrivate(PKCS8EncodedKeySpec)` answers with a
+  key that is no `RSAPrivateCrtKey`. Build it from an `RSAPrivateCrtKeySpec` (`AdbIdentityStore.privateKey`).
 - An emulator with x86_64 cannot run the arm64 daemon, unless it translates ARM. For a test, build the daemon for
   `x86_64-linux-android` too; never release that APK.
 - A **debug build has another signature** than the release: uninstall one before installing the other, which means
@@ -147,3 +154,4 @@ Released versions are in bold.
 | **0.6.3-beta** (`versionCode` 10) | 0.5.1 | Bouncy Castle 1.81 → 1.87 (security alerts); no behaviour change |
 | **0.6.4-beta** (`versionCode` 11) | 0.5.1 | Smaller APK (R8); no behaviour change |
 | **0.6.5-beta** (`versionCode` 12) | 0.5.1 | Turning automatic connections off (or removing the pairing) takes `WRITE_SECURE_SETTINGS` back over ADB; what cannot be taken back is shown in Settings |
+| **0.6.6-beta** (`versionCode` 13) | 0.5.1 | Android 11 and 12 (Conscrypt source; 13 not checked): the app could no longer read its stored ADB key after its process restarted, and crashed when connecting |

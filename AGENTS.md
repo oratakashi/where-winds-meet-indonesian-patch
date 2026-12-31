@@ -353,6 +353,9 @@ context — only use one if the user explicitly asks for it by name.
   (`guardd start --in-app`), `GuardService` keeps it alive and tells it whether the game is open. Gradle builds the daemon itself and
   needs JDK 21, the Android SDK and the NDK (r28+): `./gradlew testDebugUnitTest lintDebug
   assembleDebug` in `android/`. Both sides test against `app/crates/guardd/testdata/contract.json`.
+  Instrumented tests (`app/src/androidTest`: Keystore keys, the boot job and receivers) run in CI
+  on an Android 11 emulator (`./gradlew api30DebugAndroidTest -PtestAbi=x86_64`). Never run them
+  against a device with the app in use: they remove its Keystore keys and uninstall it.
   Release builds run R8 (`android/app/proguard-rules.pro`: no renaming, the ADB/TLS libraries kept
   whole). No test runs the shrunk code, so try `assembleRelease` on a phone after changing the rules
   or a library.

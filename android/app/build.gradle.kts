@@ -22,14 +22,18 @@ android {
         minSdk = 24
         // 37 would need ACCESS_LOCAL_NETWORK to find the device's own ADB service.
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.6.5-beta"
+        versionCode = 13
+        versionName = "0.6.6-beta"
         // The only ABI the daemon is built for.
         ndk { abiFilters += "arm64-v8a" }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "DAEMON_VERSION", "\"$daemonVersion\"")
     }
 
     buildTypes {
+        // The emulator of the instrumented tests is x86_64 (`-PtestAbi=x86_64`). The daemon is
+        // not built for it, so no other build should carry that ABI.
+        debug { providers.gradleProperty("testAbi").orNull?.let { ndk.abiFilters += it } }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -51,6 +55,16 @@ android {
 
     // `Log` does nothing in unit tests.
     testOptions.unitTests.isReturnDefaultValues = true
+
+    // Downloaded and started by Gradle for `api30DebugAndroidTest`: Android 11, the oldest that pairs over ADB.
+    testOptions.managedDevices.localDevices.create("api30") {
+        device = "Pixel 2"
+        apiLevel = 30
+        // Not `aosp-atd`: its licence is one the CI runner has not accepted.
+        systemImageSource = "aosp"
+        // What `-PtestAbi` puts in the APK. AGP 10 would otherwise ask for `arm64-v8a`.
+        testedAbi = "x86_64"
+    }
 }
 
 /** Builds `wwm-guardd` and lays it out as a native library, the only place an APK can carry it. */
@@ -127,6 +141,9 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.koin.test)
     testImplementation(libs.kotlinx.coroutines.test)
+
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }
 
 // Read by ContractTest, ThemeTokensTest and ArchitectureTest, outside the usual inputs.

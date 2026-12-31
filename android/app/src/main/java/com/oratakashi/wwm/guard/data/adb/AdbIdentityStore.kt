@@ -17,7 +17,7 @@ import java.security.Signature
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.interfaces.RSAPrivateCrtKey
-import java.security.spec.PKCS8EncodedKeySpec
+import java.security.spec.RSAPrivateCrtKeySpec
 import java.security.spec.RSAPublicKeySpec
 import java.util.Date
 import javax.crypto.Cipher
@@ -30,6 +30,8 @@ import org.bouncycastle.asn1.DERBitString
 import org.bouncycastle.asn1.DERNull
 import org.bouncycastle.asn1.DERSequence
 import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers
+import org.bouncycastle.asn1.pkcs.PrivateKeyInfo
+import org.bouncycastle.asn1.pkcs.RSAPrivateKey
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
@@ -67,13 +69,26 @@ internal class AdbIdentityStore(file: File) {
         val cipher = Cipher.getInstance(TRANSFORM)
         cipher.init(Cipher.DECRYPT_MODE, wrappingKey() ?: return null, GCMParameterSpec(TAG_BITS, blob, 0, IV_BYTES))
         val pkcs8 = cipher.doFinal(blob, IV_BYTES, blob.size - IV_BYTES)
-        identityOf(KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(pkcs8)) as RSAPrivateCrtKey)
+        identityOf(privateKey(pkcs8))
     } catch (_: IOException) {
         null
     } catch (_: GeneralSecurityException) {
         null // Unreadable for good (Keystore reset): a new key means pairing again.
     } catch (_: IllegalArgumentException) {
         null // Cut short.
+    }
+
+    /**
+     * Not `generatePrivate(PKCS8EncodedKeySpec)`: at least up to Android 12 that answers with a key
+     * that is no [RSAPrivateCrtKey].
+     */
+    private fun privateKey(pkcs8: ByteArray): RSAPrivateCrtKey {
+        val key = RSAPrivateKey.getInstance(PrivateKeyInfo.getInstance(pkcs8).parsePrivateKey())
+        val spec = RSAPrivateCrtKeySpec(
+            key.modulus, key.publicExponent, key.privateExponent,
+            key.prime1, key.prime2, key.exponent1, key.exponent2, key.coefficient,
+        )
+        return KeyFactory.getInstance("RSA").generatePrivate(spec) as RSAPrivateCrtKey
     }
 
     private fun create(): AdbIdentity {
