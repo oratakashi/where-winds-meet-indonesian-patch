@@ -1,6 +1,6 @@
 # Plan perbaikan hasil review (commit `c0e7e98`)
 
-Status: **PR A (#64), B (#65), C (#67), I (#73), G (#75), D (#77), F (#79), dan H (#80) sudah merge; T8 (PR E) ditutup setelah diukur (#78); J di branch `refactor/worker-run`.** Sumber: dokumen "Hand-off Review" (T1–T13).
+Status: **PR A (#64), B (#65), C (#67), I (#73), G (#75), D (#77), F (#79), H (#80), dan J (#81) sudah merge; T8 (PR E) ditutup setelah diukur (#78).** Sumber: dokumen "Hand-off Review" (T1–T13).
 Nomor baris mengacu ke `c0e7e98`.
 
 ## Hasil verifikasi
