@@ -1,6 +1,6 @@
 # Plan perbaikan hasil review (commit `c0e7e98`)
 
-Status: **PR A (#64), B (#65), C (#67), dan I (#73) sudah merge, PR G di branch `chore/fmt-clippy`; sisanya belum.** Sumber: dokumen "Hand-off Review" (T1–T13).
+Status: **PR A (#64), B (#65), C (#67), I (#73), G (#75), D (#77), dan F (#79) sudah merge; E ditutup setelah diukur (#78); H di branch `test/android-instrumented`; J belum.** Sumber: dokumen "Hand-off Review" (T1–T13).
 Nomor baris mengacu ke `c0e7e98`.
 
 ## Hasil verifikasi
@@ -163,6 +163,11 @@ owner); tanpa email pribadi.
 
 `androidTest` untuk `AdbIdentityStore` dan `KeystoreAppKey` dulu, lalu service dan alur boot.
 Butuh job emulator di CI.
+
+- Hasil: 10 test (`AdbIdentityStore`, `KeystoreAppKey`, job boot, manifest receiver), CI pakai managed device
+  Android 11. Test menemukan bug: kunci ADB yang tersimpan tidak bisa dibaca ulang di Android 11/12
+  (`ClassCastException`, app crash setelah prosesnya mulai lagi). Diperbaiki di 0.6.6-beta.
+- Belum dicakup: `PairingService`, `GuardService`, `BootReceiver.onReceive`, semua yang butuh daemon.
 
 ## PR J — T13 pecah `Worker::run` (setelah A)
 
