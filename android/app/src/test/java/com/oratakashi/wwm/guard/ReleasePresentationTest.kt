@@ -163,6 +163,40 @@ class ReleasePresentationTest {
     }
 
     @Test
+    fun aPermissionRemovedFromAComputerClearsTheWarning() = runTest {
+        val device = FakeDevice()
+        val model = SettingsViewModel(FakeGuard(), FakePairing(), FakePreferences(), device, device, FakeApp())
+        backgroundScope.launch { model.state.collect {} }
+        runCurrent()
+        assertTrue(model.state.value.permissionLeft)
+
+        device.granted = false
+        model.refresh()
+        runCurrent()
+        assertFalse(model.state.value.permissionLeft)
+    }
+
+    @Test
+    fun thePermissionStaysWhileTheSwitchIsOurs() = runTest {
+        // A connection is being made: without the permission the switch would stay on.
+        val prefs = FakePreferences().apply {
+            autoConnect.value = true
+            debuggingIsOurs.value = true
+        }
+        val device = FakeDevice()
+        val model = SettingsViewModel(FakeGuard(), FakePairing(), prefs, device, device, FakeApp())
+        backgroundScope.launch { model.state.collect {} }
+        model.stopAutoConnect()
+        runCurrent()
+        model.revokeDebugging()
+        runCurrent()
+        model.forget {}
+        runCurrent()
+        assertFalse(prefs.autoConnect.value)
+        assertTrue(device.granted)
+    }
+
+    @Test
     fun theHistoryIsReadAgainOnceItIsCleared() = runTest {
         val fake = FakeGuard().apply { running = true }
         val links = MutableStateFlow<DaemonLink>(DaemonLink.Connected(status()))

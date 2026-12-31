@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,7 +50,7 @@ class SettingsViewModel(
 ) : ViewModel() {
     private val actions = Actions(viewModelScope)
     private val restored = MutableStateFlow<RestoreResult?>(null)
-    private val now = MutableStateFlow(device.read())
+    private val now = MutableStateFlow(read())
 
     val state: StateFlow<SettingsState> =
         combine(guard.link, prefs.autoConnect, actions.state, restored, now) { link, auto, a, r, n ->
@@ -58,9 +59,9 @@ class SettingsViewModel(
                 autoConnect = auto,
                 autoConnectSupported = debugging.supported,
                 permissionLeft = !auto && debugging.allowed(),
-                notifications = n.notifications,
+                notifications = n.first.notifications,
                 daemonInApp = app.daemonInApp,
-                usageAccess = n.usageAccess,
+                usageAccess = n.first.usageAccess,
                 busy = a.busy,
                 error = a.error,
                 restored = r,
@@ -68,8 +69,11 @@ class SettingsViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsState())
 
     fun refresh() {
-        now.value = device.read()
+        now.value = read()
     }
+
+    /** With the permission: it can be taken from a computer, and [device] would not show that. */
+    private fun read() = device.read() to debugging.allowed()
 
     fun setPaused(on: Boolean) = actions.run({ guard.configure(paused = on) }) { restored.value = null }
 
@@ -85,11 +89,14 @@ class SettingsViewModel(
     /** The choice first: taking the permission away may end the app. What stays is shown. */
     fun stopAutoConnect() = actions.run({
         prefs.setAutoConnect(false)
-        debugging.disallow()
+        disallow()
         Done
     })
 
-    fun revokeDebugging() = actions.run({ debugging.disallow() })
+    fun revokeDebugging() = actions.run({ disallow() })
+
+    /** Not while the switch is ours: without the permission nothing could turn it off again. */
+    private suspend fun disallow() = if (prefs.debuggingIsOurs.first()) Done else debugging.disallow()
 
     fun restore() = actions.run({
         restored.value = null
@@ -104,7 +111,7 @@ class SettingsViewModel(
         withContext(NonCancellable) {
             guard.stop() // May be off already.
             prefs.setAutoConnect(false)
-            debugging.disallow() // While there is still a key for ADB; best effort.
+            disallow() // While there is still a key for ADB; best effort.
             pairing.forget()
             done()
         }
