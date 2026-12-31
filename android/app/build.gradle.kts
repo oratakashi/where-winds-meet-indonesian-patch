@@ -62,7 +62,7 @@ android {
         apiLevel = 30
         // Not `aosp-atd`: its licence is one the CI runner has not accepted.
         systemImageSource = "aosp"
-        // Gradle would take the 32-bit image, which cannot install the `x86_64` APK.
+        // What `-PtestAbi` puts in the APK. AGP 10 would otherwise ask for `arm64-v8a`.
         testedAbi = "x86_64"
     }
 }
