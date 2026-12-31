@@ -65,25 +65,33 @@ pub fn render(state: &Entity<AppState>, cx: &mut App) -> Vec<AnyElement> {
                 AppState::set_paused,
                 cx,
             ))
-            .child(card(cx).child(
-                card_row(glyph::UNDO, t!("settings.restore.row"), t!("settings.restore.hint"), cx).child(
-                    Button::new("restore", t!("settings.restore.button")).disabled(no_dirs).on_click(
-                        move |_, _, cx| {
-                            restore.update(cx, |s, cx| {
-                                s.ask(
-                                    Confirm {
-                                        title: t!("settings.restore.title").into(),
-                                        body: t!("settings.restore.body").into(),
-                                        primary: t!("settings.restore.button").into(),
-                                        action: Rc::new(|s, cx| s.restore_originals(cx)),
-                                    },
-                                    cx,
-                                )
-                            })
-                        },
+            .child(
+                card(cx).child(
+                    card_row(
+                        glyph::UNDO,
+                        t!("settings.restore.row"),
+                        t!("settings.restore.hint"),
+                        cx,
+                    )
+                    .child(
+                        Button::new("restore", t!("settings.restore.button"))
+                            .disabled(no_dirs)
+                            .on_click(move |_, _, cx| {
+                                restore.update(cx, |s, cx| {
+                                    s.ask(
+                                        Confirm {
+                                            title: t!("settings.restore.title").into(),
+                                            body: t!("settings.restore.body").into(),
+                                            primary: t!("settings.restore.button").into(),
+                                            action: Rc::new(|s, cx| s.restore_originals(cx)),
+                                        },
+                                        cx,
+                                    )
+                                })
+                            }),
                     ),
                 ),
-            ))
+            )
             .into_any_element(),
         group(group_title("Patch Guard"))
             .child(switch(
@@ -106,16 +114,22 @@ pub fn render(state: &Entity<AppState>, cx: &mut App) -> Vec<AnyElement> {
                 AppState::set_auto_install_app,
                 cx,
             ))
-            .child(card(cx).child(
-                card_row(glyph::INFO, version, update_note, cx).child(
-                    Button::new(
-                        "check-app-update",
-                        if app_checking { t!("common.checking") } else { t!("settings.check_for_updates") },
-                    )
-                    .disabled(app_checking)
-                    .on_click(move |_, _, cx| check.update(cx, |s, cx| s.check_app_update(cx))),
+            .child(
+                card(cx).child(
+                    card_row(glyph::INFO, version, update_note, cx).child(
+                        Button::new(
+                            "check-app-update",
+                            if app_checking {
+                                t!("common.checking")
+                            } else {
+                                t!("settings.check_for_updates")
+                            },
+                        )
+                        .disabled(app_checking)
+                        .on_click(move |_, _, cx| check.update(cx, |s, cx| s.check_app_update(cx))),
+                    ),
                 ),
-            ))
+            )
             .into_any_element(),
     ]
 }
@@ -134,7 +148,8 @@ fn language(state: &Entity<AppState>, cx: &App) -> Div {
         ));
     }
     card(cx).child(
-        card_row(glyph::GLOBE, t!("settings.language.title"), t!("settings.language.hint"), cx).child(choices),
+        card_row(glyph::GLOBE, t!("settings.language.title"), t!("settings.language.hint"), cx)
+            .child(choices),
     )
 }
 
@@ -150,7 +165,10 @@ fn switch(
     cx: &App,
 ) -> Div {
     let state = state.clone();
-    card(cx).child(card_row(glyph, title, hint, cx).child(
-        Toggle::new(id, title, on).on_change(move |v, _, cx| state.update(cx, |s, cx| set(s, v, cx))),
-    ))
+    card(cx).child(
+        card_row(glyph, title, hint, cx).child(
+            Toggle::new(id, title, on)
+                .on_change(move |v, _, cx| state.update(cx, |s, cx| set(s, v, cx))),
+        ),
+    )
 }

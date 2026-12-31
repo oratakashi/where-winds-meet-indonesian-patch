@@ -27,10 +27,10 @@ pub struct Signed {
 /// (local testing).
 pub fn verify(data: &[u8], sig: &str, file: &str) -> Result<Signed, String> {
     #[cfg(debug_assertions)]
-    if let Ok(k) = std::env::var("WWM_PATCH_GUARD_PUBKEY") {
-        if !k.trim().is_empty() {
-            return verify_with(&[k.trim()], data, sig, file);
-        }
+    if let Ok(k) = std::env::var("WWM_PATCH_GUARD_PUBKEY")
+        && !k.trim().is_empty()
+    {
+        return verify_with(&[k.trim()], data, sig, file);
     }
     verify_with(&KEYS, data, sig, file)
 }
@@ -93,7 +93,12 @@ pub mod test_util {
     }
 
     /// [`verify`] against `keys` instead of the built-in ones.
-    pub fn verify_with(keys: &[&str], data: &[u8], sig: &str, file: &str) -> Result<Signed, String> {
+    pub fn verify_with(
+        keys: &[&str],
+        data: &[u8],
+        sig: &str,
+        file: &str,
+    ) -> Result<Signed, String> {
         super::verify_with(keys, data, sig, file)
     }
 }

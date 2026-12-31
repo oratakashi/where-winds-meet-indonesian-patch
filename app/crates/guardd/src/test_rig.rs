@@ -73,7 +73,10 @@ pub struct Release(pub Arc<Mutex<Option<Build>>>, pub Arc<Mutex<()>>);
 
 impl Release {
     pub fn publish(&self, files: &[(&'static str, &str, &str)]) {
-        let b = files.iter().map(|(n, o, p)| (*n, (o.as_bytes().to_vec(), p.as_bytes().to_vec()))).collect();
+        let b = files
+            .iter()
+            .map(|(n, o, p)| (*n, (o.as_bytes().to_vec(), p.as_bytes().to_vec())))
+            .collect();
         *self.0.lock().unwrap() = Some(b);
     }
 
@@ -97,7 +100,11 @@ impl Remote for Release {
             profile: "global".into(),
             commit: String::new(),
             built_at: String::new(),
-            archive: Archive { name: "p.zip".into(), sha256: sha256_bytes(&zip), size: zip.len() as u64 },
+            archive: Archive {
+                name: "p.zip".into(),
+                sha256: sha256_bytes(&zip),
+                size: zip.len() as u64,
+            },
             files: b
                 .iter()
                 .map(|(n, (o, p))| FileEntry {
@@ -112,7 +119,13 @@ impl Remote for Release {
         })
     }
 
-    fn download(&self, _: Profile, _: &Archive, dest: &Path, _: &mut dyn FnMut(u64)) -> Result<String, String> {
+    fn download(
+        &self,
+        _: Profile,
+        _: &Archive,
+        dest: &Path,
+        _: &mut dyn FnMut(u64),
+    ) -> Result<String, String> {
         let zip = Release::zip(self.0.lock().unwrap().as_ref().ok_or("offline")?);
         fs::write(dest, &zip).map_err(|e| e.to_string())?;
         Ok(sha256_bytes(&zip))
@@ -120,7 +133,11 @@ impl Remote for Release {
 
     fn android_app(&self) -> Option<AppRelease> {
         let _slow = self.1.lock().unwrap();
-        self.0.lock().unwrap().as_ref().map(|_| AppRelease { version_code: 4, version: "0.3.0-beta".into() })
+        self.0
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|_| AppRelease { version_code: 4, version: "0.3.0-beta".into() })
     }
 }
 
@@ -153,7 +170,11 @@ impl Rig {
 
     /// A daemon on this device; a second call is a restart.
     pub fn runner(&self) -> Runner<SpaceChecked<Release>> {
-        let set = Settings { store: self.store(), storage: self.tmp.path().join("storage"), standalone: true };
+        let set = Settings {
+            store: self.store(),
+            storage: self.tmp.path().join("storage"),
+            standalone: true,
+        };
         let cfg = set.store.load_config();
         let remote = SpaceChecked { inner: self.release.clone(), system: self.device.clone() };
         Runner::new(set, cfg, remote, self.device.clone(), self.shared.clone())
@@ -195,7 +216,10 @@ impl Rig {
         self.write(0, DIFF, "diff orig");
         let mut r = self.runner();
         r.pass(false, None);
-        assert_eq!((self.read(MAIN).as_str(), self.read(DIFF).as_str()), ("patched", "diff patched"));
+        assert_eq!(
+            (self.read(MAIN).as_str(), self.read(DIFF).as_str()),
+            ("patched", "diff patched")
+        );
         r
     }
 }

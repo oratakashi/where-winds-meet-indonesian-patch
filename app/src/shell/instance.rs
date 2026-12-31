@@ -29,7 +29,8 @@ mod imp {
             let _ = GetTokenInformation(token, TokenUser, None, 0, &mut len);
             // u64 elements: TOKEN_USER holds a pointer and must be aligned for it.
             let mut buf = vec![0u64; (len as usize).div_ceil(8)];
-            let got = GetTokenInformation(token, TokenUser, Some(buf.as_mut_ptr().cast()), len, &mut len);
+            let got =
+                GetTokenInformation(token, TokenUser, Some(buf.as_mut_ptr().cast()), len, &mut len);
             let _ = CloseHandle(token);
             got.ok()?;
             let user = &*(buf.as_ptr() as *const TOKEN_USER);
@@ -52,7 +53,8 @@ mod imp {
     /// `Some(show_event)` when this is the first instance.
     pub fn acquire() -> Option<Handle> {
         let sid = user_sid();
-        let (mutex_name, show_name) = (name("instance", sid.as_deref()), name("show", sid.as_deref()));
+        let (mutex_name, show_name) =
+            (name("instance", sid.as_deref()), name("show", sid.as_deref()));
         unsafe {
             let mutex = CreateMutexW(None, true, &mutex_name);
             if mutex.is_err() || GetLastError() == ERROR_ALREADY_EXISTS {

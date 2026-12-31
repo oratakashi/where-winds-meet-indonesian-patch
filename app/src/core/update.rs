@@ -123,8 +123,8 @@ fn parse_info_with(json: &[u8], sig: &str, verify: Verifier) -> Result<UpdateInf
 }
 
 fn decode_info(json: &[u8]) -> Result<UpdateInfo, String> {
-    let info: UpdateInfo =
-        serde_json::from_slice(json).map_err(|e| tf!("update.cannot_be_read", UPDATE_JSON = UPDATE_JSON, e = e))?;
+    let info: UpdateInfo = serde_json::from_slice(json)
+        .map_err(|e| tf!("update.cannot_be_read", UPDATE_JSON = UPDATE_JSON, e = e))?;
     // The version names the download folder, so it must be a plain name too.
     if parse_version(&info.version).is_none() || !plain_name(&info.version) {
         let version = &info.version;
@@ -270,7 +270,8 @@ impl Updates {
 
     /// Check one `updates\<version>\` folder and lock its installer.
     fn verify_dir(&self, dir: &Path, current: &str, verify: Verifier) -> Result<Locked, String> {
-        let json = read_small(&dir.join(UPDATE_JSON), UPDATE_JSON_MAX).map_err(|e| e.to_string())?;
+        let json =
+            read_small(&dir.join(UPDATE_JSON), UPDATE_JSON_MAX).map_err(|e| e.to_string())?;
         let sig = read_small(&dir.join(UPDATE_SIG), SIG_MAX).map_err(|e| e.to_string())?;
         let info = parse_info_with(&json, &String::from_utf8_lossy(&sig), verify)?;
         let version = &info.version;
@@ -387,8 +388,12 @@ impl Updates {
                     }
                 })
             })
-            .and_then(|()| fs::write(stage.join(UPDATE_JSON), &release.json).map_err(|e| e.to_string()))
-            .and_then(|()| fs::write(stage.join(UPDATE_SIG), &release.sig).map_err(|e| e.to_string()))
+            .and_then(|()| {
+                fs::write(stage.join(UPDATE_JSON), &release.json).map_err(|e| e.to_string())
+            })
+            .and_then(|()| {
+                fs::write(stage.join(UPDATE_SIG), &release.sig).map_err(|e| e.to_string())
+            })
             .and_then(|()| {
                 progress(Stage::Verifying);
                 // Publish: replace whatever `updates\` held, rename, verify — all under the
@@ -510,7 +515,8 @@ fn parse_helper_args(args: &[String]) -> Option<HelperArgs> {
         (true, true) => Relaunch::Minimized,
         (false, true) => return None,
     };
-    (apply && pid.is_some_and(|p| p != 0)).then(|| HelperArgs { wait_pid: pid.unwrap_or(0), relaunch })
+    (apply && pid.is_some_and(|p| p != 0))
+        .then(|| HelperArgs { wait_pid: pid.unwrap_or(0), relaunch })
 }
 
 /// `main` calls this first: when the process was started as the update helper it does the
@@ -592,7 +598,9 @@ fn wait_for_exit(pid: u32, timeout: Duration) {
     #[cfg(windows)]
     unsafe {
         use windows::Win32::Foundation::CloseHandle;
-        use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
+        use windows::Win32::System::Threading::{
+            OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject,
+        };
         if let Ok(h) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
             let _ = WaitForSingleObject(h, timeout.as_millis() as u32);
             let _ = CloseHandle(h);
@@ -628,7 +636,13 @@ mod tests {
 
     #[test]
     fn helper_takes_no_paths() {
-        let h = parse_helper_args(&args(&["--apply-update", "--wait-pid", "42", "--relaunch", "--minimized"]));
+        let h = parse_helper_args(&args(&[
+            "--apply-update",
+            "--wait-pid",
+            "42",
+            "--relaunch",
+            "--minimized",
+        ]));
         assert_eq!(h, Some(HelperArgs { wait_pid: 42, relaunch: Relaunch::Minimized }));
         let h = parse_helper_args(&args(&["--wait-pid", "7", "--apply-update"]));
         assert_eq!(h, Some(HelperArgs { wait_pid: 7, relaunch: Relaunch::No }));
@@ -678,7 +692,12 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let u = Updates::new(tmp.path());
         let (pk, sign) = test_key();
-        Env { _tmp: tmp, u, sign: Box::new(sign), verifier: Box::new(move |d, s, f| verify_with(&[&pk], d, s, f)) }
+        Env {
+            _tmp: tmp,
+            u,
+            sign: Box::new(sign),
+            verifier: Box::new(move |d, s, f| verify_with(&[&pk], d, s, f)),
+        }
     }
 
     fn fetch(e: &Env, r: &Release, served: &[u8]) -> Result<Pending, String> {
@@ -695,9 +714,8 @@ mod tests {
         let e = env();
         let r = release("1.1.0", b"installer", &*e.sign);
         let served = b"installer".to_vec();
-        let p = e
-            .u
-            .fetch_with(&r, "1.0.0", &*e.verifier, &mut |_| {}, |dest, _| {
+        let p =
+            e.u.fetch_with(&r, "1.0.0", &*e.verifier, &mut |_| {}, |dest, _| {
                 // Mid-download: the installer is there, its JSON not yet.
                 fs::write(dest, &served).map_err(|e| e.to_string())?;
                 assert!(e.u.pending_with("1.0.0", &*e.verifier).is_none());
@@ -733,7 +751,8 @@ mod tests {
         );
         // Already downloaded: nothing to report.
         seen.clear();
-        e.u.fetch_with(&r, "1.0.0", &*e.verifier, &mut |s| seen.push(s), |_, _| unreachable!()).unwrap();
+        e.u.fetch_with(&r, "1.0.0", &*e.verifier, &mut |s| seen.push(s), |_, _| unreachable!())
+            .unwrap();
         assert!(seen.is_empty(), "{seen:?}");
     }
 

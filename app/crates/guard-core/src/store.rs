@@ -172,7 +172,8 @@ impl Store {
     /// names under `patched/` and `originals/`.
     pub fn load_state(&self) -> State {
         let mut s: State = self.load("state.json");
-        s.entries.retain(|_, e| is_sha256_hex(&e.original_sha256) && is_sha256_hex(&e.patched_sha256));
+        s.entries
+            .retain(|_, e| is_sha256_hex(&e.original_sha256) && is_sha256_hex(&e.patched_sha256));
         s.backups.retain(|_, sha| is_sha256_hex(sha));
         s.installed.retain(|_, sha| is_sha256_hex(sha));
         s
@@ -463,7 +464,9 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let s = Store::new(tmp.path()).unwrap();
         let (a, b, old) = ("a".repeat(64), "b".repeat(64), "c".repeat(64));
-        for p in [s.patched_path(&b), s.patched_path(&old), s.original_path(&a), s.original_path(&old)] {
+        for p in
+            [s.patched_path(&b), s.patched_path(&old), s.original_path(&a), s.original_path(&old)]
+        {
             fs::write(p, b"x").unwrap();
         }
         let mut st = State::default();
@@ -489,7 +492,11 @@ mod tests {
         fs::set_permissions(&src, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
         copy_atomic(&src, &dest).unwrap();
         #[cfg(unix)]
-        assert_eq!(std::os::unix::fs::PermissionsExt::mode(&fs::metadata(&dest).unwrap().permissions()) & 0o777, 0o666);
+        assert_eq!(
+            std::os::unix::fs::PermissionsExt::mode(&fs::metadata(&dest).unwrap().permissions())
+                & 0o777,
+            0o666
+        );
         assert_eq!(fs::read(&dest).unwrap(), b"patched");
         assert!(!temp_path(&dest).exists());
     }
@@ -506,7 +513,9 @@ mod tests {
         assert_eq!(sha256_file(&f).unwrap(), ABC);
         assert_eq!(sha256_bytes(b"abc"), ABC);
         assert!(is_sha256_hex(ABC));
-        assert!(!is_sha256_hex(&ABC.to_uppercase()) && !is_sha256_hex(&ABC[1..]) && !is_sha256_hex(""));
+        assert!(
+            !is_sha256_hex(&ABC.to_uppercase()) && !is_sha256_hex(&ABC[1..]) && !is_sha256_hex("")
+        );
     }
 
     /// `hashes.json` of the PC app must stay as it is: no new field, old files still load.
@@ -523,8 +532,17 @@ mod tests {
 
     #[test]
     fn a_saved_hash_counts_only_for_the_same_size_and_times() {
-        let e = HashEntry { len: 1, modified: Some(2), created: Some(3), changed: Some(4), sha256: "x".into() };
-        assert!(e.matches(&HashEntry { sha256: String::new(), ..e.clone() }), "the hash is not compared");
+        let e = HashEntry {
+            len: 1,
+            modified: Some(2),
+            created: Some(3),
+            changed: Some(4),
+            sha256: "x".into(),
+        };
+        assert!(
+            e.matches(&HashEntry { sha256: String::new(), ..e.clone() }),
+            "the hash is not compared"
+        );
         assert!(!e.matches(&HashEntry { len: 9, ..e.clone() }));
         assert!(!e.matches(&HashEntry { modified: Some(9), ..e.clone() }));
         assert!(!e.matches(&HashEntry { created: None, ..e.clone() }));

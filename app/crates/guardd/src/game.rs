@@ -96,7 +96,8 @@ mod tests {
 
     #[test]
     fn only_the_exact_process_name_counts() {
-        let run = |c: &[u8]| state(proc_with(&[("1", b"init\0"), ("77", c)]).path(), GAME, || Some(true));
+        let run =
+            |c: &[u8]| state(proc_with(&[("1", b"init\0"), ("77", c)]).path(), GAME, || Some(true));
         assert_eq!(run(b"com.netease.yysls\0"), GameState::Running);
         // Android pads the name of an app process with zeros.
         assert_eq!(run(b"com.netease.yysls\0\0\0\0"), GameState::Running);
@@ -123,11 +124,13 @@ mod tests {
 
     #[test]
     fn activities_are_read_from_the_real_list() {
-        let list = |l: &str| format!("ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)\n{l}\n");
+        let list =
+            |l: &str| format!("ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)\n{l}\n");
         let game = "  * Hist  #0: ActivityRecord{63420195 u0 com.netease.yysls/com.netease.game.MessiahNativeActivity t46}";
         let other = "  * Hist  #0: ActivityRecord{1 u0 com.android.settings/.Settings t1}";
         // Stays behind after the game is closed.
-        let task = "  mLastFocusedRootTask=Task{4dcc22a #46 type=standard A=10367:com.netease.yysls}";
+        let task =
+            "  mLastFocusedRootTask=Task{4dcc22a #46 type=standard A=10367:com.netease.yysls}";
         assert_eq!(listed_activity(&list(&format!("{other}\n{game}")), GAME), Some(true));
         assert_eq!(listed_activity(&list(&format!("{other}\n{task}")), GAME), Some(false));
         let rotation = "        source=ActivityRecord{207902254 u0 com.netease.yysls/com.netease.ntunisdk.external.protocol.ProtocolLauncher t52} SCREEN_ORIENTATION_SENSOR_LANDSCAPE";
@@ -138,7 +141,10 @@ mod tests {
 
     #[test]
     fn a_process_list_that_hides_others_is_unknown() {
-        assert_eq!(state(proc_with(&[("77", b"wwm-guardd\0")]).path(), GAME, || Some(true)), GameState::Unknown);
+        assert_eq!(
+            state(proc_with(&[("77", b"wwm-guardd\0")]).path(), GAME, || Some(true)),
+            GameState::Unknown
+        );
         assert_eq!(state(Path::new("/no/such/proc"), GAME, || Some(false)), GameState::Unknown);
     }
 
@@ -146,7 +152,9 @@ mod tests {
     fn the_v2_folder_comes_first_and_needs_the_real_file() {
         let t = tempfile::tempdir().unwrap();
         let dirs = candidates(t.path(), GAME);
-        assert!(dirs[0].ends_with("Android/data/com.netease.yysls/files/LocalData/Patch/HD/oversea/v2/locale"));
+        assert!(dirs[0].ends_with(
+            "Android/data/com.netease.yysls/files/LocalData/Patch/HD/oversea/v2/locale"
+        ));
         assert!(dirs[1].ends_with("LocalData/Patch/HD/oversea/locale"));
         fs::create_dir_all(&dirs[0]).unwrap();
         fs::write(dirs[0].join("translate_words_map_en.bak"), b"x").unwrap();

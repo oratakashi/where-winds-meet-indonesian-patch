@@ -9,7 +9,9 @@ use std::time::{Duration, Instant};
 use wwm_guard_core::remote::{AppRelease, HttpRemote, Remote};
 
 fn response(status: &str, body: &[u8]) -> Vec<u8> {
-    let mut response = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).into_bytes();
+    let mut response =
+        format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len())
+            .into_bytes();
     response.extend_from_slice(body);
     response
 }
@@ -20,7 +22,11 @@ fn android_release_requires_a_valid_named_signature_and_small_assets() {
     let public = STANDARD.encode(key.pk.to_box().unwrap().to_string());
     let sign = |bytes: &[u8], file: &str| {
         let comment = format!("timestamp:1000\tfile:{file}");
-        STANDARD.encode(minisign::sign(None, &key.sk, Cursor::new(bytes), Some(&comment), None).unwrap().to_string())
+        STANDARD.encode(
+            minisign::sign(None, &key.sk, Cursor::new(bytes), Some(&comment), None)
+                .unwrap()
+                .to_string(),
+        )
     };
     let json = br#"{"version_code":5,"version":"0.4.0-beta"}"#;
     let valid_sig = sign(json, "patch-guard-android.json");
@@ -30,7 +36,10 @@ fn android_release_requires_a_valid_named_signature_and_small_assets() {
     let ok = |body: &[u8]| response("200 OK", body);
     let missing = || response("404 Not Found", b"");
     let cases = vec![
-        (vec![ok(json), ok(valid_sig.as_bytes())], Some(AppRelease { version_code: 5, version: "0.4.0-beta".into() })),
+        (
+            vec![ok(json), ok(valid_sig.as_bytes())],
+            Some(AppRelease { version_code: 5, version: "0.4.0-beta".into() }),
+        ),
         (vec![ok(br#"{"version_code":6,"version":"0.4.0-beta"}"#), ok(valid_sig.as_bytes())], None),
         (vec![ok(json), ok(wrong_file_sig.as_bytes())], None),
         (vec![ok(malformed), ok(malformed_sig.as_bytes())], None),
@@ -53,7 +62,12 @@ fn android_release_requires_a_valid_named_signature_and_small_assets() {
                 let mut stream = loop {
                     match listener.accept() {
                         Ok((stream, _)) => break stream,
-                        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock && Instant::now() < deadline => thread::sleep(Duration::from_millis(5)),
+                        Err(e)
+                            if e.kind() == std::io::ErrorKind::WouldBlock
+                                && Instant::now() < deadline =>
+                        {
+                            thread::sleep(Duration::from_millis(5))
+                        }
                         Err(e) => panic!("waiting for request: {e}"),
                     }
                 };

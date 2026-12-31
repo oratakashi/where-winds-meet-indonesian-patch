@@ -214,12 +214,15 @@ impl LogMsg {
             LogMsg::Uninstalled { name } => {
                 tf!("log.original_file_restored", name = name)
             }
-            LogMsg::AppUpdateReady { version } => tf!("log.patch_guard_v_downloaded", version = version),
+            LogMsg::AppUpdateReady { version } => {
+                tf!("log.patch_guard_v_downloaded", version = version)
+            }
             LogMsg::AppUpdated { version } => {
                 tf!("log.patch_guard_updated_to", version = version)
             }
             LogMsg::AppUpdateFailed { version, code } => {
-                let code = code.map_or_else(|| t!("log.code_did_not_start").to_string(), |c| c.to_string());
+                let code = code
+                    .map_or_else(|| t!("log.code_did_not_start").to_string(), |c| c.to_string());
                 tf!("log.updating_patch_guard_to", version = version, code = code)
             }
         }
@@ -250,14 +253,18 @@ pub enum TaskKind {
 #[derive(Serialize, Clone, PartialEq, Eq, Debug)]
 #[serde(tag = "stage", rename_all = "snake_case")]
 pub enum Stage {
-    Downloading { percent: u8 },
+    Downloading {
+        percent: u8,
+    },
     /// Hash / signature checks and extraction.
     Verifying,
     Installing,
     /// Downloaded, but the game file is in use: installed once it is free.
     Waiting,
     Done,
-    Failed { error: String },
+    Failed {
+        error: String,
+    },
 }
 
 impl Stage {
@@ -329,7 +336,8 @@ mod tests {
 
     #[test]
     fn old_history_lines_still_load_and_show_their_text() {
-        let l: LogLine = serde_json::from_str(r#"{"at": 5, "text": "file asli dikembalikan"}"#).unwrap();
+        let l: LogLine =
+            serde_json::from_str(r#"{"at": 5, "text": "file asli dikembalikan"}"#).unwrap();
         assert_eq!((l.msg.as_ref(), l.display().as_str()), (None, "file asli dikembalikan"));
     }
 
@@ -373,7 +381,9 @@ mod tests {
 
     #[test]
     fn names_in_saved_files_do_not_change() {
-        for (c, s) in [(Client::Steam, "steam"), (Client::Launcher, "launcher"), (Client::Android, "android")] {
+        for (c, s) in
+            [(Client::Steam, "steam"), (Client::Launcher, "launcher"), (Client::Android, "android")]
+        {
             assert_eq!(serde_json::to_value(c).unwrap(), s);
         }
         for p in Profile::ALL {

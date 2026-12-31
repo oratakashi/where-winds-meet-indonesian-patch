@@ -8,7 +8,8 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use ring::rand::{SecureRandom, SystemRandom};
 use ring::signature::{
-    ECDSA_P256_SHA256_ASN1, ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair, UnparsedPublicKey,
+    ECDSA_P256_SHA256_ASN1, ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair,
+    UnparsedPublicKey,
 };
 use sha2::{Digest, Sha256};
 
@@ -36,7 +37,8 @@ pub struct PublicKey {
 
 impl PublicKey {
     pub fn from_base64(text: &str) -> Result<PublicKey, String> {
-        let spki = STANDARD.decode(text.trim()).map_err(|_| "public key: not base64".to_string())?;
+        let spki =
+            STANDARD.decode(text.trim()).map_err(|_| "public key: not base64".to_string())?;
         let point = spki.strip_prefix(&SPKI_PREFIX[..]);
         if !point.is_some_and(|p| p.len() == POINT_LEN && p[0] == 4) {
             return Err("public key: not an uncompressed P-256 key".into());
@@ -63,14 +65,16 @@ pub struct PrivateKey {
 
 impl PrivateKey {
     pub fn generate() -> Result<PrivateKey, String> {
-        let doc = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &SystemRandom::new())
-            .map_err(|_| "cannot generate a key".to_string())?;
+        let doc =
+            EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &SystemRandom::new())
+                .map_err(|_| "cannot generate a key".to_string())?;
         PrivateKey::from_pkcs8(doc.as_ref())
     }
 
     pub fn from_pkcs8(pkcs8: &[u8]) -> Result<PrivateKey, String> {
-        let pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8, &SystemRandom::new())
-            .map_err(|e| format!("private key: {e}"))?;
+        let pair =
+            EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8, &SystemRandom::new())
+                .map_err(|e| format!("private key: {e}"))?;
         let mut spki = SPKI_PREFIX.to_vec();
         spki.extend_from_slice(pair.public_key().as_ref());
         Ok(PrivateKey { pair, pkcs8: pkcs8.to_vec(), public: PublicKey { spki } })
@@ -86,7 +90,8 @@ impl PrivateKey {
     }
 
     pub fn sign(&self, message: &[u8]) -> Result<Vec<u8>, String> {
-        let sig = self.pair.sign(&SystemRandom::new(), message).map_err(|_| "cannot sign".to_string())?;
+        let sig =
+            self.pair.sign(&SystemRandom::new(), message).map_err(|_| "cannot sign".to_string())?;
         Ok(sig.as_ref().to_vec())
     }
 }
@@ -156,7 +161,9 @@ mod tests {
     fn every_part_of_the_transcript_counts() {
         let (a, d) = (PrivateKey::generate().unwrap(), PrivateKey::generate().unwrap());
         let (n1, n2) = ([1; NONCE_LEN], [2; NONCE_LEN]);
-        let t = |port, na, nd, app, daemon, role| Transcript { port, nonce_app: na, nonce_daemon: nd, app, daemon }.bytes(role);
+        let t = |port, na, nd, app, daemon, role| {
+            Transcript { port, nonce_app: na, nonce_daemon: nd, app, daemon }.bytes(role)
+        };
         let base = t(1000, &n1, &n2, a.public(), d.public(), Role::App);
         for other in [
             t(1000, &n1, &n2, a.public(), d.public(), Role::Daemon),
@@ -173,14 +180,23 @@ mod tests {
     /// The same file is read by the Android app's tests.
     #[test]
     fn the_transcript_is_the_one_the_app_signs() {
-        let all: serde_json::Value = serde_json::from_str(include_str!("../testdata/contract.json")).unwrap();
+        let all: serde_json::Value =
+            serde_json::from_str(include_str!("../testdata/contract.json")).unwrap();
         let text = |k: &str| all["handshake"][k].as_str().unwrap().to_string();
         let nonce = |k: &str| -> Nonce { STANDARD.decode(text(k)).unwrap().try_into().unwrap() };
-        let (app, daemon) =
-            (PublicKey::from_base64(&text("app_pub")).unwrap(), PublicKey::from_base64(&text("daemon_pub")).unwrap());
+        let (app, daemon) = (
+            PublicKey::from_base64(&text("app_pub")).unwrap(),
+            PublicKey::from_base64(&text("daemon_pub")).unwrap(),
+        );
         let (nonce_app, nonce_daemon) = (nonce("nonce_app"), nonce("nonce_daemon"));
         let port = all["handshake"]["port"].as_u64().unwrap() as u16;
-        let t = Transcript { port, nonce_app: &nonce_app, nonce_daemon: &nonce_daemon, app: &app, daemon: &daemon };
+        let t = Transcript {
+            port,
+            nonce_app: &nonce_app,
+            nonce_daemon: &nonce_daemon,
+            app: &app,
+            daemon: &daemon,
+        };
         for (role, who, key) in [(Role::App, "app", &app), (Role::Daemon, "daemon", &daemon)] {
             let bytes = t.bytes(role);
             let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();

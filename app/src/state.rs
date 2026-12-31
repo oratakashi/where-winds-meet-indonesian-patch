@@ -27,13 +27,15 @@ pub struct Found {
     pub guarded: bool,
 }
 
+type ConfirmAction = Rc<dyn Fn(&mut AppState, &mut Context<AppState>)>;
+
 /// A question shown as a `ContentDialog`; `action` runs on the primary button.
 #[derive(Clone)]
 pub struct Confirm {
     pub title: SharedString,
     pub body: SharedString,
     pub primary: SharedString,
-    pub action: Rc<dyn Fn(&mut AppState, &mut Context<AppState>)>,
+    pub action: ConfirmAction,
 }
 
 pub struct AppState {
@@ -49,7 +51,11 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn new(engine: Arc<Engine>, cmd: async_channel::Sender<Cmd>, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        engine: Arc<Engine>,
+        cmd: async_channel::Sender<Cmd>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let mut s = AppState {
             error: engine.config_error().map(Into::into),
             snap: engine.snapshot(),
@@ -154,10 +160,10 @@ impl AppState {
     }
 
     pub fn answer(&mut self, yes: bool, cx: &mut Context<Self>) {
-        if let Some(c) = self.confirm.take() {
-            if yes {
-                (c.action)(self, cx);
-            }
+        if let Some(c) = self.confirm.take()
+            && yes
+        {
+            (c.action)(self, cx);
         }
         cx.notify();
     }
@@ -288,10 +294,8 @@ impl AppState {
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(paths))) = picked.await else { return };
             let Some(picked) = paths.into_iter().next() else { return };
-            let found = cx
-                .background_executor()
-                .spawn(async move { locations::detect(&picked) })
-                .await;
+            let found =
+                cx.background_executor().spawn(async move { locations::detect(&picked) }).await;
             let _ = this.update(cx, |s, cx| {
                 let r = if found.is_empty() {
                     Err(t!("state.that_folder_has_no").to_string())

@@ -140,14 +140,12 @@ impl HttpRemote {
 impl HttpRemote {
     /// `manifest.json` and its `.sig`, as served right now.
     fn manifest_pair(&self, tag: &str) -> Result<(Vec<u8>, String), String> {
-        let json = self.get_bytes(tag, "manifest.json", MANIFEST_MAX).map_err(|e| {
-            e.unwrap_or_else(|| t!("common.release_no_manifest").to_string())
-        })?;
-        let sig = self.get_bytes(tag, "manifest.json.sig", SIG_MAX).map_err(|e| {
-            e.unwrap_or_else(|| {
-                t!("remote.the_release_is_not").to_string()
-            })
-        })?;
+        let json = self
+            .get_bytes(tag, "manifest.json", MANIFEST_MAX)
+            .map_err(|e| e.unwrap_or_else(|| t!("common.release_no_manifest").to_string()))?;
+        let sig = self
+            .get_bytes(tag, "manifest.json.sig", SIG_MAX)
+            .map_err(|e| e.unwrap_or_else(|| t!("remote.the_release_is_not").to_string()))?;
         Ok((json, String::from_utf8_lossy(&sig).into_owned()))
     }
 }
@@ -238,7 +236,8 @@ fn with_sig_retry(
 /// Only a manifest signed with the release key is read at all.
 #[cfg(test)]
 fn verified_manifest(json: &[u8], sig: &str, profile: Profile) -> Result<Manifest, String> {
-    signature::verify(json, sig, MANIFEST_JSON).map_err(|e| tf!("remote.manifest_untrusted", e = e))?;
+    signature::verify(json, sig, MANIFEST_JSON)
+        .map_err(|e| tf!("remote.manifest_untrusted", e = e))?;
     parse_manifest_json(json, profile)
 }
 
@@ -455,8 +454,11 @@ mod tests {
     }
 
     fn ok(body: &[u8]) -> Vec<u8> {
-        let mut r = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len())
-            .into_bytes();
+        let mut r = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        )
+        .into_bytes();
         r.extend_from_slice(body);
         r
     }
@@ -474,7 +476,8 @@ mod tests {
     fn a_connection_that_died_meanwhile_is_not_reused() {
         use std::io::{BufRead, BufReader, Write};
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let r = HttpRemote::with_base(&format!("http://{}", l.local_addr().unwrap()), "test", false);
+        let r =
+            HttpRemote::with_base(&format!("http://{}", l.local_addr().unwrap()), "test", false);
         std::thread::spawn(move || {
             // One answer per connection, which then stays open but silent.
             let mut open = Vec::new();
@@ -497,9 +500,13 @@ mod tests {
 
     #[test]
     fn a_missing_asset_is_told_apart_from_an_error() {
-        let (r, _s) = serve_once(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec());
+        let (r, _s) = serve_once(
+            b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec(),
+        );
         assert_eq!(r.get_bytes("latest", "x", 100), Err(None));
-        let (r, _s) = serve_once(b"HTTP/1.1 500 Oops\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec());
+        let (r, _s) = serve_once(
+            b"HTTP/1.1 500 Oops\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec(),
+        );
         assert!(matches!(r.get_bytes("latest", "x", 100), Err(Some(_))));
     }
 

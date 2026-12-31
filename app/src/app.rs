@@ -2,7 +2,8 @@
 //! pane on the left (WinUI `NavigationView` style), the selected page on the right.
 use crate::engine::Engine;
 use crate::fluent::{
-    Button, ButtonStyle, Theme, focus_ring, focus_state, glyph, icon, info_bar, page_title, subtitle, theme,
+    Button, ButtonStyle, Theme, focus_ring, focus_state, glyph, icon, info_bar, page_title,
+    subtitle, theme,
 };
 use crate::model::Event;
 use crate::pages::{history, home, settings};
@@ -13,9 +14,9 @@ use crate::store::Store;
 use crate::update::{self, Relaunch, Updates};
 use gpui::prelude::*;
 use gpui::{
-    App, Bounds, Context, Div, ElementId, Entity, FocusHandle, KeyBinding, QuitMode, Role, SharedString,
-    Subscription, SystemNotification, TitlebarOptions, Window, WindowBackgroundAppearance,
-    WindowBounds, WindowOptions, actions, div, px, size,
+    App, Bounds, Context, Div, ElementId, Entity, FocusHandle, KeyBinding, QuitMode, Role,
+    SharedString, Subscription, SystemNotification, TitlebarOptions, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowOptions, actions, div, px, size,
 };
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -207,8 +208,7 @@ fn notify(events: &[Event], cx: &mut App) {
     cx.show_system_notification(SystemNotification {
         tag: "patch-guard".into(),
         title: title.into(),
-        body: tf!("notify.files_restored", n = n)
-        .into(),
+        body: tf!("notify.files_restored", n = n).into(),
         actions: Vec::new(),
     });
 }
@@ -225,7 +225,10 @@ fn show_window(state: &Entity<AppState>, cx: &mut App) {
     let opened = cx.open_window(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions { title: Some(PRODUCT_NAME.into()), ..Default::default() }),
+            titlebar: Some(TitlebarOptions {
+                title: Some(PRODUCT_NAME.into()),
+                ..Default::default()
+            }),
             window_min_size: Some(size(px(720.), px(520.))),
             window_background: if system::mica_supported() {
                 WindowBackgroundAppearance::MicaBackdrop
@@ -282,7 +285,12 @@ impl Root {
         cx.notify();
     }
 
-    fn tab(&mut self, step: fn(&mut Window, &mut App), window: &mut Window, cx: &mut Context<Self>) {
+    fn tab(
+        &mut self,
+        step: fn(&mut Window, &mut App),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         step(window, cx);
         if self.before_dialog.is_none() {
             return;
@@ -329,7 +337,14 @@ impl Root {
             .on_click(move |_, _, cx| state.update(cx, |s, cx| s.go(page, cx)))
             .when(selected, |el| {
                 el.child(
-                    div().absolute().left_0().top(px(10.)).h(px(16.)).w(px(3.)).rounded_full().bg(t.accent),
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top(px(10.))
+                        .h(px(16.))
+                        .w(px(3.))
+                        .rounded_full()
+                        .bg(t.accent),
                 )
             })
             .child(icon(g, 16., t.foreground, cx))
@@ -385,10 +400,22 @@ impl Render for Root {
                     .id("nav")
                     .role(Role::TabList)
                     .child(self.nav_item(Page::Home, glyph::HOME, t!("common.home"), window, cx))
-                    .child(self.nav_item(Page::History, glyph::HISTORY, t!("common.history"), window, cx))
+                    .child(self.nav_item(
+                        Page::History,
+                        glyph::HISTORY,
+                        t!("common.history"),
+                        window,
+                        cx,
+                    ))
                     // Settings sits at the bottom, as in every NavigationView.
                     .child(div().flex_1())
-                    .child(self.nav_item(Page::Settings, glyph::SETTINGS, t!("common.settings"), window, cx)),
+                    .child(self.nav_item(
+                        Page::Settings,
+                        glyph::SETTINGS,
+                        t!("common.settings"),
+                        window,
+                        cx,
+                    )),
             )
             .child(
                 div()
@@ -403,7 +430,9 @@ impl Render for Root {
                     .border_color(t.border)
                     .rounded_tl(px(8.))
                     // Stays while the page scrolls below it.
-                    .child(column().flex_none().pt(px(24.)).pb(px(12.)).child(page_title(title, cx)))
+                    .child(
+                        column().flex_none().pt(px(24.)).pb(px(12.)).child(page_title(title, cx)),
+                    )
                     .child(
                         div().id("main").flex_1().min_h_0().overflow_y_scroll().child(
                             column()
@@ -414,14 +443,18 @@ impl Render for Root {
                                         .icon(glyph::CANCEL)
                                         .icon_only()
                                         .style(ButtonStyle::Subtle)
-                                        .on_click(move |_, _, cx| dismiss.update(cx, |s, cx| s.dismiss_error(cx)));
+                                        .on_click(move |_, _, cx| {
+                                            dismiss.update(cx, |s, cx| s.dismiss_error(cx))
+                                        });
                                     info_bar("error-bar", true, t!("app.error_title"), e, close, cx)
                                 }))
                                 .children(content),
                         ),
                     ),
             )
-            .children(confirm.map(|c| dialog(c.title, c.body, c.primary, &self.dialog, &self.state, cx)))
+            .children(
+                confirm.map(|c| dialog(c.title, c.body, c.primary, &self.dialog, &self.state, cx)),
+            )
     }
 }
 
@@ -490,12 +523,14 @@ fn dialog(
                             Button::new("dialog-yes", primary)
                                 .style(ButtonStyle::Accent)
                                 .wide()
-                                .on_click(move |_, _, cx| yes.update(cx, |s, cx| s.answer(true, cx))),
+                                .on_click(move |_, _, cx| {
+                                    yes.update(cx, |s, cx| s.answer(true, cx))
+                                }),
                         )
                         .child(
-                            Button::new("dialog-no", t!("dialog.cancel"))
-                                .wide()
-                                .on_click(move |_, _, cx| no.update(cx, |s, cx| s.answer(false, cx))),
+                            Button::new("dialog-no", t!("dialog.cancel")).wide().on_click(
+                                move |_, _, cx| no.update(cx, |s, cx| s.answer(false, cx)),
+                            ),
                         ),
                 ),
         )

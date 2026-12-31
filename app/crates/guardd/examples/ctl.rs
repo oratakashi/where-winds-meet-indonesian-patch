@@ -17,7 +17,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("{}", k.public().to_base64());
         return Ok(());
     }
-    let [file, daemon, local, device, request, rest @ ..] = &a[..] else { return Err("see examples/ctl.rs".into()) };
+    let [file, daemon, local, device, request, rest @ ..] = &a[..] else {
+        return Err("see examples/ctl.rs".into());
+    };
     let key = PrivateKey::from_pkcs8(&std::fs::read(file)?)?;
     let addr = format!("127.0.0.1:{local}").parse()?;
     let mut c = Client::connect(addr, device.parse()?, &key, &PublicKey::from_base64(daemon)?)?;
@@ -25,7 +27,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("{}", c.receive()?);
     if let Some(s) = rest.first() {
         let until = Instant::now() + Duration::from_secs(s.parse()?);
-        while let Some(left) = until.checked_duration_since(Instant::now()).filter(|l| !l.is_zero()) {
+        while let Some(left) = until.checked_duration_since(Instant::now()).filter(|l| !l.is_zero())
+        {
             c.stream.set_read_timeout(Some(left))?;
             match c.receive() {
                 Ok(v) => println!("{v}"),

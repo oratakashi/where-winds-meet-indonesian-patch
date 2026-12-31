@@ -2,8 +2,8 @@
 //! with the game folders found on this machine that are not guarded yet.
 use super::{client_title, clock, profile_title};
 use crate::fluent::{
-    Button, ButtonStyle, Tone, caption, card, card_row, divider, glyph, group,
-    group_title, info_bar, status_icon, status_label, subtitle, theme,
+    Button, ButtonStyle, Tone, caption, card, card_row, divider, glyph, group, group_title,
+    info_bar, status_icon, status_label, subtitle, theme,
 };
 use crate::model::{Client, DirReport, FileReport, Profile, Stage, Status, Task, TaskKind};
 use crate::state::{AppState, Confirm, Found};
@@ -46,7 +46,9 @@ pub fn render(state: &Entity<AppState>, cx: &mut App) -> Vec<AnyElement> {
     out.push(hero(state, cx).into_any_element());
     let tasks = state.read(cx).snap.tasks.clone();
     if !tasks.is_empty() {
-        out.push(group(group_title(t!("home.activity"))).child(activity(tasks, cx)).into_any_element());
+        out.push(
+            group(group_title(t!("home.activity"))).child(activity(tasks, cx)).into_any_element(),
+        );
     }
 
     let rescan = state.clone();
@@ -101,13 +103,33 @@ fn hero(state: &Entity<AppState>, cx: &App) -> Div {
     } else if working {
         (glyph::SYNC, Tone::Info, t!("home.updating"), t!("home.see_activity_below"))
     } else if files().any(|f| f.status == Status::Error) {
-        (glyph::STATUS_ERROR, Tone::Error, t!("home.something_needs_attention"), t!("home.see_history_for_details"))
+        (
+            glyph::STATUS_ERROR,
+            Tone::Error,
+            t!("home.something_needs_attention"),
+            t!("home.see_history_for_details"),
+        )
     } else if files().any(|f| f.status == Status::Busy) {
-        (glyph::SYNC, Tone::Info, t!("home.waiting_for_game_files"), t!("home.files_are_being_written"))
+        (
+            glyph::SYNC,
+            Tone::Info,
+            t!("home.waiting_for_game_files"),
+            t!("home.files_are_being_written"),
+        )
     } else if files().any(|f| f.status == Status::Unknown) {
-        (glyph::STATUS_WARNING, Tone::Warning, t!("home.waiting_for_a_new"), t!("home.this_game_file_version"))
+        (
+            glyph::STATUS_WARNING,
+            Tone::Warning,
+            t!("home.waiting_for_a_new"),
+            t!("home.this_game_file_version"),
+        )
     } else {
-        (glyph::STATUS_SUCCESS, Tone::Success, t!("home.patch_guarded"), t!("home.reinstalled_automatically_if_overwritten"))
+        (
+            glyph::STATUS_SUCCESS,
+            Tone::Success,
+            t!("home.patch_guarded"),
+            t!("home.reinstalled_automatically_if_overwritten"),
+        )
     };
     let last = u.last_check.map(|at| {
         let c = clock(at);
@@ -134,9 +156,12 @@ fn hero(state: &Entity<AppState>, cx: &App) -> Div {
                 .children(last.map(|l| caption(l, cx))),
         )
         .child(
-            Button::new("check", if checking { t!("common.checking") } else { t!("common.check_now") })
-                .disabled(disabled)
-                .on_click(move |_, _, cx| check.update(cx, |s, cx| s.check_now(cx))),
+            Button::new(
+                "check",
+                if checking { t!("common.checking") } else { t!("common.check_now") },
+            )
+            .disabled(disabled)
+            .on_click(move |_, _, cx| check.update(cx, |s, cx| s.check_now(cx))),
         )
 }
 
@@ -222,16 +247,18 @@ fn detected(pending: Vec<Found>, state: &Entity<AppState>, cx: &App) -> Div {
         let st = state.clone();
         let path = f.path.clone();
         let title = game_title(f.profile, f.client);
-        out = out.child(card(cx).child(
-            card_row(glyph::FOLDER, title, f.path.display().to_string(), cx).child(
-                Button::new(("guard", i), t!("home.guard"))
-                    .style(if many { ButtonStyle::Standard } else { ButtonStyle::Accent })
-                    .on_click(move |_, _, cx| {
-                        let p = vec![path.clone()];
-                        st.update(cx, |s, cx| s.add_detected(p, cx))
-                    }),
+        out = out.child(
+            card(cx).child(
+                card_row(glyph::FOLDER, title, f.path.display().to_string(), cx).child(
+                    Button::new(("guard", i), t!("home.guard"))
+                        .style(if many { ButtonStyle::Standard } else { ButtonStyle::Accent })
+                        .on_click(move |_, _, cx| {
+                            let p = vec![path.clone()];
+                            st.update(cx, |s, cx| s.add_detected(p, cx))
+                        }),
+                ),
             ),
-        ));
+        );
     }
     out
 }
@@ -255,8 +282,8 @@ fn dir_card(i: usize, dir: DirReport, state: &Entity<AppState>, cx: &App) -> Div
     let force_path = path.clone();
     let remove_state = state.clone();
     let title = game_title(dir.profile, dir.client);
-    let header = card_row(glyph::FOLDER, title, dir.path, cx)
-        .child(Button::new(("remove", i), t!("home.stop_guarding")).on_click(move |_, _, cx| {
+    let header = card_row(glyph::FOLDER, title, dir.path, cx).child(
+        Button::new(("remove", i), t!("home.stop_guarding")).on_click(move |_, _, cx| {
             let p = path.clone();
             remove_state.update(cx, |s, cx| {
                 s.ask(
@@ -269,26 +296,28 @@ fn dir_card(i: usize, dir: DirReport, state: &Entity<AppState>, cx: &App) -> Div
                     cx,
                 )
             })
-        }));
+        }),
+    );
     let mut c = card(cx).child(header);
     for f in dir.files {
         c = c.child(divider(cx)).child(file_row(f, cx));
     }
     c.when(has_unknown, |c| {
-        let force = Button::new(("force", i), t!("home.force_install")).on_click(move |_, _, cx| {
-            let path = force_path.clone();
-            force_state.update(cx, |s, cx| {
-                s.ask(
-                    Confirm {
-                        title: t!("home.force_install_title").into(),
-                        body: t!("home.force_install_body").into(),
-                        primary: t!("home.force_install").into(),
-                        action: Rc::new(move |s, cx| s.force_install(path.clone(), cx)),
-                    },
-                    cx,
-                )
-            })
-        });
+        let force =
+            Button::new(("force", i), t!("home.force_install")).on_click(move |_, _, cx| {
+                let path = force_path.clone();
+                force_state.update(cx, |s, cx| {
+                    s.ask(
+                        Confirm {
+                            title: t!("home.force_install_title").into(),
+                            body: t!("home.force_install_body").into(),
+                            primary: t!("home.force_install").into(),
+                            action: Rc::new(move |s, cx| s.force_install(path.clone(), cx)),
+                        },
+                        cx,
+                    )
+                })
+            });
         c.child(divider(cx)).child(div().flex().justify_end().px(px(16.)).py(px(12.)).child(force))
     })
 }
