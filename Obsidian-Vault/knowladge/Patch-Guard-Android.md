@@ -87,8 +87,10 @@ cd app && cargo test -p wwm-guard-core -p wwm-guardd -p wwm-patch-guard --lib
 - A **debug build has another signature** than the release: uninstall one before installing the other, which means
   pairing again and losing the backups of the original files.
 - **Release builds run R8** since 0.6.4 (`android/app/proguard-rules.pro`): unused code and resources are
-  removed, names are not changed (WorkManager and Koin find a worker by its saved class name, and crash
-  reports stay readable), and libadb, spake2, Conscrypt and Bouncy Castle are kept whole. Unit tests run
+  removed, names are not changed (WorkManager and Koin find a worker by its saved class name), and
+  libadb, spake2, Conscrypt and Bouncy Castle are kept whole. Line numbers in a crash report are
+  rewritten: decode them with `retrace` and the `android-mapping` artifact of the run that built the
+  APK (GitHub keeps it 90 days). Unit tests run
   the unshrunk classes, so after changing the rules or a library try the **release** APK on a phone:
   pairing, daemon start, the background check. APK: 13.7 MB → 6.0 MB (3.8 MB without the Bouncy Castle
   keep rule, not tried on a phone).

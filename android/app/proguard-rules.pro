@@ -1,6 +1,7 @@
 # R8 for release builds: it removes unused code and resources. Names are kept, because the source
-# is public (renaming hides nothing), crash reports stay readable, and WorkManager and Koin find a
-# worker by the class name an older version saved.
+# is public (renaming hides nothing), crash reports name the real classes, and WorkManager and Koin
+# find a worker by the class name an older version saved. Line numbers are still rewritten: decode
+# them with `retrace` and the mapping.txt that android-ci uploads.
 -dontobfuscate
 
 # ADB pairing and TLS. These run only against a real device, so no test would catch a class that R8

@@ -138,7 +138,11 @@ owner); tanpa email pribadi.
 - **Perlu HP asli (owner):** pairing, TLS, start daemon, WorkManager. Jangan merge sebelum ini.
 - Hasil: APK 13.686.748 → 5.953.440 byte. Tanpa keep BouncyCastle 3.811.746 byte (belum dipakai,
   coba setelah uji HP). Smoke test di emulator Android 10 (build x86_64 sementara): app, setup, semua
-  layar, dan WorkManager jalan; daemon, pairing, dan TLS belum teruji.
+  layar, dan WorkManager jalan.
+- Uji di tablet (SM-X230, Android 17, 2026-12-31), APK R8 menimpa 0.6.0-beta: sambung dengan kunci
+  lama, pemeriksaan manual, sambung ulang setelah app ditutup paksa, hapus pairing, pairing dari nol,
+  dan start daemon berhasil. Belum diuji: restart perangkat, sambung otomatis, pemasangan ulang
+  patch setelah game menimpa file.
 
 ## PR E — T8 scan `/proc`
 
