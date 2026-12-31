@@ -28,6 +28,9 @@ class ConnectGuard(
 ) {
     private val mutex = Mutex()
 
+    /** Held only to decide about the switch and the permission, never for a whole connection. */
+    private val ownership = Mutex()
+
     /** @param byUser someone is there to answer Android's question about the network */
     suspend operator fun invoke(byUser: Boolean = true): Outcome<Unit> = mutex.withLock {
         // The app may have died the last time before it could do this.
@@ -41,9 +44,7 @@ class ConnectGuard(
         // Turning it on would bring up the same question every time.
         if (!byUser && prefs.refusedNetwork.first() == now.wifiNetwork) return Outcome.Fail(GuardError.NetworkNotTrusted)
         try {
-            // Written down first: a note too many is harmless, a missing one leaves it on.
-            prefs.setDebuggingIsOurs(true)
-            debugging.set(true)
+            if (!takeSwitch()) return ensureRunning()
             val result = startOnceAllowed(now.wifiNetwork)
             prefs.setRefusedNetwork(now.wifiNetwork.takeIf { result == Outcome.Fail(GuardError.NetworkNotTrusted) })
             result
@@ -60,6 +61,20 @@ class ConnectGuard(
         } finally {
             mutex.unlock()
         }
+    }
+
+    /** Takes the permission away, unless the switch is ours: without it nothing could turn it off again. */
+    suspend fun disallow(): Outcome<Unit> = ownership.withLock {
+        if (prefs.debuggingIsOurs.first()) Done else debugging.disallow()
+    }
+
+    /** Asked again under the lock: the user may have taken the permission back just now. */
+    private suspend fun takeSwitch(): Boolean = ownership.withLock {
+        if (!prefs.autoConnect.first() || !debugging.allowed()) return@withLock false
+        // Written down first: a note too many is harmless, a missing one leaves it on.
+        prefs.setDebuggingIsOurs(true)
+        debugging.set(true)
+        true
     }
 
     /** On a network that is new to it, Android opens no port until the user has agreed. */

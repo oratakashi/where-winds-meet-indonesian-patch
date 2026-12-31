@@ -13,13 +13,13 @@ import com.oratakashi.wwm.guard.domain.repository.GuardRepository
 import com.oratakashi.wwm.guard.domain.repository.PairingRepository
 import com.oratakashi.wwm.guard.domain.repository.PreferencesRepository
 import com.oratakashi.wwm.guard.domain.repository.WirelessDebugging
+import com.oratakashi.wwm.guard.domain.usecase.ConnectGuard
 import com.oratakashi.wwm.guard.presentation.common.Actions
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,6 +47,7 @@ class SettingsViewModel(
     private val debugging: WirelessDebugging,
     private val device: DeviceStateRepository,
     private val app: AppInfo,
+    private val connect: ConnectGuard,
 ) : ViewModel() {
     private val actions = Actions(viewModelScope)
     private val restored = MutableStateFlow<RestoreResult?>(null)
@@ -89,14 +90,11 @@ class SettingsViewModel(
     /** The choice first: taking the permission away may end the app. What stays is shown. */
     fun stopAutoConnect() = actions.run({
         prefs.setAutoConnect(false)
-        disallow()
+        connect.disallow()
         Done
     })
 
-    fun revokeDebugging() = actions.run({ disallow() })
-
-    /** Not while the switch is ours: without the permission nothing could turn it off again. */
-    private suspend fun disallow() = if (prefs.debuggingIsOurs.first()) Done else debugging.disallow()
+    fun revokeDebugging() = actions.run({ connect.disallow() })
 
     fun restore() = actions.run({
         restored.value = null
@@ -111,7 +109,7 @@ class SettingsViewModel(
         withContext(NonCancellable) {
             guard.stop() // May be off already.
             prefs.setAutoConnect(false)
-            disallow() // While there is still a key for ADB; best effort.
+            connect.disallow() // While there is still a key for ADB; best effort.
             pairing.forget()
             done()
         }
