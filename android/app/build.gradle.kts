@@ -22,11 +22,19 @@ android {
         minSdk = 24
         // 37 would need ACCESS_LOCAL_NETWORK to find the device's own ADB service.
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.6.3-beta"
+        versionCode = 11
+        versionName = "0.6.4-beta"
         // The only ABI the daemon is built for.
         ndk { abiFilters += "arm64-v8a" }
         buildConfigField("String", "DAEMON_VERSION", "\"$daemonVersion\"")
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
     }
 
     packaging {
