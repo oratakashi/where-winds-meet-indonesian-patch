@@ -86,6 +86,12 @@ cd app && cargo test -p wwm-guard-core -p wwm-guardd -p wwm-patch-guard --lib
   `x86_64-linux-android` too; never release that APK.
 - A **debug build has another signature** than the release: uninstall one before installing the other, which means
   pairing again and losing the backups of the original files.
+- **Release builds run R8** since 0.6.4 (`android/app/proguard-rules.pro`): unused code and resources are
+  removed, names are not changed (WorkManager and Koin find a worker by its saved class name, and crash
+  reports stay readable), and libadb, spake2, Conscrypt and Bouncy Castle are kept whole. Unit tests run
+  the unshrunk classes, so after changing the rules or a library try the **release** APK on a phone:
+  pairing, daemon start, the background check. APK: 13.7 MB → 6.0 MB (3.8 MB without the Bouncy Castle
+  keep rule, not tried on a phone).
 
 Release: raise `versionCode` + `versionName` in `android/app/build.gradle.kts`, and the version of `guardd` if it
 changed, then merge to `main`. `release-patch.yml` calls `android-ci.yml`, signs the APK in its `sign` job and puts
@@ -137,3 +143,4 @@ Released versions are in bold.
 | **0.6.1-beta** (`versionCode` 8) | 0.5.1 | A game file replaced during a download is no longer overwritten; a damaged cached original is no longer restored |
 | **0.6.2-beta** (`versionCode` 9) | 0.5.1 | No more crash when Android cannot start looking for the Wireless debugging port |
 | **0.6.3-beta** (`versionCode` 10) | 0.5.1 | Bouncy Castle 1.81 → 1.87 (security alerts); no behaviour change |
+| **0.6.4-beta** (`versionCode` 11) | 0.5.1 | Smaller APK (R8); no behaviour change |

@@ -353,6 +353,9 @@ context — only use one if the user explicitly asks for it by name.
   (`guardd start --in-app`), `GuardService` keeps it alive and tells it whether the game is open. Gradle builds the daemon itself and
   needs JDK 21, the Android SDK and the NDK (r28+): `./gradlew testDebugUnitTest lintDebug
   assembleDebug` in `android/`. Both sides test against `app/crates/guardd/testdata/contract.json`.
+  Release builds run R8 (`android/app/proguard-rules.pro`: no renaming, the ADB/TLS libraries kept
+  whole). No test runs the shrunk code, so try `assembleRelease` on a phone after changing the rules
+  or a library.
   Release: raise `versionCode` + `versionName` in `android/app/build.gradle.kts` (and the version of
   `guardd` when it changed, or a running daemon is not replaced). `android-ci.yml` tests and builds
   PRs; `release-patch.yml` calls it, signs the APK in its `sign` job (environment secrets
