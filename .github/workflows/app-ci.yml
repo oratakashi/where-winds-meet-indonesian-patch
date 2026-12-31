@@ -39,6 +39,13 @@ jobs:
         with:
           workspaces: app
 
+      - name: Format
+        run: cargo fmt --all --check
+
+      # Here too: the Windows job does not compile the cfg(unix) code.
+      - name: Clippy guard-core and guardd
+        run: cargo clippy --locked --all-targets -p wwm-guard-core -p wwm-guardd -- -D warnings
+
       - name: Test guard-core and guardd
         run: cargo test --locked -p wwm-guard-core -p wwm-guardd
 
@@ -69,6 +76,9 @@ jobs:
       - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19 (unzip is gone from Windows runners)
         with:
           tool: cargo-packager@0.11.8
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets --workspace -- -D warnings
 
       # The guard rules (what may be written over which file) are covered here.
       - name: Test

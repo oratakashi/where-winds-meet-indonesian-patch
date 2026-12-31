@@ -1,6 +1,6 @@
 # Plan perbaikan hasil review (commit `c0e7e98`)
 
-Status: **PR A (#64), B (#65), dan C (#67) sudah merge, PR I di branch `docs/security-policy`; sisanya belum.** Sumber: dokumen "Hand-off Review" (T1–T13).
+Status: **PR A (#64), B (#65), C (#67), dan I (#73) sudah merge, PR G di branch `chore/fmt-clippy`; sisanya belum.** Sumber: dokumen "Hand-off Review" (T1–T13).
 Nomor baris mengacu ke `c0e7e98`.
 
 ## Hasil verifikasi

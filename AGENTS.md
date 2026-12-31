@@ -316,7 +316,7 @@ context — only use one if the user explicitly asks for it by name.
   overlay the patcher re-downloads every launch. It never installs over a file whose hash matches no known original (a force install is
   user-confirmed). Build: `cargo build --release` in `app/`; installer: `cargo packager --release
   --formats nsis` (`cargo install cargo-packager --locked`; config in `[package.metadata.packager]`
-  of `app/Cargo.toml`). CI: `app-ci.yml` tests/builds PRs, `dependency-audit.yml` runs `cargo audit`
+  of `app/Cargo.toml`). CI: `app-ci.yml` checks fmt (`app/rustfmt.toml`) and clippy (`-D warnings`), tests and builds PRs, `dependency-audit.yml` runs `cargo audit`
   on `app/` + `rust/` lockfiles (PRs, main, weekly) and checks the bundled libzstd against 1.6.0
   (CVE-2026-124851, issue #35): Rust `zstd-sys` and Python `zstandard` (>= 0.26.0, needs
   Python 3.11+) both bundle 1.6.0 and the job fails if either drops below it; on main
