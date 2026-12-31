@@ -20,7 +20,12 @@ pub struct Client {
 impl Client {
     /// `port`: the daemon's own port. It differs from the one in `addr` only behind
     /// `adb forward`.
-    pub fn connect(addr: SocketAddr, port: u16, key: &PrivateKey, daemon: &PublicKey) -> io::Result<Client> {
+    pub fn connect(
+        addr: SocketAddr,
+        port: u16,
+        key: &PrivateKey,
+        daemon: &PublicKey,
+    ) -> io::Result<Client> {
         let bad = |m: &str| io::Error::new(io::ErrorKind::PermissionDenied, m.to_string());
         let mut stream = TcpStream::connect_timeout(&addr, PATIENCE)?;
         stream.set_read_timeout(Some(PATIENCE))?;
@@ -28,7 +33,13 @@ impl Client {
         write_json(&mut stream, &Hello { v: PROTO, nonce: STANDARD.encode(nonce_app) })?;
         let c: Challenge = next(&mut stream)?;
         let nonce_daemon = parse_nonce(&c.nonce).ok_or_else(|| bad("nonce"))?;
-        let t = Transcript { port, nonce_app: &nonce_app, nonce_daemon: &nonce_daemon, app: key.public(), daemon };
+        let t = Transcript {
+            port,
+            nonce_app: &nonce_app,
+            nonce_daemon: &nonce_daemon,
+            app: key.public(),
+            daemon,
+        };
         let sig = STANDARD.decode(&c.sig).map_err(|_| bad("signature"))?;
         if !daemon.verify(&t.bytes(Role::Daemon), &sig) {
             return Err(bad("this is not the daemon"));

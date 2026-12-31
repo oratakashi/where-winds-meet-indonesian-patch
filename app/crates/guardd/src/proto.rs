@@ -89,7 +89,9 @@ pub enum Cmd {
     /// One ordinary pass, answered when it is over (the scheduled worker).
     Verify,
     /// Incidents up to this id were shown.
-    AckEvents { up_to: u64 },
+    AckEvents {
+        up_to: u64,
+    },
     /// Fields left out stay as they are.
     SetConfig {
         #[serde(default)]
@@ -101,13 +103,17 @@ pub enum Cmd {
     },
     /// Install over a file of an unknown version. The app asks the user first.
     /// `dir`: the folder the user was shown when they confirmed.
-    ForceInstall { dir: String },
+    ForceInstall {
+        dir: String,
+    },
     /// Pause, then put the originals back.
     Restore,
     CloseGameAndInstall,
     /// What the app knows about the game, for a daemon that may not look itself (`start --in-app`).
     /// Has to be repeated, see `system::AppGame`.
-    SetGame { state: GameState },
+    SetGame {
+        state: GameState,
+    },
     History,
     /// Open incidents stay.
     ClearHistory,
@@ -149,7 +155,9 @@ pub fn answer(id: u64, r: &CmdResult) -> Vec<u8> {
     if body.len() <= MAX_FRAME {
         return body;
     }
-    json!({"id": id, "error": Refusal::new("too_large", "answer too large")}).to_string().into_bytes()
+    json!({"id": id, "error": Refusal::new("too_large", "answer too large")})
+        .to_string()
+        .into_bytes()
 }
 
 /// What the guard is doing right now, with its text in the daemon's language.
@@ -213,7 +221,10 @@ mod tests {
     #[test]
     fn commands_have_stable_names() {
         assert_eq!(cmd(r#"{"id":1,"cmd":"check_now"}"#), Ok(Cmd::CheckNow));
-        assert_eq!(cmd(r#"{"id":1,"cmd":"ack_events","up_to":4}"#), Ok(Cmd::AckEvents { up_to: 4 }));
+        assert_eq!(
+            cmd(r#"{"id":1,"cmd":"ack_events","up_to":4}"#),
+            Ok(Cmd::AckEvents { up_to: 4 })
+        );
         assert_eq!(cmd(r#"{"id":1,"cmd":"close_game_and_install"}"#), Ok(Cmd::CloseGameAndInstall));
         assert_eq!(
             cmd(r#"{"id":1,"cmd":"set_config","lang":"en"}"#),
@@ -243,7 +254,11 @@ mod tests {
         use crate::events::{FileState, IncidentFile};
         use wwm_guard_core::model::{Stage, Status};
         let all: Value = serde_json::from_str(include_str!("../testdata/contract.json")).unwrap();
-        let file = |name: &str, status, detail: &str| FileReport { name: name.into(), status, detail: detail.into() };
+        let file = |name: &str, status, detail: &str| FileReport {
+            name: name.into(),
+            status,
+            detail: detail.into(),
+        };
         let s = Snapshot {
             proto: PROTO,
             version: "0.1.0".into(),
@@ -256,7 +271,10 @@ mod tests {
             paused: false,
             auto_update: true,
             lang: Lang::Id,
-            task: Some(TaskView { stage: Stage::Downloading { percent: 40 }, text: "Mengunduh 40%".into() }),
+            task: Some(TaskView {
+                stage: Stage::Downloading { percent: 40 },
+                text: "Mengunduh 40%".into(),
+            }),
             incidents: vec![Incident {
                 id: 3,
                 rev: 2,

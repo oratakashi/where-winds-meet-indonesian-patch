@@ -3,8 +3,8 @@
 //! request; the update thread looks for a newer Patch Guard and downloads it (see `update.rs`).
 use crate::guard::{Guard, Opts};
 use crate::host::DesktopHost;
-use crate::locations::{self, Move};
 use crate::i18n::{self, Lang};
+use crate::locations::{self, Move};
 use crate::model::{DirReport, Event, LogLine, LogMsg, Stage, Status, Task, TaskKind};
 use crate::remote::HttpRemote;
 use crate::store::{Config, Store};
@@ -45,7 +45,9 @@ type OnChange = Arc<dyn Fn(&[Event]) + Send + Sync>;
 pub enum Msg {
     /// Something changed in a watched folder.
     Fs,
-    Check { force_remote: bool },
+    Check {
+        force_remote: bool,
+    },
     /// Install the latest release into this folder even over unknown files.
     ForceInstall(PathBuf),
     /// Put the original files back (the caller pauses the guard first).
@@ -113,7 +115,10 @@ pub enum AppNote {
     CheckFailed(String),
     /// This version's installer failed before; not fetched again automatically.
     SkippedFailed(String),
-    InstallFailed { version: String, code: Option<i32> },
+    InstallFailed {
+        version: String,
+        code: Option<i32>,
+    },
 }
 
 impl Snapshot {
@@ -184,7 +189,8 @@ impl Engine {
             ..Snapshot::default()
         }));
         let config = Arc::new(Mutex::new(cfg));
-        let persist = Persister::start(store.clone(), config.clone(), shared.clone(), on_change.clone());
+        let persist =
+            Persister::start(store.clone(), config.clone(), shared.clone(), on_change.clone());
         let (tx, rx) = mpsc::channel();
         let worker = Worker {
             rx,
@@ -501,7 +507,8 @@ impl Worker {
             // The details are phrased in the current language: right after a switch every
             // known problem would look new, so that pass logs none.
             let lang = i18n::get();
-            lines.extend(problem_lines(&s.dirs, s.lang, &dirs, lang).into_iter().map(|t| (t, None)));
+            lines
+                .extend(problem_lines(&s.dirs, s.lang, &dirs, lang).into_iter().map(|t| (t, None)));
             s.lang = lang;
             let now = unix_now();
             let log_changed = !lines.is_empty();
@@ -597,7 +604,8 @@ impl Updater {
             };
             let mut s = self.shared.lock().unwrap();
             if !r.ok {
-                s.app_update_note = Some(AppNote::InstallFailed { version: r.version, code: r.code });
+                s.app_update_note =
+                    Some(AppNote::InstallFailed { version: r.version, code: r.code });
             }
             push_log(&mut s, msg.text(), Some(msg));
             // Queued under the lock, so `busy()` never misses this write (as in the guard pass).
@@ -667,10 +675,7 @@ impl Updater {
                 }
                 Err(e) => {
                     if manual || last_error.as_deref() != Some(e.as_str()) {
-                        line = Some((
-                            tf!("engine.could_not_check_for", e = e),
-                            None,
-                        ));
+                        line = Some((tf!("engine.could_not_check_for", e = e), None));
                     }
                     last_error = Some(e.clone());
                     (self.updates.pending().map(|p| p.info.version), AppNote::CheckFailed(e))
@@ -849,7 +854,9 @@ fn new_problems(old: &[DirReport], new: &[DirReport], same_lang: bool) -> Vec<St
 
 /// `.<name>.wwmpg-tmp`, the temp file `store::copy_atomic` writes next to a game file.
 fn is_own_temp(p: &std::path::Path) -> bool {
-    p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with('.') && n.ends_with(".wwmpg-tmp"))
+    p.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.starts_with('.') && n.ends_with(".wwmpg-tmp"))
 }
 
 /// Run this thread at background priority (CPU and disk I/O), so hashing and copying 85 MB
@@ -894,7 +901,10 @@ mod tests {
     fn a_problem_is_logged_once_and_not_again_after_a_language_switch() {
         let (old, new) = (dirs("versi tidak cocok"), dirs("versi tidak cocok"));
         assert_eq!(problem_lines(&[], Lang::Id, &old, Lang::Id).len(), 1, "new problem: logged");
-        assert!(problem_lines(&old, Lang::Id, &new, Lang::Id).is_empty(), "same problem: not again");
+        assert!(
+            problem_lines(&old, Lang::Id, &new, Lang::Id).is_empty(),
+            "same problem: not again"
+        );
         let en = dirs("version does not match");
         assert!(problem_lines(&old, Lang::Id, &en, Lang::En).is_empty(), "only re-phrased");
         assert_eq!(problem_lines(&en, Lang::En, &dirs("other"), Lang::En).len(), 1);
@@ -1012,7 +1022,9 @@ mod tests {
         let v2_text = v2.to_string_lossy().into_owned();
         wait_for(|| {
             let s = engine.snapshot();
-            !s.running && s.dirs.len() == 1 && s.dirs[0].path == v2_text
+            !s.running
+                && s.dirs.len() == 1
+                && s.dirs[0].path == v2_text
                 && s.dirs[0].files[0].status != Status::Missing
         });
         wait_idle(&engine);
@@ -1041,7 +1053,8 @@ mod tests {
 
     #[test]
     fn moved_reports_are_renamed_not_doubled() {
-        let from = crate::store::GuardDir { profile: Profile::Global, path: r"C:\game\locale".into() };
+        let from =
+            crate::store::GuardDir { profile: Profile::Global, path: r"C:\game\locale".into() };
         let moved = [Move { from, to: r"C:\game\v2\locale".into() }];
         let mut one = dirs("x");
         move_reports(&mut one, &moved);
@@ -1060,7 +1073,11 @@ mod tests {
         assert!(n.text().contains("sudah diunduh"));
         i18n::set(Lang::En);
         assert!(n.text().contains("downloaded"));
-        assert!(AppNote::InstallFailed { version: "0.6.0".into(), code: None }.text().contains("did not start"));
+        assert!(
+            AppNote::InstallFailed { version: "0.6.0".into(), code: None }
+                .text()
+                .contains("did not start")
+        );
         i18n::set(Lang::Id);
     }
 }

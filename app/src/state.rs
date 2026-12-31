@@ -49,7 +49,11 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn new(engine: Arc<Engine>, cmd: async_channel::Sender<Cmd>, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        engine: Arc<Engine>,
+        cmd: async_channel::Sender<Cmd>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let mut s = AppState {
             error: engine.config_error().map(Into::into),
             snap: engine.snapshot(),
@@ -288,10 +292,8 @@ impl AppState {
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(paths))) = picked.await else { return };
             let Some(picked) = paths.into_iter().next() else { return };
-            let found = cx
-                .background_executor()
-                .spawn(async move { locations::detect(&picked) })
-                .await;
+            let found =
+                cx.background_executor().spawn(async move { locations::detect(&picked) }).await;
             let _ = this.update(cx, |s, cx| {
                 let r = if found.is_empty() {
                     Err(t!("state.that_folder_has_no").to_string())

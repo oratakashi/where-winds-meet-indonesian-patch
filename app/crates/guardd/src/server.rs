@@ -2,8 +2,8 @@
 //! as a request; snapshots and answers share one writer thread per connection.
 use crate::auth::{NONCE_LEN, Nonce, PrivateKey, PublicKey, Role, Transcript, nonce};
 use crate::proto::{
-    Challenge, Cmd, Hello, MAX_FRAME, MAX_HANDSHAKE_FRAME, PROTO, PROTO_MIN, Proof, Refusal, Request, Snapshot,
-    answer, read_frame, write_frame, write_json,
+    Challenge, Cmd, Hello, MAX_FRAME, MAX_HANDSHAKE_FRAME, PROTO, PROTO_MIN, Proof, Refusal,
+    Request, Snapshot, answer, read_frame, write_frame, write_json,
 };
 use crate::runner::Msg;
 use crate::system::AppGame;
@@ -140,7 +140,13 @@ impl Drop for Slot<'_> {
 }
 
 impl Server {
-    pub fn new(key: PrivateKey, app: PublicKey, port: u16, shared: Arc<Shared>, tx: Sender<Msg>) -> Server {
+    pub fn new(
+        key: PrivateKey,
+        app: PublicKey,
+        port: u16,
+        shared: Arc<Shared>,
+        tx: Sender<Msg>,
+    ) -> Server {
         Server {
             key,
             app,
@@ -241,13 +247,14 @@ impl Server {
             match req.cmd {
                 Cmd::Snapshot => send(out, answer(id, &Ok(self.shared.snapshot())))?,
                 Cmd::ReadLog => send(out, answer(id, &Ok(json!(crate::log::tail(64 << 10)))))?,
-                Cmd::Subscribe => {
-                    self.shared.subscribe(id, Sub { conn, out: out.clone(), stream: stream.try_clone()? })
-                }
+                Cmd::Subscribe => self
+                    .shared
+                    .subscribe(id, Sub { conn, out: out.clone(), stream: stream.try_clone()? }),
                 // Not by the guard loop: it may be waiting for exactly this.
                 Cmd::SetGame { state } => {
                     let told = self.game.as_ref().map(|g| g.set(state));
-                    let e = || Refusal::new("not_supported", "this daemon looks for the game itself");
+                    let e =
+                        || Refusal::new("not_supported", "this daemon looks for the game itself");
                     send(out, answer(id, &told.map(|()| Value::Null).ok_or_else(e)))?
                 }
                 cmd => {
@@ -282,7 +289,10 @@ impl Server {
             daemon: self.key.public(),
         };
         let sig = self.key.sign(&t.bytes(Role::Daemon)).map_err(io::Error::other)?;
-        write_json(&mut w, &Challenge { v, nonce: STANDARD.encode(nonce_daemon), sig: STANDARD.encode(sig) })?;
+        write_json(
+            &mut w,
+            &Challenge { v, nonce: STANDARD.encode(nonce_daemon), sig: STANDARD.encode(sig) },
+        )?;
         let proof: Proof = next(&mut r)?;
         let sig = STANDARD.decode(proof.sig).map_err(|_| bad("signature"))?;
         if !self.app.verify(&t.bytes(Role::App), &sig) {
@@ -351,7 +361,8 @@ mod tests {
         let l = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let addr = l.local_addr().unwrap();
         let (tx, rx) = channel();
-        let server = Arc::new(Server::new(key, app.public().clone(), addr.port(), rig.shared.clone(), tx));
+        let server =
+            Arc::new(Server::new(key, app.public().clone(), addr.port(), rig.shared.clone(), tx));
         let s = server.clone();
         std::thread::spawn(move || s.serve(l));
         // The runner is not `Send` (it reports progress through a plain closure): build it there.
@@ -363,8 +374,11 @@ mod tests {
             },
             rig.store().load_config(),
         );
-        let (release, device, shared) = (rig.release.clone(), rig.device.clone(), rig.shared.clone());
-        std::thread::spawn(move || crate::runner::Runner::new(set, cfg, release, device, shared).run(&rx));
+        let (release, device, shared) =
+            (rig.release.clone(), rig.device.clone(), rig.shared.clone());
+        std::thread::spawn(move || {
+            crate::runner::Runner::new(set, cfg, release, device, shared).run(&rx)
+        });
         Net { rig, addr, app, daemon, server }
     }
 
@@ -388,7 +402,10 @@ mod tests {
         let mut c = n.connect();
         c.send(&json!({"id": 5, "cmd": "verify"})).unwrap();
         let a = c.receive().unwrap();
-        assert_eq!((a["id"].as_u64(), a["ok"]["files"][0]["status"].as_str()), (Some(5), Some("patched")));
+        assert_eq!(
+            (a["id"].as_u64(), a["ok"]["files"][0]["status"].as_str()),
+            (Some(5), Some("patched"))
+        );
         c.send(&json!({"id": 6, "cmd": "from_the_future"})).unwrap();
         let a = c.receive().unwrap();
         assert_eq!((a["id"].as_u64(), a["error"]["code"].as_str()), (Some(6), Some("bad_request")));
@@ -461,7 +478,13 @@ mod tests {
     fn only_a_fresh_proof_in_the_apps_role_counts() {
         let n = net();
         let t = |a: &Nonce, d: &Nonce, port, role| {
-            let t = Transcript { port, nonce_app: a, nonce_daemon: d, app: n.app.public(), daemon: &n.daemon };
+            let t = Transcript {
+                port,
+                nonce_app: a,
+                nonce_daemon: d,
+                app: n.app.public(),
+                daemon: &n.daemon,
+            };
             n.app.sign(&t.bytes(role)).unwrap()
         };
         let port = n.addr.port();
@@ -476,7 +499,11 @@ mod tests {
     #[test]
     fn broken_hellos_are_dropped() {
         let n = net();
-        for hello in [json!({"v": 0, "nonce": STANDARD.encode([1; 32])}), json!({"v": 1, "nonce": "AAAA"}), json!(7)] {
+        for hello in [
+            json!({"v": 0, "nonce": STANDARD.encode([1; 32])}),
+            json!({"v": 1, "nonce": "AAAA"}),
+            json!(7),
+        ] {
             let mut c = Client { stream: TcpStream::connect(n.addr).unwrap() };
             c.send(&hello).unwrap();
             assert!(c.receive().is_err(), "{hello}");
@@ -490,7 +517,8 @@ mod tests {
     #[test]
     fn silent_strangers_do_not_lock_the_app_out() {
         let n = net();
-        let idle: Vec<_> = (0..MAX_PENDING * 2).map(|_| TcpStream::connect(n.addr).unwrap()).collect();
+        let idle: Vec<_> =
+            (0..MAX_PENDING * 2).map(|_| TcpStream::connect(n.addr).unwrap()).collect();
         let begun = Instant::now();
         // Accepted in order, so all of them are in before the app is.
         assert!(works(&mut n.connect()), "with every place taken");
@@ -510,7 +538,9 @@ mod tests {
         // Kept open, so only the daemon ends them.
         let flood: Vec<_> = std::thread::scope(|s| {
             let threads: Vec<_> = (0..4)
-                .map(|_| s.spawn(|| (0..30).map(|_| TcpStream::connect(n.addr)).collect::<Vec<_>>()))
+                .map(|_| {
+                    s.spawn(|| (0..30).map(|_| TcpStream::connect(n.addr)).collect::<Vec<_>>())
+                })
                 .collect();
             threads.into_iter().map(|t| t.join().unwrap()).collect()
         });
@@ -537,7 +567,9 @@ mod tests {
         for _ in 0..MAX_CLIENTS * 3 {
             assert!(works(&mut n.connect()));
             let begun = Instant::now();
-            while n.server.clients.load(Ordering::SeqCst) > 0 && begun.elapsed() < Duration::from_secs(5) {
+            while n.server.clients.load(Ordering::SeqCst) > 0
+                && begun.elapsed() < Duration::from_secs(5)
+            {
                 std::thread::sleep(Duration::from_millis(5));
             }
         }
@@ -555,7 +587,10 @@ mod tests {
         assert!(queue.try_recv().is_err());
         rig.shared.update(|s| s.paused = true);
         let v: Value = serde_json::from_slice(&queue.try_recv().unwrap()).unwrap();
-        assert_eq!((v["snapshot"]["paused"].as_bool(), v["snapshot"]["last_check"].as_u64()), (Some(true), Some(99)));
+        assert_eq!(
+            (v["snapshot"]["paused"].as_bool(), v["snapshot"]["last_check"].as_u64()),
+            (Some(true), Some(99))
+        );
         // An answer that does not fit ends the connection instead of getting lost.
         let (full, _queue) = sync_channel(1);
         let mut client = TcpStream::connect(l.local_addr().unwrap()).unwrap();

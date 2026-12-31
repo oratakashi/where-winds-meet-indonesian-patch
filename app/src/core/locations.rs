@@ -78,7 +78,8 @@ fn new_home(dir: &Path) -> Option<PathBuf> {
     // Versions up to 0.1 guarded the Steam `LocalData\Patch` overlay, which the patcher
     // re-downloads on every launch: guard the `Package` folder next to it instead.
     if Client::of(&path) == Client::Steam
-        && let Some(game) = game_of(&path, OVERLAY_LOCALE).or_else(|| game_of(&path, OVERLAY_LOCALE_V2))
+        && let Some(game) =
+            game_of(&path, OVERLAY_LOCALE).or_else(|| game_of(&path, OVERLAY_LOCALE_V2))
     {
         path = game.join(PACKAGE_LOCALE);
     }
@@ -239,7 +240,12 @@ mod tests {
     #[test]
     fn finds_cn_from_inside_the_locale_folder() {
         let tmp = tempfile::tempdir().unwrap();
-        let dir = game(tmp.path(), "yysls_fast", r"LocalData\Patch\HD\v2\locale", "translate_words_map_zh_cn");
+        let dir = game(
+            tmp.path(),
+            "yysls_fast",
+            r"LocalData\Patch\HD\v2\locale",
+            "translate_words_map_zh_cn",
+        );
         let got = detect(&dir);
         assert_eq!(got, vec![GuardDir { profile: Profile::Cn, path: dir }]);
     }
@@ -338,7 +344,8 @@ mod tests {
 
     #[test]
     fn an_emptied_folder_moves_to_v2() {
-        for (old, new) in [(OVERLAY_LOCALE, OVERLAY_LOCALE_V2), (PACKAGE_LOCALE, PACKAGE_LOCALE_V2)] {
+        for (old, new) in [(OVERLAY_LOCALE, OVERLAY_LOCALE_V2), (PACKAGE_LOCALE, PACKAGE_LOCALE_V2)]
+        {
             let tmp = tempfile::tempdir().unwrap();
             let from = game(tmp.path(), "wwm_lite", old, "translate_words_map_en");
             let mut dirs = vec![global(from.clone())];
@@ -401,8 +408,14 @@ mod tests {
 
     #[test]
     fn reads_valve_key_values() {
-        assert_eq!(vdf_value("\t\t\"path\"\t\t\"D:\\\\Steam\"", "path").as_deref(), Some(r"D:\Steam"));
-        assert_eq!(vdf_value("\t\"installdir\"\t\t\"Where Winds Meet\"", "installdir").as_deref(), Some("Where Winds Meet"));
+        assert_eq!(
+            vdf_value("\t\t\"path\"\t\t\"D:\\\\Steam\"", "path").as_deref(),
+            Some(r"D:\Steam")
+        );
+        assert_eq!(
+            vdf_value("\t\"installdir\"\t\t\"Where Winds Meet\"", "installdir").as_deref(),
+            Some("Where Winds Meet")
+        );
         assert_eq!(vdf_value("\t\"pathology\"\t\t\"x\"", "path"), None);
     }
 
@@ -410,7 +423,13 @@ mod tests {
     fn uninstall_entry_gives_the_install_folder() {
         let p = |s: &str| Some(PathBuf::from(s));
         assert_eq!(uninstall_root("", r"D:\wwm\uninstaller.exe"), p(r"D:\wwm"));
-        assert_eq!(uninstall_root(r"D:\Steam\steamapps\common\Where Winds Meet", "\"D:\\Steam\\steam.exe\" steam://uninstall/3564740"), p(r"D:\Steam\steamapps\common\Where Winds Meet"));
+        assert_eq!(
+            uninstall_root(
+                r"D:\Steam\steamapps\common\Where Winds Meet",
+                "\"D:\\Steam\\steam.exe\" steam://uninstall/3564740"
+            ),
+            p(r"D:\Steam\steamapps\common\Where Winds Meet")
+        );
         assert_eq!(uninstall_root("", "\"D:\\Steam\\steam.exe\" steam://uninstall/1"), None);
     }
 }

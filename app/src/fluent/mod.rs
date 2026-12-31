@@ -53,11 +53,7 @@ pub fn icon(glyph: &'static str, size: f32, color: Hsla, cx: &App) -> Div {
 }
 
 pub fn caption(text: impl Into<SharedString>, cx: &App) -> Div {
-    div()
-        .text_size(px(12.))
-        .line_height(px(16.))
-        .text_color(theme(cx).muted_fg)
-        .child(text.into())
+    div().text_size(px(12.)).line_height(px(16.)).text_color(theme(cx).muted_fg).child(text.into())
 }
 
 pub fn page_title(text: &'static str, cx: &App) -> Stateful<Div> {
@@ -99,7 +95,14 @@ pub fn group(header: impl IntoElement) -> Div {
 /// A layer card (`CardBackgroundFillColorDefault` + `CardStrokeColorDefault`).
 pub fn card(cx: &App) -> Div {
     let t = theme(cx);
-    div().flex().flex_col().bg(t.card).border_1().border_color(t.border).rounded(px(4.)).overflow_hidden()
+    div()
+        .flex()
+        .flex_col()
+        .bg(t.card)
+        .border_1()
+        .border_color(t.border)
+        .rounded(px(4.))
+        .overflow_hidden()
 }
 
 /// Icon, title and description of a card, with room for a control at the end: the
@@ -136,11 +139,9 @@ pub fn divider(cx: &App) -> Div {
 /// The focus handle a control keeps between frames, and whether to draw its focus ring
 /// (keyboard only, like `UseSystemFocusVisuals`).
 pub fn focus_state(id: &ElementId, window: &mut Window, cx: &mut App) -> (FocusHandle, bool) {
-    let state = window.use_keyed_state(
-        ElementId::from((id.clone(), "focus")),
-        cx,
-        |_, cx| cx.focus_handle().tab_stop(true),
-    );
+    let state = window.use_keyed_state(ElementId::from((id.clone(), "focus")), cx, |_, cx| {
+        cx.focus_handle().tab_stop(true)
+    });
     let handle = state.read(cx).clone();
     let ring = handle.is_focused(window) && window.last_input_was_keyboard();
     (handle, ring)
@@ -224,7 +225,9 @@ impl RenderOnce for Button {
         let t = theme(cx).clone();
         let transparent = gpui::transparent_black();
         let (mut bg, hover, pressed, mut fg, border) = match self.style {
-            ButtonStyle::Accent => (t.accent, t.accent_hover, t.accent_pressed, t.accent_fg, transparent),
+            ButtonStyle::Accent => {
+                (t.accent, t.accent_hover, t.accent_pressed, t.accent_fg, transparent)
+            }
             ButtonStyle::Standard => {
                 (t.control, t.control_hover, t.control_pressed, t.foreground, t.control_border)
             }
@@ -330,12 +333,11 @@ impl RenderOnce for Toggle {
                     .bg(if on { t.accent } else { gpui::transparent_black() })
                     .group_hover("toggle", move |s| s.bg(hover))
                     .when(on, |el| el.justify_end())
-                    .child(
-                        div()
-                            .size(px(12.))
-                            .rounded_full()
-                            .bg(if on { t.accent_fg } else { t.switch_knob }),
-                    )
+                    .child(div().size(px(12.)).rounded_full().bg(if on {
+                        t.accent_fg
+                    } else {
+                        t.switch_knob
+                    }))
                     .when(ring, |el| el.child(focus_ring(10., cx))),
             );
         if let Some(f) = self.on_change {

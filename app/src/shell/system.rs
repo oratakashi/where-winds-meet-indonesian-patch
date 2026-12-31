@@ -79,7 +79,9 @@ pub fn installed_exe() -> Option<PathBuf> {
         use winreg::RegKey;
         use winreg::enums::HKEY_CURRENT_USER;
         let key = RegKey::predef(HKEY_CURRENT_USER)
-            .open_subkey(format!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{PRODUCT_NAME}"))
+            .open_subkey(format!(
+                r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{PRODUCT_NAME}"
+            ))
             .ok()?;
         let loc: String = key.get_value("InstallLocation").ok()?;
         let exe = PathBuf::from(loc.trim().trim_matches('"')).join(MAIN_EXE);

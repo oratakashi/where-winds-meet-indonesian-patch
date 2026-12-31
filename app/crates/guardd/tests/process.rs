@@ -67,7 +67,9 @@ fn a_daemon_lives_is_replaced_continues_and_stops() {
     let first = start(dir, &request);
     let snapshot = ask(&mut connect(&key, &first).unwrap(), "snapshot");
     assert_eq!(snapshot["ok"]["lang"], "en");
-    let mode = std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(dir.join("data")).unwrap().permissions());
+    let mode = std::os::unix::fs::PermissionsExt::mode(
+        &std::fs::metadata(dir.join("data")).unwrap().permissions(),
+    );
     assert_eq!(mode & 0o777, 0o700);
 
     // A second start takes over: the first is gone, with its keys.

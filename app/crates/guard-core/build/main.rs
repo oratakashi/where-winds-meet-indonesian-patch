@@ -16,7 +16,8 @@ fn main() {
     let load = |name: &str| -> locales::Table {
         let path = locales.join(format!("{name}.json"));
         let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: JSON tidak valid: {e}", path.display()))
+        serde_json::from_str(&text)
+            .unwrap_or_else(|e| panic!("{}: JSON tidak valid: {e}", path.display()))
     };
     let (id, en) = (load("id"), load("en"));
 

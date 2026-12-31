@@ -106,7 +106,9 @@ pub fn main(args: Vec<String>) -> i32 {
 /// The data folder and `/storage/emulated/0`. Tests on a Linux host choose their own.
 fn places() -> (PathBuf, PathBuf) {
     #[cfg(not(target_os = "android"))]
-    if let (Some(d), Some(s)) = (std::env::var_os("WWM_GUARDD_DATA"), std::env::var_os("WWM_GUARDD_STORAGE")) {
+    if let (Some(d), Some(s)) =
+        (std::env::var_os("WWM_GUARDD_DATA"), std::env::var_os("WWM_GUARDD_STORAGE"))
+    {
         return (d.into(), s.into());
     }
     ("/data/local/tmp/wwm-patch-guard".into(), "/storage/emulated/0".into())
@@ -173,7 +175,8 @@ fn start(data: PathBuf, standalone: bool, in_app: Option<Arc<AppGame>>) -> Resul
         c.language = lang;
         store.save_config(&c).map_err(|e| format!("config.json: {e}"))?;
     }
-    let started = Started { proto: PROTO, port, daemon_pub: key.public().to_base64(), version: VERSION };
+    let started =
+        Started { proto: PROTO, port, daemon_pub: key.public().to_base64(), version: VERSION };
     println!("{}", serde_json::to_string(&started).map_err(|e| e.to_string())?);
     let _ = io::stdout().flush();
     detach_stdio().map_err(|e| format!("/dev/null: {e}"))?;
@@ -188,7 +191,10 @@ fn resume(fd: RawFd) -> Result<(), String> {
     unsafe { libc::umask(0o077) };
     let mut text = String::new();
     // The pipe and both descriptors below were left open for us by `reexec`.
-    unsafe { File::from_raw_fd(fd) }.take(64 << 10).read_to_string(&mut text).map_err(|e| e.to_string())?;
+    unsafe { File::from_raw_fd(fd) }
+        .take(64 << 10)
+        .read_to_string(&mut text)
+        .map_err(|e| e.to_string())?;
     let h: Handover = serde_json::from_str(&text).map_err(|e| format!("handover: {e}"))?;
     let key = STANDARD.decode(h.key).map_err(|_| "handover: key".to_string())?;
     keep_on_exec(h.lock, false);
@@ -298,7 +304,8 @@ fn run(d: Daemon, store: Store, term: libc::sigset_t) -> Result<(), String> {
     spawn("game", move || watch_game(sys, tx))?;
 
     // An uninstalled app takes a daemon of its own along.
-    let set = Settings { store, storage: places().1, standalone: d.standalone || d.in_app.is_some() };
+    let set =
+        Settings { store, storage: places().1, standalone: d.standalone || d.in_app.is_some() };
     let remote = SpaceChecked { inner: HttpRemote::new(USER_AGENT), system: system.clone() };
     let exit = Runner::new(set, cfg, remote, system, shared).run(&rx);
     // Let the last answer reach the app.
@@ -325,7 +332,11 @@ fn run(d: Daemon, store: Store, term: libc::sigset_t) -> Result<(), String> {
 }
 
 fn spawn(name: &str, f: impl FnOnce() + Send + 'static) -> Result<(), String> {
-    std::thread::Builder::new().name(name.into()).spawn(f).map(|_| ()).map_err(|e| format!("{name}: {e}"))
+    std::thread::Builder::new()
+        .name(name.into())
+        .spawn(f)
+        .map(|_| ())
+        .map_err(|e| format!("{name}: {e}"))
 }
 
 /// Hold SIGTERM back. Done before other threads exist, so all of them inherit it and only the
@@ -400,7 +411,10 @@ impl Device {
 fn parse_pm_path(code: Option<i32>, stdout: &[u8], stderr: &[u8]) -> Result<Option<PathBuf>, ()> {
     let text = String::from_utf8_lossy(stdout);
     if code == Some(0) {
-        let base = text.lines().filter_map(|l| l.trim().strip_prefix("package:")).find(|p| p.ends_with("/base.apk"));
+        let base = text
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix("package:"))
+            .find(|p| p.ends_with("/base.apk"));
         return base.map(|p| Some(p.into())).ok_or(());
     }
     if code == Some(1) && text.trim().is_empty() && stderr.is_empty() { Ok(None) } else { Err(()) }
@@ -459,7 +473,13 @@ impl System for Device {
         // Takes about a second, which the guard loop should not wait for.
         let _ = spawn("tell", || {
             let res = Command::new("/system/bin/am")
-                .args(["broadcast", "--user", "0", "--receiver-foreground", "--include-stopped-packages"])
+                .args([
+                    "broadcast",
+                    "--user",
+                    "0",
+                    "--receiver-foreground",
+                    "--include-stopped-packages",
+                ])
                 .args(["-a", &format!("{APP_PACKAGE}.EVENT")])
                 .args(["-n", &format!("{APP_PACKAGE}/.background.DaemonEventReceiver")])
                 .stdin(Stdio::null())
@@ -536,7 +556,9 @@ mod tests {
 
     #[test]
     fn the_new_binary_only_comes_from_the_installed_app() {
-        assert!(binary_of(Path::new("/data/app/a/b/base.apk")).unwrap().ends_with("libwwmguardd.so"));
+        assert!(
+            binary_of(Path::new("/data/app/a/b/base.apk")).unwrap().ends_with("libwwmguardd.so")
+        );
         assert_eq!(binary_of(Path::new("/sdcard/base.apk")), None);
         assert_eq!(binary_of(Path::new("/data/appx/base.apk")), None);
     }

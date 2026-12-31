@@ -117,7 +117,13 @@ pub fn first_snapshot(cfg: &Config) -> Snapshot {
 }
 
 impl<R: Remote + Clone + Send + 'static> Runner<R> {
-    pub fn new(set: Settings, cfg: Config, remote: R, system: Arc<dyn System>, shared: Arc<Shared>) -> Runner<R> {
+    pub fn new(
+        set: Settings,
+        cfg: Config,
+        remote: R,
+        system: Arc<dyn System>,
+        shared: Arc<Shared>,
+    ) -> Runner<R> {
         let denied = Arc::new(Mutex::new(Vec::new()));
         let host = GameHost { system: system.clone(), denied: denied.clone() };
         let mut guard = Guard::new(set.store.clone(), remote, host);
@@ -174,7 +180,9 @@ impl<R: Remote + Clone + Send + 'static> Runner<R> {
     fn command(&mut self, cmd: Cmd, reply: Reply) -> Option<Exit> {
         let res = match cmd {
             // Answered by the connection itself.
-            Cmd::Snapshot | Cmd::Subscribe | Cmd::ReadLog | Cmd::SetGame { .. } => Ok(self.shared.snapshot()),
+            Cmd::Snapshot | Cmd::Subscribe | Cmd::ReadLog | Cmd::SetGame { .. } => {
+                Ok(self.shared.snapshot())
+            }
             Cmd::CheckNow => {
                 self.pass(true, None);
                 Ok(self.shared.snapshot())
@@ -205,11 +213,12 @@ impl<R: Remote + Clone + Send + 'static> Runner<R> {
             Cmd::ForceInstall { dir } => self.force_install(Path::new(&dir)),
             Cmd::Restore => self.restore(),
             Cmd::CloseGameAndInstall => self.close_game_and_install(),
-            Cmd::History => Ok(json!(self
-                .history
-                .iter()
-                .map(|l| json!({"at": l.at, "text": l.display()}))
-                .collect::<Vec<_>>())),
+            Cmd::History => Ok(json!(
+                self.history
+                    .iter()
+                    .map(|l| json!({"at": l.at, "text": l.display()}))
+                    .collect::<Vec<_>>()
+            )),
             Cmd::ClearHistory => self.clear_history(),
             Cmd::Reexec => match self.system.new_binary() {
                 Some(p) => {
@@ -234,7 +243,8 @@ impl<R: Remote + Clone + Send + 'static> Runner<R> {
         }
         i18n::set(c.language);
         self.cfg = c;
-        let (paused, auto_update, lang) = (self.cfg.paused, self.cfg.auto_update, self.cfg.language);
+        let (paused, auto_update, lang) =
+            (self.cfg.paused, self.cfg.auto_update, self.cfg.language);
         self.shared.update(|s| (s.paused, s.auto_update, s.lang) = (paused, auto_update, lang));
         Ok(Value::Null)
     }
@@ -282,9 +292,11 @@ impl<R: Remote + Clone + Send + 'static> Runner<R> {
         // Empty: there was no backup to put back. The app must not claim otherwise.
         let names: Vec<&str> = events
             .iter()
-            .map(|(Event::Restored { name, .. } | Event::Installed { name, .. } | Event::Uninstalled { name, .. })| {
-                name.as_str()
-            })
+            .map(
+                |(Event::Restored { name, .. }
+                 | Event::Installed { name, .. }
+                 | Event::Uninstalled { name, .. })| { name.as_str() },
+            )
             .collect();
         Ok(json!({
             "restored": names,
@@ -331,7 +343,9 @@ impl<R: Remote + Clone + Send + 'static> Runner<R> {
         let to = GuardDir { profile: Profile::Global, path: dirs[best].clone() };
         let old = std::mem::replace(&mut self.cfg.dirs, vec![to]);
         let mut patched = Profile::Global.files().to_vec();
-        patched.retain(|n| old.first().is_some_and(|o| self.guard.record(&o.path.join(n)).installed.is_some()));
+        patched.retain(|n| {
+            old.first().is_some_and(|o| self.guard.record(&o.path.join(n)).installed.is_some())
+        });
         // Not moved until both files are on disk, and the config last: stopped in between, the
         // next run still has the old folder and starts the move over.
         self.incidents.set_moved(patched.iter().map(|n| n.to_string()));
@@ -358,7 +372,8 @@ impl<R: Remote + Clone + Send + 'static> Runner<R> {
         let Some(cur) = self.cfg.dirs.first().map(|d| d.path.clone()) else { return };
         for path in game::candidates(&self.set.storage, GAME_PACKAGE) {
             let names = Profile::Global.files();
-            let known = names.iter().any(|n| self.guard.record(&path.join(n)) != FileRecord::default());
+            let known =
+                names.iter().any(|n| self.guard.record(&path.join(n)) != FileRecord::default());
             if path != cur && known && !names.iter().any(|n| path.join(n).exists()) {
                 self.guard.forget_dir(&GuardDir { profile: Profile::Global, path });
             }
@@ -376,7 +391,11 @@ impl<R: Remote + Clone + Send + 'static> Runner<R> {
         self.locate();
         self.forget_left_folders();
         let before: BTreeMap<&str, FileRecord> = match self.cfg.dirs.first() {
-            Some(d) => Profile::Global.files().iter().map(|n| (*n, self.guard.record(&d.path.join(n)))).collect(),
+            Some(d) => Profile::Global
+                .files()
+                .iter()
+                .map(|n| (*n, self.guard.record(&d.path.join(n))))
+                .collect(),
             None => BTreeMap::new(),
         };
         self.clear_denied();
@@ -427,7 +446,14 @@ impl<R: Remote + Clone + Send + 'static> Runner<R> {
 
     /// Turn what the pass found for one file into an incident, if the user has to know: only
     /// for a file that had our patch, never for a first install or a newer translation.
-    fn observe(&mut self, now: u64, f: &FileReport, before: &FileRecord, events: &[Event], game: GameState) {
+    fn observe(
+        &mut self,
+        now: u64,
+        f: &FileReport,
+        before: &FileRecord,
+        events: &[Event],
+        game: GameState,
+    ) {
         let pending = self.incidents.is_pending(&f.name);
         let moved = self.incidents.is_moved(&f.name);
         if !(before.installed.is_some() || pending || moved) {
@@ -466,7 +492,11 @@ impl<R: Remote + Clone + Send + 'static> Runner<R> {
             // Being written, or gone for a moment: the next pass knows more.
             Status::Busy | Status::Missing | Status::Original => return,
         };
-        let detail = if matches!(state, FileState::NoMatch | FileState::Failed) { f.detail.as_str() } else { "" };
+        let detail = if matches!(state, FileState::NoMatch | FileState::Failed) {
+            f.detail.as_str()
+        } else {
+            ""
+        };
         if self.incidents.set(now, &f.name, state, detail) {
             log::line(&format!("{}: {state:?} {detail}", f.name));
             if !detail.is_empty() {
@@ -563,7 +593,9 @@ mod tests {
     fn incidents(r: &Rig) -> Vec<(String, usize)> {
         let s = r.shared.snapshot();
         let list = s["incidents"].as_array().unwrap();
-        list.iter().map(|i| (i["state"].as_str().unwrap().into(), i["files"].as_object().unwrap().len())).collect()
+        list.iter()
+            .map(|i| (i["state"].as_str().unwrap().into(), i["files"].as_object().unwrap().len()))
+            .collect()
     }
 
     fn one(state: &str, files: usize) -> Vec<(String, usize)> {
@@ -638,9 +670,13 @@ mod tests {
             assert_eq!(r.read(MAIN), "orig");
             assert_eq!(incidents(&r).last().unwrap().0, "waiting_for_game");
             assert!(d.busy, "looks again soon");
-            let rev = r.shared.snapshot()["incidents"].as_array().unwrap().last().unwrap()["rev"].clone();
+            let rev =
+                r.shared.snapshot()["incidents"].as_array().unwrap().last().unwrap()["rev"].clone();
             d.pass(false, None);
-            assert_eq!(r.shared.snapshot()["incidents"].as_array().unwrap().last().unwrap()["rev"], rev);
+            assert_eq!(
+                r.shared.snapshot()["incidents"].as_array().unwrap().last().unwrap()["rev"],
+                rev
+            );
             r.game(GameState::Closed);
             d.pass(false, None);
             assert_eq!(r.read(MAIN), "patched");
@@ -696,8 +732,14 @@ mod tests {
         d.pass(false, None);
         assert_eq!(r.read(MAIN), "orig of v2");
         assert_eq!(incidents(&r), one("no_match", 1));
-        assert!(!r.shared.snapshot()["incidents"][0]["files"][MAIN]["detail"].as_str().unwrap().is_empty());
-        r.release.publish(&[(MAIN, "orig of v2", "patched v2"), (DIFF, "diff orig", "diff patched")]);
+        assert!(
+            !r.shared.snapshot()["incidents"][0]["files"][MAIN]["detail"]
+                .as_str()
+                .unwrap()
+                .is_empty()
+        );
+        r.release
+            .publish(&[(MAIN, "orig of v2", "patched v2"), (DIFF, "diff orig", "diff patched")]);
         run(&mut d, Cmd::CheckNow).unwrap();
         assert_eq!(r.read(MAIN), "patched v2");
         assert_eq!(incidents(&r), one("installed", 1));
@@ -711,7 +753,8 @@ mod tests {
         d.pass(true, None);
         assert_eq!(r.read(MAIN), "patched better");
         assert!(incidents(&r).is_empty(), "only our own older build was replaced");
-        r.release.publish(&[(MAIN, "orig of v2", "patched v2"), (DIFF, "diff orig", "diff patched")]);
+        r.release
+            .publish(&[(MAIN, "orig of v2", "patched v2"), (DIFF, "diff orig", "diff patched")]);
         r.write(0, MAIN, "orig of v2");
         d.pass(true, None);
         assert_eq!(r.read(MAIN), "patched v2");
@@ -734,9 +777,16 @@ mod tests {
     fn settings_are_saved_and_the_rest_stays() {
         let r = Rig::new();
         let mut d = r.patched();
-        run(&mut d, Cmd::SetConfig { paused: None, auto_update: Some(false), lang: Some(i18n::Lang::En) }).unwrap();
+        run(
+            &mut d,
+            Cmd::SetConfig { paused: None, auto_update: Some(false), lang: Some(i18n::Lang::En) },
+        )
+        .unwrap();
         let c = r.store().load_config();
-        assert_eq!((c.auto_update, c.language, c.paused, c.dirs.len()), (false, i18n::Lang::En, false, 1));
+        assert_eq!(
+            (c.auto_update, c.language, c.paused, c.dirs.len()),
+            (false, i18n::Lang::En, false, 1)
+        );
         let s = r.shared.snapshot();
         assert_eq!((s["auto_update"].as_bool(), s["lang"].as_str()), (Some(false), Some("en")));
         i18n::set(i18n::Lang::Id);
@@ -783,7 +833,8 @@ mod tests {
         let mut d = r.runner();
         d.pass(false, None);
         assert!(r.shared.snapshot()["dir"].is_null());
-        for cmd in [Cmd::ForceInstall { dir: "/x".into() }, Cmd::Restore, Cmd::CloseGameAndInstall] {
+        for cmd in [Cmd::ForceInstall { dir: "/x".into() }, Cmd::Restore, Cmd::CloseGameAndInstall]
+        {
             assert_eq!(code(run(&mut d, cmd)), "game_not_found");
         }
         assert_eq!(code(run(&mut d, Cmd::Reexec)), "app_not_found");
@@ -809,11 +860,17 @@ mod tests {
         let r = Rig::new();
         let mut d = r.patched();
         *r.device.free.lock().unwrap() = Some(MIN_FREE - 1);
-        r.release.publish(&[(MAIN, "orig of v2", "patched v2"), (DIFF, "diff orig", "diff patched")]);
+        r.release
+            .publish(&[(MAIN, "orig of v2", "patched v2"), (DIFF, "diff orig", "diff patched")]);
         r.write(0, MAIN, "orig of v2");
         d.pass(true, None);
         assert_eq!((r.read(MAIN).as_str(), incidents(&r)), ("orig of v2", one("failed", 1)));
-        assert!(r.shared.snapshot()["incidents"][0]["files"][MAIN]["detail"].as_str().unwrap().contains("299 MB"));
+        assert!(
+            r.shared.snapshot()["incidents"][0]["files"][MAIN]["detail"]
+                .as_str()
+                .unwrap()
+                .contains("299 MB")
+        );
         *r.device.free.lock().unwrap() = Some(MIN_FREE);
         d.pass(true, None);
         assert_eq!((r.read(MAIN).as_str(), incidents(&r)), ("patched v2", one("installed", 1)));
@@ -880,7 +937,11 @@ mod tests {
             let blocker = r.tmp.path().join("data").join(file);
             fs::create_dir(&blocker).unwrap();
             d.pass(false, None);
-            assert_eq!((d.cfg.dirs[0].path.clone(), r.read(MAIN).as_str()), (r.dir(1), "orig"), "{file}");
+            assert_eq!(
+                (d.cfg.dirs[0].path.clone(), r.read(MAIN).as_str()),
+                (r.dir(1), "orig"),
+                "{file}"
+            );
             // A restart at that point starts the move over, without losing the notice.
             drop(d);
             d = r.runner();
@@ -917,15 +978,24 @@ mod tests {
         // Asked once by the command and once per file: open from the second file on.
         *r.device.then.lock().unwrap() = Some((2, GameState::Running));
         let res = run(&mut d, Cmd::Restore).unwrap();
-        assert_eq!((res["restored"][0].as_str(), res["restored"].as_array().unwrap().len()), (Some(MAIN), 1));
-        assert_eq!((res["failed"].as_array().unwrap().len(), res["restart_game"].as_bool()), (1, Some(true)));
+        assert_eq!(
+            (res["restored"][0].as_str(), res["restored"].as_array().unwrap().len()),
+            (Some(MAIN), 1)
+        );
+        assert_eq!(
+            (res["failed"].as_array().unwrap().len(), res["restart_game"].as_bool()),
+            (1, Some(true))
+        );
         assert_eq!((r.read(MAIN).as_str(), r.read(DIFF).as_str()), ("orig", "diff patched"));
         assert!(d.cfg.paused);
         // Opened only after both were written.
         r.game(GameState::Closed);
         *r.device.then.lock().unwrap() = Some((2, GameState::Running));
         let res = run(&mut d, Cmd::Restore).unwrap();
-        assert_eq!((res["restart_game"].as_bool(), r.read(DIFF).as_str()), (Some(true), "diff orig"));
+        assert_eq!(
+            (res["restart_game"].as_bool(), r.read(DIFF).as_str()),
+            (Some(true), "diff orig")
+        );
         assert!(res["failed"].as_array().unwrap().is_empty());
         // Opened before the first one: nothing was done.
         let r = Rig::new();
@@ -957,7 +1027,11 @@ mod tests {
         r.write(1, MAIN, "orig");
         fs::remove_file(r.dir(0).join(MAIN)).unwrap();
         d.pass(false, None);
-        assert_eq!(fs::read_to_string(r.dir(1).join(MAIN)).unwrap(), "orig", "the leftover is not patched");
+        assert_eq!(
+            fs::read_to_string(r.dir(1).join(MAIN)).unwrap(),
+            "orig",
+            "the leftover is not patched"
+        );
         assert_eq!(d.cfg.dirs[0].path, r.dir(0));
         r.write(0, MAIN, "orig");
         d.pass(false, None);
@@ -1030,7 +1104,8 @@ mod tests {
             let r = Rig::new();
             *r.device.binary.lock().unwrap() = Some("/new".into());
             let (tx, rx) = channel();
-            tx.send(cmd.map_or(Msg::Quit, |c| Msg::Cmd(c, Box::new(|r| assert!(r.is_ok()))))).unwrap();
+            tx.send(cmd.map_or(Msg::Quit, |c| Msg::Cmd(c, Box::new(|r| assert!(r.is_ok())))))
+                .unwrap();
             r.runner().run(&rx)
         };
         assert_eq!(exit(None), Exit::Shutdown);

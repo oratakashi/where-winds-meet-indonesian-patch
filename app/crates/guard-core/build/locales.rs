@@ -42,7 +42,8 @@ pub fn check(id: &Table, en: &Table, sources: &[(String, String)]) -> Found {
             };
             let want = placeholders(text);
             if !call.formatted && !want.is_empty() {
-                errors.push(format!("{at}: \"{}\" punya placeholder {want:?} — pakai tf!", call.key));
+                errors
+                    .push(format!("{at}: \"{}\" punya placeholder {want:?} — pakai tf!", call.key));
             }
             if call.formatted && call.args != want {
                 errors.push(format!(

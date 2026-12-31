@@ -290,7 +290,10 @@ impl<R: Remote> Guard<R> {
                         self.note_written(&path, &backup);
                         self.state.installed.remove(&pkey);
                         self.dirty = true;
-                        events.push(Event::Uninstalled { profile: d.profile, name: name.to_string() });
+                        events.push(Event::Uninstalled {
+                            profile: d.profile,
+                            name: name.to_string(),
+                        });
                     }
                     Err(e) => {
                         errors.push(format!("{}: {e}", path.display()));
@@ -444,17 +447,9 @@ impl<R: Remote> Guard<R> {
             };
         }
         if self.state.installed.get(&pkey) == Some(&sha) {
-            return (
-                Status::Patched,
-                t!("guard.older_build_the_game").into(),
-                None,
-            );
+            return (Status::Patched, t!("guard.older_build_the_game").into(), None);
         }
-        (
-            Status::Unknown,
-            t!("guard.file_version_does_not").into(),
-            None,
-        )
+        (Status::Unknown, t!("guard.file_version_does_not").into(), None)
     }
 
     /// The file is the cached patched build: install a newer translation of the same
@@ -488,7 +483,9 @@ impl<R: Remote> Guard<R> {
             ),
             // Not our patch any more: saying "patched" would be a lie.
             Err(f) if self.replaced => f,
-            Err((_, why, _)) => (Status::Patched, tf!("guard.translation_update_failed", why = why), None),
+            Err((_, why, _)) => {
+                (Status::Patched, tf!("guard.translation_update_failed", why = why), None)
+            }
         }
     }
 
@@ -602,7 +599,12 @@ impl<R: Remote> Guard<R> {
         res
     }
 
-    fn install_now(&mut self, path: &Path, cur_sha: &str, entry: &FileEntry) -> Result<(), Outcome> {
+    fn install_now(
+        &mut self,
+        path: &Path,
+        cur_sha: &str,
+        entry: &FileEntry,
+    ) -> Result<(), Outcome> {
         let pkey = path_key(path);
         let ours = self.state.installed.get(&pkey).is_some_and(|s| s == cur_sha);
         if !ours && cur_sha != entry.patched_sha256 {
@@ -620,11 +622,7 @@ impl<R: Remote> Guard<R> {
         // memoized digest is dropped first, so this really re-reads it.
         self.forget_hash(&self.store.patched_path(&entry.patched_sha256));
         let Some(src) = self.cached(&entry.patched_sha256) else {
-            return Err((
-                Status::Error,
-                t!("guard.cached_patch_copy_is").into(),
-                None,
-            ));
+            return Err((Status::Error, t!("guard.cached_patch_copy_is").into(), None));
         };
         // Which original belongs here must be on disk before the patch is: killed in between,
         // the next run would find the patch without knowing what to restore.
@@ -939,7 +937,8 @@ mod tests {
         fn overwrite(&self, data: &[u8]) {
             fs::write(&self.file, data).unwrap();
             let f = fs::File::options().write(true).open(&self.file).unwrap();
-            f.set_modified(SystemTime::now() - Duration::from_secs(data.len() as u64 + 60)).unwrap();
+            f.set_modified(SystemTime::now() - Duration::from_secs(data.len() as u64 + 60))
+                .unwrap();
         }
     }
 
@@ -1302,7 +1301,8 @@ mod tests {
         assert_eq!(r.guard.record(&file), FileRecord::default());
         r.guard.remote.publish(b"orig-v1", b"patched-v1");
         r.check();
-        let want = FileRecord { installed: Some(sha(b"patched-v1")), backup: Some(sha(b"orig-v1")) };
+        let want =
+            FileRecord { installed: Some(sha(b"patched-v1")), backup: Some(sha(b"orig-v1")) };
         assert_eq!(r.guard.record(&file), want);
         r.guard.uninstall(&r.cfg.dirs);
         assert_eq!(r.guard.record(&file).installed, None);
@@ -1538,7 +1538,9 @@ mod tests {
         r.guard.settle = Duration::from_secs(3600);
         // A patch and a restored original, each overwritten before the guard looked at its own
         // file again: by something shorter, and by something of the same size and write time.
-        for (ours, theirs) in [("patched-v1", "patch"), ("patched-v1", "PATCHED-V1"), ("orig-v1", "ORIG-V1")] {
+        for (ours, theirs) in
+            [("patched-v1", "patch"), ("patched-v1", "PATCHED-V1"), ("orig-v1", "ORIG-V1")]
+        {
             fs::write(&r.file, ours).unwrap();
             let at = fs::metadata(&r.file).unwrap().modified().unwrap();
             fs::write(&r.file, theirs).unwrap();
@@ -1594,7 +1596,10 @@ mod tests {
         assert_eq!(r.content(), b"orig-v1");
         // Nothing was copied into the game folder just to fail (no temp file left behind).
         let dir = r.file.parent().unwrap().to_path_buf();
-        let tmp = fs::read_dir(&dir).unwrap().flatten().any(|e| e.file_name().to_string_lossy().ends_with(".wwmpg-tmp"));
+        let tmp = fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().ends_with(".wwmpg-tmp"));
         assert!(!tmp);
         // While it stays locked the retry backs off: 5 s, 10 s, 20 s…
         assert_eq!(r.guard.locked_retry(), Some(Duration::from_secs(5)));
@@ -1636,7 +1641,10 @@ mod tests {
         let meta = fs::metadata(&r.file).unwrap();
         assert_eq!(g.hash(&r.file, &meta).unwrap(), "0".repeat(64));
         // Entries for files that are gone are dropped when saved.
-        g.hashes.insert(r.file.with_file_name("gone").to_string_lossy().into_owned(), saved[&key].clone());
+        g.hashes.insert(
+            r.file.with_file_name("gone").to_string_lossy().into_owned(),
+            saved[&key].clone(),
+        );
         g.hashes_dirty = true;
         g.flush();
         assert_eq!(r.guard.store.load_hashes().len(), saved.len());
@@ -1650,17 +1658,20 @@ mod tests {
             // No manifest: every forced fetch fails.
             *r.guard.remote.build.borrow_mut() = None;
             let _ = r.guard.remote_entry(Profile::Global, NAME, Duration::from_secs(3600));
-            r.guard.manifests.get_mut(&Profile::Global).unwrap().0 = Instant::now() - Duration::from_secs(3600);
+            r.guard.manifests.get_mut(&Profile::Global).unwrap().0 =
+                Instant::now() - Duration::from_secs(3600);
         }
         assert_eq!(r.guard.manifest_failures[&Profile::Global], 4);
         // After 4 failures the next attempt waits 8 min (60 s doubled three times)…
-        r.guard.manifests.get_mut(&Profile::Global).unwrap().0 = Instant::now() - Duration::from_secs(7 * 60);
+        r.guard.manifests.get_mut(&Profile::Global).unwrap().0 =
+            Instant::now() - Duration::from_secs(7 * 60);
         let fetches = r.guard.remote.fetches.get();
         let _ = r.guard.remote_entry(Profile::Global, NAME, Duration::from_secs(3600));
         assert_eq!(r.guard.remote.fetches.get(), fetches, "not yet");
         // …and a success resets it.
         r.guard.remote.publish(b"orig-v1", b"patched-v1");
-        r.guard.manifests.get_mut(&Profile::Global).unwrap().0 = Instant::now() - Duration::from_secs(9 * 60);
+        r.guard.manifests.get_mut(&Profile::Global).unwrap().0 =
+            Instant::now() - Duration::from_secs(9 * 60);
         assert!(r.guard.remote_entry(Profile::Global, NAME, Duration::from_secs(3600)).is_ok());
         assert!(!r.guard.manifest_failures.contains_key(&Profile::Global));
     }
@@ -1716,7 +1727,10 @@ mod tests {
         assert_eq!(r.check(), (Status::Busy, vec![]), "no event before it is really back");
         assert_eq!(r.content(), b"orig-v1");
         host.busy.set(false);
-        assert_eq!(r.check().1, vec![Event::Restored { profile: Profile::Global, name: NAME.into() }]);
+        assert_eq!(
+            r.check().1,
+            vec![Event::Restored { profile: Profile::Global, name: NAME.into() }]
+        );
         assert_eq!(r.content(), b"patched-v1");
     }
 
@@ -1773,7 +1787,10 @@ mod tests {
         f.set_modified(before.modified().unwrap()).unwrap();
         fs::rename(&other, &r.file).unwrap();
         let after = fs::metadata(&r.file).unwrap();
-        assert_eq!((after.len(), after.modified().unwrap()), (before.len(), before.modified().unwrap()));
+        assert_eq!(
+            (after.len(), after.modified().unwrap()),
+            (before.len(), before.modified().unwrap())
+        );
         assert_eq!(r.guard.hash(&r.file.clone(), &after).unwrap(), sha(b"ORIG-V1"));
     }
 }

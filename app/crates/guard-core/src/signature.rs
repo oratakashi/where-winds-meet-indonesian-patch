@@ -93,7 +93,12 @@ pub mod test_util {
     }
 
     /// [`verify`] against `keys` instead of the built-in ones.
-    pub fn verify_with(keys: &[&str], data: &[u8], sig: &str, file: &str) -> Result<Signed, String> {
+    pub fn verify_with(
+        keys: &[&str],
+        data: &[u8],
+        sig: &str,
+        file: &str,
+    ) -> Result<Signed, String> {
         super::verify_with(keys, data, sig, file)
     }
 }
