@@ -1,6 +1,6 @@
 # Plan perbaikan hasil review (commit `c0e7e98`)
 
-Status: **PR A (#64), B (#65), C (#67), dan I (#73) sudah merge, PR G di branch `chore/fmt-clippy`; sisanya belum.** Sumber: dokumen "Hand-off Review" (T1–T13).
+Status: **PR A (#64), B (#65), C (#67), I (#73), G (#75), dan D (#77) sudah merge; T8 (PR E) ditutup setelah diukur; F, H, J belum.** Sumber: dokumen "Hand-off Review" (T1–T13).
 Nomor baris mengacu ke `c0e7e98`.
 
 ## Hasil verifikasi
@@ -145,6 +145,18 @@ owner); tanpa email pribadi.
   patch setelah game menimpa file.
 
 ## PR E — T8 scan `/proc`
+
+**Ditutup tanpa perubahan kode (2026-12-31).** Diukur di tablet (SM-X230, Android 17, 8 core,
+±940 proses), tiap angka 3 menit:
+
+| Keadaan | CPU daemon | Dari satu core |
+|---|---|---|
+| Game tertutup | 0,39 detik | 0,22% |
+| Game jalan (cek tiap 5 detik) | 2,56 detik | 1,4% |
+
+Membaca `cmdline` sampai ketemu game (347 file) ±57 ms, jadi cache PID hanya menghemat sekitar
+1% dari satu core, sementara game sendiri memakai ±95%. Buka lagi kalau ada keluhan baterai.
+Rencana semula, kalau dibutuhkan:
 
 - **Ukur dulu** CPU time daemon saat game jalan (perlu HP). Kalau kecil, task ditutup.
 - `game::state` menerima PID terakhir: cek `/proc/<pid>/cmdline` dulu, scan penuh jika hilang
