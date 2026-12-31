@@ -120,7 +120,7 @@ most 6 h later) and the app shows a banner that opens the release page; the app 
 | Where | Result |
 | --- | --- |
 | Galaxy Tab A11+, Android 17 | Main device. Pairing, reinstall, reboot with automatic connection, app update. With 0.6.0-beta (debug build): pairing, daemon and file check only; the reinstall was last run with 0.5.0-beta |
-| MuMu, Android 15 | A real game update (12.41 GB): the daemon moved to `v2/locale` by itself and put the patch back. Onboarding with pairing |
+| MuMu, Android 15 | A real game update (12.41 GB): the daemon moved to `v2/locale` by itself and put the patch back. Onboarding with pairing. 0.6.5-beta (debug): `WRITE_SECURE_SETTINGS` taken back by the switch, the **Cabut** button and deleting the pairing, without ending the app; shown as still on with Wi-Fi off. Its adbd keeps listening with Wireless debugging off |
 | Android 7.1 and 9 (MEmu), 10 (AVD) | Reinstall, reboot, app update, with a **stand-in for the game** |
 
 Not tested: a real phone or the real game on Android 10 or older (the last open point of the Android 7–10 plan, needs
