@@ -81,6 +81,13 @@ fun SettingsScreen(model: SettingsViewModel) {
                     stringResource(R.string.settings_auto), stringResource(auto),
                     state.autoConnect, state.autoConnectSupported && !state.busy,
                 ) { if (it) question = Question.AutoConnect else model.stopAutoConnect() }
+                if (state.permissionLeft) {
+                    FluentRow(stringResource(R.string.settings_permission), stringResource(R.string.settings_permission_hint)) {
+                        FluentButton(stringResource(R.string.settings_permission_button), ButtonStyle.Standard, !state.busy) {
+                            model.revokeDebugging()
+                        }
+                    }
+                }
             }
         }
 

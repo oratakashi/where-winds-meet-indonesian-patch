@@ -12,6 +12,9 @@ interface WirelessDebugging {
     /** Gives the app that right over ADB, which has to be reachable. */
     suspend fun allow(): Outcome<Unit>
 
+    /** Takes that right away again, over ADB as well. */
+    suspend fun disallow(): Outcome<Unit>
+
     /** Whether it worked. */
     fun set(on: Boolean): Boolean
 }

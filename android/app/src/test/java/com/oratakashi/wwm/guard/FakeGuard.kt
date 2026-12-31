@@ -120,6 +120,15 @@ class FakeDevice : DeviceStateRepository, WirelessDebugging {
     override val supported = true
     override fun allowed() = granted
     override suspend fun allow() = Done
+    /** `false`: ADB cannot be reached. */
+    var revocable = true
+    var onDisallow: suspend () -> Unit = {}
+    override suspend fun disallow(): Outcome<Unit> {
+        onDisallow()
+        if (!revocable) return Outcome.Fail(GuardError.WirelessDebuggingOff)
+        granted = false
+        return Done
+    }
     override fun set(on: Boolean): Boolean {
         if (!granted) return false
         switched += on

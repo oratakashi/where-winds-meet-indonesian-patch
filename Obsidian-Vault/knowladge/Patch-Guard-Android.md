@@ -82,6 +82,13 @@ cd app && cargo test -p wwm-guard-core -p wwm-guardd -p wwm-patch-guard --lib
 
 - `ArchitectureTest` checks the import rules between packages, `ResourcesTest` that Indonesian (`values`) and English
   (`values-en`) have the same keys, `KoinModulesTest` the dependency graph.
+- **Instrumented tests** (`app/src/androidTest`): `AdbIdentityStore`, `KeystoreAppKey`, the boot job and what
+  the manifest gives the receivers. CI runs `./gradlew api30DebugAndroidTest -PtestAbi=x86_64` (Gradle downloads
+  the emulator); on an emulator that is already running: `connectedDebugAndroidTest -PtestAbi=x86_64`. They
+  delete the app's Keystore keys and uninstall it, so never on a device in use. Not covered: `PairingService`,
+  `GuardService`, `BootReceiver.onReceive` (only the system may send its actions), anything with a daemon.
+- **RSA keys on old Conscrypt:** up to at least Android 12, `generatePrivate(PKCS8EncodedKeySpec)` answers with a
+  key that is no `RSAPrivateCrtKey`. Build it from an `RSAPrivateCrtKeySpec` (`AdbIdentityStore.privateKey`).
 - An emulator with x86_64 cannot run the arm64 daemon, unless it translates ARM. For a test, build the daemon for
   `x86_64-linux-android` too; never release that APK.
 - A **debug build has another signature** than the release: uninstall one before installing the other, which means
@@ -120,7 +127,7 @@ most 6 h later) and the app shows a banner that opens the release page; the app 
 | Where | Result |
 | --- | --- |
 | Galaxy Tab A11+, Android 17 | Main device. Pairing, reinstall, reboot with automatic connection, app update. With 0.6.0-beta (debug build): pairing, daemon and file check only; the reinstall was last run with 0.5.0-beta |
-| MuMu, Android 15 | A real game update (12.41 GB): the daemon moved to `v2/locale` by itself and put the patch back. Onboarding with pairing |
+| MuMu, Android 15 | A real game update (12.41 GB): the daemon moved to `v2/locale` by itself and put the patch back. Onboarding with pairing. 0.6.5-beta (debug): `WRITE_SECURE_SETTINGS` taken back by the switch, the **Cabut** button and deleting the pairing, without ending the app; shown as still on with Wi-Fi off. Its adbd keeps listening with Wireless debugging off |
 | Android 7.1 and 9 (MEmu), 10 (AVD) | Reinstall, reboot, app update, with a **stand-in for the game** |
 
 Not tested: a real phone or the real game on Android 10 or older (the last open point of the Android 7–10 plan, needs
@@ -146,3 +153,5 @@ Released versions are in bold.
 | **0.6.2-beta** (`versionCode` 9) | 0.5.1 | No more crash when Android cannot start looking for the Wireless debugging port |
 | **0.6.3-beta** (`versionCode` 10) | 0.5.1 | Bouncy Castle 1.81 → 1.87 (security alerts); no behaviour change |
 | **0.6.4-beta** (`versionCode` 11) | 0.5.1 | Smaller APK (R8); no behaviour change |
+| **0.6.5-beta** (`versionCode` 12) | 0.5.1 | Turning automatic connections off (or removing the pairing) takes `WRITE_SECURE_SETTINGS` back over ADB; what cannot be taken back is shown in Settings |
+| **0.6.6-beta** (`versionCode` 13) | 0.5.1 | Android 11 and 12 (Conscrypt source; 13 not checked): the app could no longer read its stored ADB key after its process restarted, and crashed when connecting |

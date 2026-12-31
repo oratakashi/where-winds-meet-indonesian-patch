@@ -83,4 +83,7 @@ Patch Guard decides what is written into a game folder and, on Windows, installs
 - On Android 11 and newer the daemon runs as the `shell` user, started over ADB, so USB debugging
   and (for pairing) Wireless debugging have to be on. That is a powerful setting for the whole phone.
 - The app may hold `WRITE_SECURE_SETTINGS`, used to turn Wireless debugging on when it reconnects
-  by itself. Turning that option off does not take the permission back; uninstalling does.
+  by itself. Turning that option off, or removing the pairing, takes the permission back over ADB.
+  If ADB cannot be reached then, or the app is connecting with Wireless debugging turned on by itself,
+  the permission stays: Settings says so and has a button to remove
+  it (after removing the pairing, once paired again), and uninstalling removes it too.
