@@ -146,3 +146,4 @@ Released versions are in bold.
 | **0.6.2-beta** (`versionCode` 9) | 0.5.1 | No more crash when Android cannot start looking for the Wireless debugging port |
 | **0.6.3-beta** (`versionCode` 10) | 0.5.1 | Bouncy Castle 1.81 → 1.87 (security alerts); no behaviour change |
 | **0.6.4-beta** (`versionCode` 11) | 0.5.1 | Smaller APK (R8); no behaviour change |
+| **0.6.5-beta** (`versionCode` 12) | 0.5.1 | Turning automatic connections off (or removing the pairing) takes `WRITE_SECURE_SETTINGS` back over ADB; what cannot be taken back is shown in Settings |

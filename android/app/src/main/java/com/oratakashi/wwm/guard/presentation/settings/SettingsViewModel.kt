@@ -28,6 +28,8 @@ data class SettingsState(
     val status: GuardStatus? = null,
     val autoConnect: Boolean = false,
     val autoConnectSupported: Boolean = true,
+    /** The app still holds the permission although automatic connections are off. */
+    val permissionLeft: Boolean = false,
     val notifications: Boolean = true,
     /** Nothing about ADB then. */
     val daemonInApp: Boolean = false,
@@ -55,6 +57,7 @@ class SettingsViewModel(
                 status = (link as? DaemonLink.Connected)?.status,
                 autoConnect = auto,
                 autoConnectSupported = debugging.supported,
+                permissionLeft = !auto && debugging.allowed(),
                 notifications = n.notifications,
                 daemonInApp = app.daemonInApp,
                 usageAccess = n.usageAccess,
@@ -79,7 +82,14 @@ class SettingsViewModel(
 
     fun allowAutoConnect() = actions.run({ debugging.allow() }) { prefs.setAutoConnect(true) }
 
-    fun stopAutoConnect() = actions.run({ Done }) { prefs.setAutoConnect(false) }
+    /** The choice first: taking the permission away may end the app. What stays is shown. */
+    fun stopAutoConnect() = actions.run({
+        prefs.setAutoConnect(false)
+        debugging.disallow()
+        Done
+    })
+
+    fun revokeDebugging() = actions.run({ debugging.disallow() })
 
     fun restore() = actions.run({
         restored.value = null
@@ -94,6 +104,7 @@ class SettingsViewModel(
         withContext(NonCancellable) {
             guard.stop() // May be off already.
             prefs.setAutoConnect(false)
+            debugging.disallow() // While there is still a key for ADB; best effort.
             pairing.forget()
             done()
         }

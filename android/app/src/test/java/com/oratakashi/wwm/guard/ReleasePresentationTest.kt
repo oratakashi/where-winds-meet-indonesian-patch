@@ -9,6 +9,7 @@ import com.oratakashi.wwm.guard.domain.models.Outcome
 import com.oratakashi.wwm.guard.domain.models.RestoreResult
 import com.oratakashi.wwm.guard.domain.models.then
 import com.oratakashi.wwm.guard.domain.repository.GuardRepository
+import com.oratakashi.wwm.guard.domain.repository.PairingRepository
 import com.oratakashi.wwm.guard.domain.usecase.ConnectGuard
 import com.oratakashi.wwm.guard.domain.usecase.EnsureDaemonRunning
 import com.oratakashi.wwm.guard.domain.usecase.ReportStatus
@@ -107,6 +108,58 @@ class ReleasePresentationTest {
         assertNull(model.state.value.restored)
         assertFalse(model.state.value.busy)
         assertEquals(GuardError.DaemonUnavailable, model.state.value.error)
+    }
+
+    @Test
+    fun turningAutomaticConnectionsOffRemovesThePermission() = runTest {
+        val prefs = FakePreferences().apply { autoConnect.value = true }
+        val device = FakeDevice()
+        // Removing it may end the app: the choice has to be saved before that.
+        var savedFirst = false
+        device.onDisallow = { savedFirst = !prefs.autoConnect.value }
+        val model = SettingsViewModel(FakeGuard(), FakePairing(), prefs, device, device, FakeApp())
+        backgroundScope.launch { model.state.collect {} }
+        model.stopAutoConnect()
+        runCurrent()
+        assertTrue(savedFirst)
+        assertFalse(device.granted)
+        assertFalse(model.state.value.permissionLeft)
+    }
+
+    @Test
+    fun aPermissionThatCannotBeRemovedIsShownUntilItIs() = runTest {
+        val prefs = FakePreferences().apply { autoConnect.value = true }
+        val device = FakeDevice().apply { revocable = false }
+        val model = SettingsViewModel(FakeGuard(), FakePairing(), prefs, device, device, FakeApp())
+        backgroundScope.launch { model.state.collect {} }
+        model.stopAutoConnect()
+        runCurrent()
+        assertFalse(prefs.autoConnect.value)
+        assertTrue(model.state.value.permissionLeft)
+        assertNull("the row says it", model.state.value.error)
+
+        model.revokeDebugging()
+        runCurrent()
+        assertEquals(GuardError.WirelessDebuggingOff, model.state.value.error)
+
+        device.revocable = true
+        model.revokeDebugging()
+        runCurrent()
+        assertFalse(model.state.value.permissionLeft)
+        assertNull(model.state.value.error)
+    }
+
+    @Test
+    fun forgettingRemovesThePermissionWhileThereIsStillAKey() = runTest {
+        val device = FakeDevice()
+        var grantedAtForget: Boolean? = null
+        val pairing = object : PairingRepository by FakePairing() {
+            override suspend fun forget() { grantedAtForget = device.granted }
+        }
+        val model = SettingsViewModel(FakeGuard(), pairing, FakePreferences(), device, device, FakeApp())
+        model.forget {}
+        runCurrent()
+        assertEquals(false, grantedAtForget)
     }
 
     @Test
