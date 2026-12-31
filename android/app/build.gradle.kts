@@ -60,7 +60,10 @@ android {
     testOptions.managedDevices.localDevices.create("api30") {
         device = "Pixel 2"
         apiLevel = 30
-        systemImageSource = "aosp-atd"
+        // Not `aosp-atd`: its licence is one the CI runner has not accepted.
+        systemImageSource = "aosp"
+        // Gradle would take the 32-bit image, which cannot install the `x86_64` APK.
+        testedAbi = "x86_64"
     }
 }
 
