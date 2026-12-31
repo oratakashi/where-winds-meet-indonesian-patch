@@ -306,6 +306,9 @@ impl Engine {
     }
 }
 
+/// History lines of a pass: the text, and what it says if the language changes.
+type Lines = Vec<(String, Option<LogMsg>)>;
+
 #[derive(Default)]
 struct Batch {
     fs: bool,
@@ -363,57 +366,14 @@ impl Worker {
         background_priority(true);
         let mut bg = true;
         let mut guard = Guard::new(self.store.clone(), HttpRemote::new(USER_AGENT), DesktopHost);
-        {
-            let shared = self.shared.clone();
-            let change = on_change.clone();
-            let mut last_tick: Option<Instant> = None;
-            guard.on_progress(move |profile, stage| {
-                shared.lock().unwrap().set_task(TaskKind::Patch { profile }, stage.clone());
-                // Download percentages arrive faster than the window needs them; the snapshot
-                // above is always current, so only the wake-up of the window is rationed.
-                // Every other stage change is shown at once.
-                if matches!(stage, Stage::Downloading { percent } if *percent != 0 && *percent < 100) {
-                    if last_tick.is_some_and(|t| t.elapsed() < PROGRESS_TICK) {
-                        return;
-                    }
-                    last_tick = Some(Instant::now());
-                }
-                change(&[]);
-            });
-        }
-        let tx = self.tx.clone();
-        let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-            // Our own temp copies (`.<name>.wwmpg-tmp`) are not news; the rename onto the real
-            // name still is.
-            if res.is_ok_and(|e| !e.paths.iter().all(|p| is_own_temp(p))) {
-                let _ = tx.send(Msg::Fs);
-            }
-        })
-        .ok();
+        self.report_progress(&mut guard, on_change.clone());
+        let mut watcher = self.watcher();
         let mut watched: Vec<PathBuf> = Vec::new();
         let mut first = true;
         let mut wait = self.first_pass_after;
         loop {
-            let mut batch = Batch { reload: first, ..Batch::default() };
+            let Some(mut batch) = self.next_batch(wait, first) else { return };
             first = false;
-            match self.rx.recv_timeout(wait) {
-                Ok(m) => batch.absorb(m),
-                Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => return,
-            }
-            let started = Instant::now();
-            loop {
-                let quiet = if batch.fs && started.elapsed() < DEBOUNCE_MAX {
-                    DEBOUNCE
-                } else {
-                    Duration::ZERO
-                };
-                match self.rx.recv_timeout(quiet) {
-                    Ok(m) => batch.absorb(m),
-                    Err(RecvTimeoutError::Timeout) => break,
-                    Err(RecvTimeoutError::Disconnected) => return,
-                }
-            }
 
             let mut cfg = self.config.lock().unwrap().clone();
             // Looked at on every pass, not only at start: a game update can move the locale
@@ -423,19 +383,7 @@ impl Worker {
             // "checking" flash and the wake-up of the window before it (most polls change
             // nothing and cost a few metadata calls).
             let routine = batch.is_routine() && moved.is_empty();
-            {
-                let mut s = self.shared.lock().unwrap();
-                s.running = true;
-                s.checking |= !routine;
-                // A pass someone asked for starts with a clean list; a row still waiting for
-                // the game to close stays.
-                if !routine {
-                    s.tasks.retain(|t| {
-                        !matches!(t.kind, TaskKind::Patch { .. })
-                            || !matches!(t.stage, Stage::Done | Stage::Failed { .. })
-                    });
-                }
-            }
+            self.begin_pass(routine);
             // Before anything below restores files: an uninstall would put the old originals
             // back into the folder the game no longer uses.
             if !moved.is_empty() {
@@ -448,35 +396,10 @@ impl Worker {
                 on_change(&[]);
             }
 
-            let mut events = Vec::new();
-            let mut lines: Vec<(String, Option<LogMsg>)> = Vec::new();
-            if batch.uninstall {
-                let (ev, errs) = guard.uninstall(&cfg.dirs);
-                events.extend(ev);
-                lines.extend(
-                    errs.into_iter().map(|e| (tf!("engine.could_not_restore", e = e), None)),
-                );
-            }
-            let mut removed = false;
-            for path in std::mem::take(&mut batch.remove) {
-                let Some(dir) = cfg.dirs.iter().find(|d| d.path == path).cloned() else { continue };
-                let (ev, errs, gone) = guard.remove_dir(&dir);
-                events.extend(ev);
-                lines.extend(
-                    errs.into_iter().map(|e| (tf!("engine.could_not_restore", e = e), None)),
-                );
-                if !gone {
-                    lines.push((tf!("engine.folder_still_guarded", path = path.display()), None));
-                    continue;
-                }
-                // Changed in memory under the lock, written by the persist thread.
-                let mut live = self.config.lock().unwrap();
-                live.dirs.retain(|d| d.path != path);
-                cfg = live.clone();
-                drop(live);
-                self.persist.config();
-                removed = true;
-            }
+            let mut lines = Lines::new();
+            let remove = std::mem::take(&mut batch.remove);
+            let (mut events, removed) =
+                self.release(&mut guard, &mut cfg, batch.uninstall, remove, &mut lines);
             if removed {
                 rewatch(watcher.as_mut(), &mut watched, &cfg);
             }
@@ -498,40 +421,149 @@ impl Worker {
             // meanwhile); one still being written, soon.
             wait = guard.locked_retry().unwrap_or(if busy { RETRY } else { POLL });
 
-            // The switches as saved now, not as they were when this pass started: a setting
-            // changed meanwhile must not be shown with its old value again. The config stays
-            // locked until they are published (lock order: config, then snapshot, as in
-            // `Engine::update_config`), so no newer save can land in between.
-            let latest = self.config.lock().unwrap();
-            let mut s = self.shared.lock().unwrap();
-            // The details are phrased in the current language: right after a switch every
-            // known problem would look new, so that pass logs none.
-            let lang = i18n::get();
-            lines
-                .extend(problem_lines(&s.dirs, s.lang, &dirs, lang).into_iter().map(|t| (t, None)));
-            s.lang = lang;
-            let now = unix_now();
-            let log_changed = !lines.is_empty();
-            if log_changed {
-                let log = Arc::make_mut(&mut s.log);
-                log.extend(lines.into_iter().map(|(text, msg)| LogLine::new(now, text, msg)));
-                let extra = log.len().saturating_sub(LOG_MAX);
-                log.drain(..extra);
-            }
-            s.dirs = dirs;
-            s.show_switches(&latest);
-            s.checking = false;
-            // Queued before the pass counts as finished, under the lock: `busy()` must never
-            // see "idle" while this pass's history is still unwritten (quitting waits on it).
-            if log_changed {
-                self.persist.history();
-            }
-            s.running = false;
-            s.last_check = Some(now);
-            drop(s);
-            drop(latest);
+            self.publish(dirs, lines);
             on_change(&events);
         }
+    }
+
+    /// Show what the guard is doing while a pass runs.
+    fn report_progress(&self, guard: &mut Guard<HttpRemote>, change: OnChange) {
+        let shared = self.shared.clone();
+        let mut last_tick: Option<Instant> = None;
+        guard.on_progress(move |profile, stage| {
+            shared.lock().unwrap().set_task(TaskKind::Patch { profile }, stage.clone());
+            // Download percentages arrive faster than the window needs them; the snapshot
+            // above is always current, so only the wake-up of the window is rationed.
+            // Every other stage change is shown at once.
+            if matches!(stage, Stage::Downloading { percent } if *percent != 0 && *percent < 100) {
+                if last_tick.is_some_and(|t| t.elapsed() < PROGRESS_TICK) {
+                    return;
+                }
+                last_tick = Some(Instant::now());
+            }
+            change(&[]);
+        });
+    }
+
+    fn watcher(&self) -> Option<RecommendedWatcher> {
+        let tx = self.tx.clone();
+        notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
+            // Our own temp copies (`.<name>.wwmpg-tmp`) are not news; the rename onto the real
+            // name still is.
+            if res.is_ok_and(|e| !e.paths.iter().all(|p| is_own_temp(p))) {
+                let _ = tx.send(Msg::Fs);
+            }
+        })
+        .ok()
+    }
+
+    /// Wait for a message or for `wait` to pass, then collect what arrives with it (file events
+    /// come in bursts). `None`: the engine is gone.
+    fn next_batch(&self, wait: Duration, reload: bool) -> Option<Batch> {
+        let mut batch = Batch { reload, ..Batch::default() };
+        match self.rx.recv_timeout(wait) {
+            Ok(m) => batch.absorb(m),
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return None,
+        }
+        let started = Instant::now();
+        loop {
+            let quiet = if batch.fs && started.elapsed() < DEBOUNCE_MAX {
+                DEBOUNCE
+            } else {
+                Duration::ZERO
+            };
+            match self.rx.recv_timeout(quiet) {
+                Ok(m) => batch.absorb(m),
+                Err(RecvTimeoutError::Timeout) => return Some(batch),
+                Err(RecvTimeoutError::Disconnected) => return None,
+            }
+        }
+    }
+
+    fn begin_pass(&self, routine: bool) {
+        let mut s = self.shared.lock().unwrap();
+        s.running = true;
+        s.checking |= !routine;
+        // A pass someone asked for starts with a clean list; a row still waiting for the game
+        // to close stays.
+        if !routine {
+            s.tasks.retain(|t| {
+                !matches!(t.kind, TaskKind::Patch { .. })
+                    || !matches!(t.stage, Stage::Done | Stage::Failed { .. })
+            });
+        }
+    }
+
+    /// Put originals back: everywhere (`uninstall`), and in the folders to stop guarding,
+    /// which leave the config once that worked. Returns the events and whether one left.
+    fn release(
+        &self,
+        guard: &mut Guard<HttpRemote>,
+        cfg: &mut Config,
+        uninstall: bool,
+        remove: Vec<PathBuf>,
+        lines: &mut Lines,
+    ) -> (Vec<Event>, bool) {
+        let not_restored = |e| (tf!("engine.could_not_restore", e = e), None);
+        let mut events = Vec::new();
+        if uninstall {
+            let (ev, errs) = guard.uninstall(&cfg.dirs);
+            events.extend(ev);
+            lines.extend(errs.into_iter().map(not_restored));
+        }
+        let mut removed = false;
+        for path in remove {
+            let Some(dir) = cfg.dirs.iter().find(|d| d.path == path).cloned() else { continue };
+            let (ev, errs, gone) = guard.remove_dir(&dir);
+            events.extend(ev);
+            lines.extend(errs.into_iter().map(not_restored));
+            if !gone {
+                lines.push((tf!("engine.folder_still_guarded", path = path.display()), None));
+                continue;
+            }
+            // Changed in memory under the lock, written by the persist thread.
+            let mut live = self.config.lock().unwrap();
+            live.dirs.retain(|d| d.path != path);
+            *cfg = live.clone();
+            drop(live);
+            self.persist.config();
+            removed = true;
+        }
+        (events, removed)
+    }
+
+    /// The end of a pass: the reports and history lines go into the snapshot.
+    fn publish(&self, dirs: Vec<DirReport>, mut lines: Lines) {
+        // The switches as saved now, not as they were when this pass started: a setting
+        // changed meanwhile must not be shown with its old value again. The config stays
+        // locked until they are published (lock order: config, then snapshot, as in
+        // `Engine::update_config`), so no newer save can land in between.
+        let latest = self.config.lock().unwrap();
+        let mut s = self.shared.lock().unwrap();
+        // The details are phrased in the current language: right after a switch every
+        // known problem would look new, so that pass logs none.
+        let lang = i18n::get();
+        lines.extend(problem_lines(&s.dirs, s.lang, &dirs, lang).into_iter().map(|t| (t, None)));
+        s.lang = lang;
+        let now = unix_now();
+        let log_changed = !lines.is_empty();
+        if log_changed {
+            let log = Arc::make_mut(&mut s.log);
+            log.extend(lines.into_iter().map(|(text, msg)| LogLine::new(now, text, msg)));
+            let extra = log.len().saturating_sub(LOG_MAX);
+            log.drain(..extra);
+        }
+        s.dirs = dirs;
+        s.show_switches(&latest);
+        s.checking = false;
+        // Queued before the pass counts as finished, under the lock: `busy()` must never
+        // see "idle" while this pass's history is still unwritten (quitting waits on it).
+        if log_changed {
+            self.persist.history();
+        }
+        s.running = false;
+        s.last_check = Some(now);
     }
 
     /// Guard the folders the game moved its files to instead of the old ones. Returns the
