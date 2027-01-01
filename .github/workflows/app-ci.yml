@@ -73,7 +73,7 @@ jobs:
         with:
           workspaces: app
 
-      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.90.19 (unzip is gone from Windows runners)
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.90.19 (unzip is gone from Windows runners)
         with:
           tool: cargo-packager@0.11.8
 
